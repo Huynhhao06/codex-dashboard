@@ -7,9 +7,10 @@ const {readProfile}=require('./codex-profile.cjs');
 const {registerRequestDetails}=require('./request-detail-ipc.cjs');
 const page=join(__dirname,'ui','index.html'),pageURL=pathToFileURL(page).href;
 const {walletClient}=require('./wallet.cjs');
+const {proxyConnector}=require('./proxy-connector.cjs');
 const {updateClient}=require('./updates.cjs');
 const release=require('./release-config.json');
-let window,pending,snapshot,wallet,updates;
+let window,pending,snapshot,wallet,proxy,updates;
 const {Worker}=require('node:worker_threads');
 let logWorker,sequence=0;
 const logCalls=new Map();
@@ -31,10 +32,10 @@ function bind(name,handler,argCount=0){
   });
 }
 function inspect(){
-  if(!pending)pending=Promise.all([readProfile(),wallet.inspect()]).then(([profile,account])=>{
+  if(!pending)pending=Promise.all([readProfile(),wallet.inspect(),proxy.inspect()]).then(([profile,account,proxyState])=>{
     const at=new Date().toISOString();
     if(history[0]?.status!==profile.status){history.unshift({at,status:profile.status});history.splice(100);}
-    snapshot={profile,history:history.slice(),checkedAt:at,version:app.getVersion(),wallet:account,updateStatus:updates.status,updateReady:updates.ready};
+    snapshot={profile,history:history.slice(),checkedAt:at,version:app.getVersion(),wallet:account,proxy:proxyState,updateStatus:updates.status,updateReady:updates.ready};
     return snapshot;
   }).finally(()=>{pending=null;});
   return pending;
@@ -50,11 +51,22 @@ if(!app.requestSingleInstanceLock()){app.quit();}else app.whenReady().then(()=>{
   session.defaultSession.setPermissionRequestHandler((_wc,_perm,done)=>done(false));
   const local=process.env.CODEX_WALLET_DEV_ORIGIN;
   const origin=!app.isPackaged && local && /^http:\/\/127\.0\.0\.1:\d+$/.test(local)?local:release.siteOrigin;
-  wallet=walletClient({origin,stateDir:app.getPath('userData'),storage:{isEncryptionAvailable:()=>safeStorage.isAsyncEncryptionAvailable(),encryptString:value=>safeStorage.encryptStringAsync(value),decryptString:async value=>(await safeStorage.decryptStringAsync(value)).result},identity:release.identity,openBrowser:url=>shell.openExternal(url)});
+  const storage={
+    isEncryptionAvailable:()=>safeStorage.isAsyncEncryptionAvailable(),
+    encryptString:value=>safeStorage.encryptStringAsync(value),
+    decryptString:async value=>(await safeStorage.decryptStringAsync(value)).result,
+  };
+  wallet=walletClient({origin,stateDir:app.getPath('userData'),storage,identity:release.identity,openBrowser:url=>shell.openExternal(url)});
+  proxy=proxyConnector({origin,stateDir:app.getPath('userData'),storage});
   updates=updateClient({origin,feed:release.updateFeed,directory:join(app.getPath('userData'),'updates'),
     target:{version:app.getVersion(),platform:process.platform,arch:process.arch},openInstaller:path=>shell.openPath(path)});
   void updates.check();setInterval(()=>updates.check(),6*3600000).unref();
+  void proxy.connect({automatic:true}).catch(()=>{});
   bind('inspect',inspect);
+  bind('connectProxy',async()=>{await proxy.connect({automatic:false});return inspect();});
+  bind('disconnectProxy',async()=>{await proxy.disconnect();return inspect();});
+  bind('activateProxyKey',async key=>{await proxy.activateKey(key);return inspect();},1);
+  bind('openWebDashboard',()=>shell.openExternal(new URL('/Dashboard',origin).href));
   bind('localLogs',query=>{
     if(!query||typeof query!=='object'||Array.isArray(query))throw Error('Khoảng thời gian không hợp lệ.');
     return localLogs({from:Number(query.from),to:Number(query.to),search:String(query.search||'').slice(0,160),offset:Number(query.offset)||0,filter:['complete','partial'].includes(query.filter)?query.filter:'all'});
@@ -62,7 +74,7 @@ if(!app.requestSingleInstanceLock()){app.quit();}else app.whenReady().then(()=>{
   registerRequestDetails({bind,localLogs,dialog,getWindow:()=>window});
   bind('login',()=>wallet.login());
   bind('loginCode',()=>wallet.loginCode);
-  bind('copyDevice',()=>{const code=snapshot?.wallet?.deviceCode;if(code)clipboard.writeText(code);return Boolean(code);});
+  bind('copyDevice',()=>{const code=snapshot?.proxy?.deviceCode||snapshot?.wallet?.deviceCode;if(code)clipboard.writeText(code);return Boolean(code);});
   bind('admin',async(action,payload)=>{
     if(!snapshot?.wallet?.admin || !payload || typeof payload!=='object')throw Error('Cần quyền nhà phát triển.');
     if(action==='ban' || action==='credit'){
@@ -74,7 +86,8 @@ if(!app.requestSingleInstanceLock()){app.quit();}else app.whenReady().then(()=>{
   },2);
   bind('installUpdate',()=>updates.install());
   bind('checkout',()=>{
-    const url=new URL('/mua-token',origin);if(snapshot?.wallet?.deviceCode)url.searchParams.set('device',snapshot.wallet.deviceCode);
+    const activeCode=snapshot?.proxy?.deviceCode||snapshot?.wallet?.deviceCode;
+    const url=new URL('/mua-token',origin);if(activeCode)url.searchParams.set('device',activeCode);
     return shell.openExternal(url.href);
   });
   bind('updates',()=>updates.check());

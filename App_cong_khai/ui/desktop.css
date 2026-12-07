@@ -3,11 +3,19 @@
 .desk-page button:active:enabled{transform:none}
 #tabs [hidden],#notice:empty{display:none}
 #activity-chart{max-width:100%}
-#device-facts dd,#signing-facts dd{overflow-wrap:anywhere}
+#device-facts dd,#signing-facts dd,#proxy-facts dd{overflow-wrap:anywhere}
 #signing-facts{display:grid;grid-template-columns:minmax(8rem,1fr) minmax(0,2fr);gap:.65rem 1rem;max-width:48rem}
-#signing-note,#wallet-login-status{font-size:.84rem;color:var(--muted)}
-#wallet-login-status:empty{display:none}
-#private-settings dd{font-weight:700}
+#signing-note,#wallet-login-status,#proxy-status-note{font-size:.84rem;color:var(--muted)}
+#wallet-login-status:empty,#proxy-status-note:empty{display:none}
+#private-settings dd,#proxy-settings dd{font-weight:700}
+#proxy-settings{border-top:2px solid var(--neo-ink);margin-top:1rem;padding-top:1rem}
+#proxy-settings>h2{font-size:1.15rem;margin:0 0 .75rem}
+.desktop-actions{display:flex;flex-wrap:wrap;gap:10px;margin:.75rem 0}
+.proxy-key-form{display:flex;flex-wrap:wrap;align-items:end;gap:10px;max-width:42rem;margin:.75rem 0}
+.proxy-key-form label{flex:1 1 240px;margin:0}
+.proxy-pill{display:inline-flex;align-items:center;margin-top:.35rem;padding:.15rem .55rem;border:1.5px solid var(--neo-ink);border-radius:var(--neo-radius);background:#edf3ff;font-size:.78rem;font-weight:700}
+.proxy-pill[data-tone=ok]{background:#def5e9;color:#145846}
+.proxy-pill[data-tone=warn]{background:#fff4c8;color:#725000}
 .session-actions:has(.account-actions){grid-template-columns:minmax(0,1fr)}
 #log-facts{display:grid;grid-template-columns:minmax(8rem,1fr) minmax(0,2fr);gap:.65rem 1rem;margin:0}
 #log-facts>div{display:contents}

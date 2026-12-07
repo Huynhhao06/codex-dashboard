@@ -36,3 +36,11 @@ Mã TB là địa chỉ nhận token. Người biết mã có thể nạp, khôn
 Giao diện chỉ nhận mã thiết bị, thuật toán, trạng thái bảo vệ và fingerprint SHA-256 của khóa công khai. Khóa riêng không đưa qua IPC. Đây là khóa phần mềm được hệ điều hành mã hóa, chưa phải khóa không xuất được trong TPM/Secure Enclave, và không cung cấp attestation phần cứng. Sao chép được khóa riêng vẫn có thể sao chép danh tính.
 
 Tổng quan hiển thị tổng token từ log trên máy theo vị trí tương ứng của Dashboard web. Số token còn lại của ví nằm trong Cài đặt, chỉ nhận từ server. Mã nhận tiền TB của máy mới chưa đăng ký chỉ là định danh cục bộ; phải liên kết tài khoản trước khi server chấp nhận nạp tiền vào mã đó.
+
+## Bản 0.2.2: tự động kiểm tra, thiết lập và nối Proxy cục bộ
+
+`proxy-connector.cjs` kiểm tra tiến trình cầu nối cục bộ `127.0.0.1:8787` và cấu hình `~/.codex/config.toml` ngay khi mở ứng dụng:
+
+- Khi chế độ tự nối đang bật, ứng dụng tải metadata SHA-256 từ `/api/download/bootstrap`, xác minh mã băm SHA-256 của runtime Node `v22.23.5` chính thức và `connector.mjs` trước khi lưu vào `~/.bug-codex`, đồng thời sao lưu cấu hình `~/.codex/config.toml` gốc.
+- Khi chưa liên kết mã dịch vụ hoặc chưa đăng nhập Dashboard web, tiến trình cục bộ tự động chuyển tiếp trực tiếp tới ChatGPT/OpenAI để Codex không bao giờ đứt mạng. Người dùng có thể nhập mã dịch vụ trực tiếp trong mục Cài đặt hoặc bấm **Liên kết trên Web** để kích hoạt X100.
+- Khóa ký thiết bị (`signing-key-v2`) và trạng thái phiên được sao lưu mã hóa trong `proxy-vault.enc` qua Electron `safeStorage` (macOS Keychain / Windows DPAPI). Khi bấm **Tắt Proxy** hoặc cài đặt lại ứng dụng, `config.toml` gốc được khôi phục nguyên vẹn và khóa thiết bị vẫn được giữ lại để không mất liên kết tài khoản trên máy chủ.

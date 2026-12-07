@@ -56,35 +56,78 @@ function journal(data){
 function showLog(r){window.requestDetails.open(r);}
 
 const walletState={connected:'Đã xác minh',unlinked:'Chưa liên kết',blocked:'Đã khóa',unavailable:'Chưa kết nối được ví'};
+const proxyLabels={
+  active:'Đang chạy X100 (127.0.0.1:8787)',
+  standby:'Đã nối · Chờ kích hoạt tài khoản (Chuyển tiếp trực tiếp)',
+  connecting:'Đang tự thiết lập & nối Proxy…',
+  unsynced:'Tiến trình đang chạy · Chưa đồng bộ config.toml',
+  degraded:'Đã cấu hình config.toml · Tiến trình nền đang dừng',
+  disconnected:'Đã tắt (Kết nối trực tiếp OpenAI)',
+};
+function renderSnapshot(s){
+  const p=s.profile,pr=s.proxy||{},w=s.wallet||{},status=labels[p.status]||labels.unavailable;
+  const isDev=Boolean(w.admin || pr.accountRole==='developer');
+  $('account-source').textContent=p.email||status;$('codex-plan').hidden=!p.plan;$('codex-plan').textContent=p.plan?'ChatGPT '+p.plan.charAt(0).toUpperCase()+p.plan.slice(1):'';
+  $('status-dot').classList.toggle('online',p.status==='connected' || pr.state==='active');$('status-dot').title=status;
+  $('role-badge').textContent=isDev?'Nhà phát triển':'Tài khoản';$('role-badge').dataset.role=isDev?'developer':'licensed';$('update-status').textContent=s.updateStatus;
+  const pill=$('proxy-pill');
+  if(pill){
+    pill.textContent='Proxy: '+(proxyLabels[pr.state]||proxyLabels.disconnected);
+    if(pr.state==='active')pill.dataset.tone='ok';
+    else if(pr.state==='standby'||pr.state==='connecting'||pr.state==='degraded')pill.dataset.tone='warn';
+    else delete pill.dataset.tone;
+  }
+  for(const key of ['five','week']){
+    const v=p[key],meter=$('limit-'+key);meter.value=v??0;const msg=v==null?'Chưa có dữ liệu':v+'% còn lại';
+    meter.setAttribute('aria-valuetext',msg);$('out-'+key).textContent=msg;
+  }
+  const adminTab=$('tabs').querySelector('[href="#users"]');
+  if(adminTab.hidden===Boolean(w.admin)){adminTab.hidden=!w.admin;choose();if(!w.admin)window.dispatchEvent(new Event('wallet-signout'));}
+  deviceCode=pr.deviceCode||w.deviceCode||null;
+  $('copy-device').hidden=!deviceCode;$('wallet-login').hidden=w.state!=='unlinked' || !w.loginReady;
+  $('wallet-login').disabled=!w.loginReady;
+  $('wallet-login-status').textContent='';
+  $('install-update').hidden=!s.updateReady;
+  const list=$('account-devices');list.replaceChildren();
+  if(w.devices?.length){
+    const table=node('table','');table.createTHead().insertRow().append(node('th','Mã thiết bị'),node('th','Trạng thái'),node('th','Lần kết nối gần nhất'));
+    const body=table.createTBody();
+    for(const dev of w.devices)body.insertRow().append(node('td',dev.deviceCode+(dev.deviceCode===deviceCode?' · Máy này':'')),node('td',dev.status==='active'?'Đang liên kết':'Đã thu hồi'),node('td',dev.lastSeenAt?date(dev.lastSeenAt):'—'));
+    list.append(table);
+  }else if(pr.deviceCode){
+    const table=node('table','');table.createTHead().insertRow().append(node('th','Mã thiết bị'),node('th','Trạng thái'),node('th','Chế độ'));
+    const body=table.createTBody();
+    body.insertRow().append(node('td',pr.deviceCode+' · Máy này'),node('td',pr.linked?'Đã liên kết':'Chờ kích hoạt'),node('td',proxyLabels[pr.state]||'—'));
+    list.append(table);
+  }else list.append(node('p',walletState[w.state]||'Chưa có thiết bị.'));
+  const authBalance=Number.isSafeInteger(w.balance)?w.balance:(Number.isSafeInteger(pr.balance)?pr.balance:null);
+  const accountLabel=isDev?'Nhà phát triển':(pr.linked?'Đã kích hoạt Proxy':walletState[w.state]);
+  const facts=[['Mã thiết bị',deviceCode||'Chưa xác minh'],['Loại tài khoản',accountLabel],['Token còn lại',authBalance!==null?tokenText(authBalance):'Chưa có dữ liệu từ máy chủ'],['Tình trạng Codex',status],['Email Codex',p.email||'—'],['Gói Codex',p.plan||'—']];
+  $('device-facts').replaceChildren(...facts.flatMap(([k,v])=>[node('dt',k),node('dd',v)]));
+  if($('proxy-facts')){
+    const pFacts=[
+      ['Trạng thái Proxy',proxyLabels[pr.state]||proxyLabels.disconnected],
+      ['Tự động nối khi mở App',pr.autoConnect===false?'Đang tắt':'Đang bật'],
+      ['Cấu hình ~/.codex/config.toml',pr.configSynced?'Đã trỏ qua 127.0.0.1:'+(pr.port||8787):'Kết nối trực tiếp mặc định'],
+      ['Liên kết máy chủ',pr.linked?'Đã xác thực thiết bị':'Chưa kích hoạt (Codex vẫn chạy trực tiếp bình thường)'],
+    ];
+    $('proxy-facts').replaceChildren(...pFacts.flatMap(([k,v])=>[node('dt',k),node('dd',v)]));
+    $('proxy-connect').disabled=pr.state==='connecting';
+    $('proxy-connect').textContent=(pr.state==='active'||pr.state==='standby')?'Kiểm tra & đồng bộ lại Proxy':'Bật tự nối Proxy';
+    $('proxy-disconnect').disabled=pr.state==='connecting'||(!pr.daemonHealthy && !pr.configSynced && pr.autoConnect===false);
+    if(pr.lastError)$('proxy-status-note').textContent=pr.lastError;
+  }
+  const security=[['Khóa ký',w.signing?.ready?'Ed25519 · Đã tạo':'Chưa sẵn sàng'],['Bảo vệ khóa',w.signing?.ready?'Mã hóa bằng hệ điều hành':'—'],['Dấu vân tay khóa công khai',w.signing?.fingerprint||'—'],['Phiên bản',s.version],['Kiểm tra gần nhất',date(s.checkedAt)]];
+  $('signing-facts').replaceChildren(...security.flatMap(([k,v])=>[node('dt',k),node('dd',v)]));
+}
 async function refresh(){
   if(checking)return;checking=true;$('retry').disabled=true;
   try{
-    const s=await window.desktop.inspect(),p=s.profile,status=labels[p.status]||labels.unavailable;
-    $('account-source').textContent=p.email||status;$('codex-plan').hidden=!p.plan;$('codex-plan').textContent=p.plan?'ChatGPT '+p.plan.charAt(0).toUpperCase()+p.plan.slice(1):'';
-    $('status-dot').classList.toggle('online',p.status==='connected');$('status-dot').title=status;
-    $('role-badge').textContent=s.wallet.admin?'Nhà phát triển':'Tài khoản';$('role-badge').dataset.role=s.wallet.admin?'developer':'licensed';$('update-status').textContent=s.updateStatus;
-    for(const key of ['five','week']){
-      const v=p[key],meter=$('limit-'+key);meter.value=v??0;const msg=v==null?'Chưa có dữ liệu':v+'% còn lại';
-      meter.setAttribute('aria-valuetext',msg);$('out-'+key).textContent=msg;
+    const s=await window.desktop.inspect();
+    renderSnapshot(s);
+    if(s.proxy?.state==='connecting' || (s.proxy?.autoConnect!==false && !s.proxy?.daemonHealthy && !s.proxy?.lastError)){
+      setTimeout(()=>{if(!document.hidden)refresh();},2200);
     }
-    const w=s.wallet;const adminTab=$('tabs').querySelector('[href="#users"]');
-    if(adminTab.hidden===Boolean(w.admin)){adminTab.hidden=!w.admin;choose();if(!w.admin)window.dispatchEvent(new Event('wallet-signout'));}
-    deviceCode=w.deviceCode||null;
-    $('copy-device').hidden=!deviceCode;$('wallet-login').hidden=w.state!=='unlinked';
-    $('wallet-login').disabled=!w.loginReady;
-    $('wallet-login-status').textContent=!w.loginReady && w.state==='unlinked'?'Chưa cấu hình đăng nhập ví cho bản phát hành này.':'';
-    $('install-update').hidden=!s.updateReady;
-    const list=$('account-devices');list.replaceChildren();
-    if(w.devices?.length){
-      const table=node('table','');table.createTHead().insertRow().append(node('th','Mã thiết bị'),node('th','Trạng thái'),node('th','Lần kết nối gần nhất'));
-      const body=table.createTBody();
-      for(const dev of w.devices)body.insertRow().append(node('td',dev.deviceCode+(dev.deviceCode===deviceCode?' · Máy này':'')),node('td',dev.status==='active'?'Đang liên kết':'Đã thu hồi'),node('td',dev.lastSeenAt?date(dev.lastSeenAt):'—'));
-      list.append(table);
-    }else list.append(node('p',walletState[w.state]||'Chưa có thiết bị.'));
-    const facts=[['Mã thiết bị',deviceCode||'Chưa xác minh'],['Loại tài khoản',w.admin?'Nhà phát triển':walletState[w.state]],['Token còn lại',Number.isSafeInteger(w.balance)?tokenText(w.balance):'Chưa có dữ liệu từ máy chủ'],['Tình trạng',status],['Email Codex',p.email||'—'],['Gói Codex',p.plan||'—']];
-    $('device-facts').replaceChildren(...facts.flatMap(([k,v])=>[node('dt',k),node('dd',v)]));
-    const security=[['Khóa ký',w.signing?.ready?'Ed25519 · Đã tạo':'Chưa sẵn sàng'],['Bảo vệ khóa',w.signing?.ready?'Mã hóa bằng hệ điều hành':'—'],['Dấu vân tay khóa công khai',w.signing?.fingerprint||'—'],['Phiên bản',s.version],['Kiểm tra gần nhất',date(s.checkedAt)]];
-    $('signing-facts').replaceChildren(...security.flatMap(([k,v])=>[node('dt',k),node('dd',v)]));
   }catch{$('notice').textContent='Không đọc được trạng thái. Bạn có thể kiểm tra lại trong Cài đặt.';}
   finally{checking=false;$('retry').disabled=false;}
 }
@@ -154,6 +197,31 @@ $('wallet-login').onclick=async()=>{
 };
 $('copy-device').onclick=async()=>{if(await window.desktop.copyDevice())$('notice').textContent='Đã chép mã thiết bị.';};
 $('install-update').onclick=async()=>{try{await window.desktop.installUpdate();}catch{$('update-status').textContent='Không mở được gói cập nhật đã xác minh.';}};
+if($('proxy-connect'))$('proxy-connect').onclick=async()=>{
+  $('proxy-connect').disabled=true;$('proxy-status-note').textContent='Đang tự tải, xác minh SHA-256 và nối Proxy…';
+  try{renderSnapshot(await window.desktop.connectProxy());$('proxy-status-note').textContent='Đã nối Proxy tại 127.0.0.1:8787. Nếu Codex đang mở sẵn, hãy mở đoạn chat mới hoặc khởi động lại Codex.';}
+  catch(e){$('proxy-status-note').textContent=e?.message||'Không nối được Proxy.';}
+  finally{$('proxy-connect').disabled=false;}
+};
+if($('proxy-disconnect'))$('proxy-disconnect').onclick=async()=>{
+  $('proxy-disconnect').disabled=true;$('proxy-status-note').textContent='Đang ngắt Proxy và khôi phục cấu hình gốc…';
+  try{renderSnapshot(await window.desktop.disconnectProxy());$('proxy-status-note').textContent='Đã tắt Proxy và khôi phục config.toml gốc. Khóa thiết bị vẫn được bảo toàn.';}
+  catch(e){$('proxy-status-note').textContent=e?.message||'Không tắt được Proxy.';}
+  finally{$('proxy-disconnect').disabled=false;}
+};
+if($('proxy-web-link'))$('proxy-web-link').onclick=async()=>{
+  try{await window.desktop.openWebDashboard();$('proxy-status-note').textContent='Đã mở Dashboard Web. Đăng nhập trên trình duyệt sẽ tự động kích hoạt Proxy cho máy này.';}
+  catch{$('notice').textContent='Không mở được trình duyệt.';}
+};
+if($('proxy-key-form'))$('proxy-key-form').onsubmit=async e=>{
+  e.preventDefault();const key=$('proxy-key-input').value.trim();if(!key)return;
+  $('proxy-key-submit').disabled=true;$('proxy-status-note').textContent='Đang xác minh mã dịch vụ và liên kết thiết bị…';
+  try{
+    const s=await window.desktop.activateProxyKey(key);$('proxy-key-input').value='';renderSnapshot(s);
+    $('proxy-status-note').textContent='Đã kích hoạt và bật Proxy X100 thành công.';
+  }catch(err){$('proxy-status-note').textContent=err?.message||'Mã dịch vụ không hợp lệ hoặc đã gắn với máy khác.';}
+  finally{$('proxy-key-submit').disabled=false;}
+};
 
 function chartTip(index){
  if(!chartData)return;index=Math.max(0,Math.min(59,index));
