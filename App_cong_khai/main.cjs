@@ -1,0 +1,88 @@
+'use strict';
+const {app,BrowserWindow,session,ipcMain,shell,dialog,safeStorage,clipboard}=require('electron');
+const {join}=require('node:path');
+const {pathToFileURL}=require('node:url');
+const fs=require('node:fs/promises');
+const {readProfile}=require('./codex-profile.cjs');
+const page=join(__dirname,'ui','index.html'),pageURL=pathToFileURL(page).href;
+const {walletClient}=require('./wallet.cjs');
+const {updateClient}=require('./updates.cjs');
+const release=require('./release-config.json');
+let window,pending,snapshot,wallet,updates;
+const {Worker}=require('node:worker_threads');
+let logWorker,sequence=0;
+const logCalls=new Map();
+function localLogs(query={},exportAll=false){
+ if(!logWorker){
+  logWorker=new Worker(join(__dirname,'log-worker.cjs'));
+  logWorker.on('message',({id,result,error})=>{const call=logCalls.get(id);if(!call)return;logCalls.delete(id);error?call.reject(Error(error)):call.resolve(result);});
+  const fail=()=>{logWorker=null;for(const c of logCalls.values())c.reject(Error('Không đọc được nhật ký.'));logCalls.clear();};
+  logWorker.on('error',fail);logWorker.on('exit',fail);
+ }
+ return new Promise((resolve,reject)=>{const id=++sequence;logCalls.set(id,{resolve,reject});logWorker.postMessage({id,query,exportAll});});
+}
+app.on('before-quit',()=>logWorker?.terminate());
+const history=[];
+function bind(name,handler,argCount=0){
+  ipcMain.handle(name,(event,...args)=>{
+    if(args.length!==argCount || event.sender!==window?.webContents || event.senderFrame!==event.sender.mainFrame || event.senderFrame.url.split('#')[0]!==pageURL)throw Error('Nguồn yêu cầu không hợp lệ.');
+    return handler(...args);
+  });
+}
+function inspect(){
+  if(!pending)pending=Promise.all([readProfile(),wallet.inspect()]).then(([profile,account])=>{
+    const at=new Date().toISOString();
+    if(history[0]?.status!==profile.status){history.unshift({at,status:profile.status});history.splice(100);}
+    snapshot={profile,history:history.slice(),checkedAt:at,version:app.getVersion(),wallet:account,updateStatus:updates.status,updateReady:updates.ready};
+    return snapshot;
+  }).finally(()=>{pending=null;});
+  return pending;
+}
+function openWindow(){
+  window=new BrowserWindow({title:'Codex Dashboard',width:1250,height:830,minWidth:610,minHeight:540,
+    webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true,webviewTag:false,preload:join(__dirname,'preload.cjs')}});
+  window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+  window.webContents.on('will-navigate',e=>e.preventDefault());
+  window.removeMenu();window.loadFile(page);
+}
+if(!app.requestSingleInstanceLock()){app.quit();}else app.whenReady().then(()=>{
+  session.defaultSession.setPermissionRequestHandler((_wc,_perm,done)=>done(false));
+  const local=process.env.CODEX_WALLET_DEV_ORIGIN;
+  const origin=!app.isPackaged && local && /^http:\/\/127\.0\.0\.1:\d+$/.test(local)?local:release.siteOrigin;
+  wallet=walletClient({origin,stateDir:app.getPath('userData'),storage:safeStorage,identity:release.identity,openBrowser:url=>shell.openExternal(url)});
+  updates=updateClient({origin,feed:release.updateFeed,directory:join(app.getPath('userData'),'updates'),
+    target:{version:app.getVersion(),platform:process.platform,arch:process.arch},openInstaller:path=>shell.openPath(path)});
+  void updates.check();setInterval(()=>updates.check(),6*3600000).unref();
+  bind('inspect',inspect);
+  bind('localLogs',query=>{
+    if(!query||typeof query!=='object'||Array.isArray(query))throw Error('Khoảng thời gian không hợp lệ.');
+    return localLogs({from:Number(query.from),to:Number(query.to),search:String(query.search||'').slice(0,160),offset:Number(query.offset)||0});
+  },1);
+  bind('login',()=>wallet.login());
+  bind('loginCode',()=>wallet.loginCode);
+  bind('copyDevice',()=>{const code=snapshot?.wallet?.deviceCode;if(code)clipboard.writeText(code);return Boolean(code);});
+  bind('admin',async(action,payload)=>{
+    if(!snapshot?.wallet?.admin || !payload || typeof payload!=='object')throw Error('Cần quyền nhà phát triển.');
+    if(action==='ban' || action==='credit'){
+      const text=action==='ban'?'Khóa tài khoản '+payload.accountId+'?':'Cộng '+Number(payload.tokens).toLocaleString('vi-VN')+' token cho '+payload.accountId+'?';
+      const choice=await dialog.showMessageBox(window,{message:text,buttons:['Hủy','Xác nhận'],cancelId:0,defaultId:0,type:'question'});
+      if(choice.response!==1)return {cancelled:true};
+    }
+    return wallet.adminRequest(action,payload);
+  },2);
+  bind('installUpdate',()=>updates.install());
+  bind('checkout',()=>{
+    const url=new URL('/mua-token',origin);if(snapshot?.wallet?.deviceCode)url.searchParams.set('device',snapshot.wallet.deviceCode);
+    return shell.openExternal(url.href);
+  });
+  bind('updates',()=>updates.check());
+  bind('exportLog',async()=>{
+    const out=await dialog.showSaveDialog(window,{defaultPath:'Nhat_ky_Codex_local.json',filters:[{name:'JSON',extensions:['json']}]});
+    if(out.canceled)return false;
+    await fs.writeFile(out.filePath,JSON.stringify({source:'Codex local logs',requests:await localLogs({},true),connectionHistory:history},null,2));return true;
+  });
+  openWindow();app.on('activate',()=>{if(!BrowserWindow.getAllWindows().length)openWindow();});
+});
+app.on('window-all-closed',()=>{if(process.platform!=='darwin')app.quit();});
+
+app.on('second-instance',()=>{if(window && !window.isDestroyed()){if(window.isMinimized())window.restore();window.focus();}});

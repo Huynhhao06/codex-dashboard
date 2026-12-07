@@ -1,0 +1,40 @@
+'use strict';
+const {test}=require('node:test');const assert=require('node:assert/strict');
+const fs=require('node:fs/promises'),{join}=require('node:path'),{tmpdir}=require('node:os');
+const {LocalLogs}=require('../local-logs.cjs');
+const at='2026-12-07T16:00:00Z';
+const event=(type,payload,timestamp=at)=>({type,payload,timestamp});
+const u=(n=100)=>({input_tokens:n,output_tokens:20,reasoning_output_tokens:8,cached_input_tokens:40,total_tokens:n+20});
+const modern=(id,n=100,timestamp=at)=>event('token_usage_record',{response_id:id,usage:u(n),secret:'must-not-leak'},timestamp);
+const meta=[event('session_meta',{id:'session',cwd:'private'}),event('turn_context',{turn_id:'turn',model:'test-model',effort:'high'})];
+const json=rows=>rows.map(x=>JSON.stringify(x)+'\n').join('');
+async function fixture(t){const home=await fs.mkdtemp(join(tmpdir(),'codex-log-test-'));t.after(()=>fs.rm(home,{recursive:true,force:true}));await fs.mkdir(join(home,'sessions'));const path=join(home,'sessions','test.jsonl');return {home,path,reader:new LocalLogs(home)};}
+const query=l=>l.query({from:0,to:Date.parse('2027-01-01')});
+test('modern usage wins over legacy, response IDs dedupe across archive, no content export',async t=>{
+ const {home,path,reader}=await fixture(t);const rows=[...meta,modern('r1'),event('event_msg',{type:'token_count',info:{total_token_usage:u(),last_token_usage:u()}}),event('response_item',{content:'must-not-leak'})];
+ await fs.writeFile(path,json(rows));await fs.mkdir(join(home,'archived_sessions'));await fs.writeFile(join(home,'archived_sessions','copy.jsonl'),json(rows));await reader.scan(true);
+ const q=query(reader);assert.equal(q.total,1);assert.equal(q.totals.total_tokens,120);assert.equal(q.totals.output_tokens,20);assert.equal(q.rows[0].model,'test-model');assert(!JSON.stringify(q).includes('must-not-leak'));assert(!JSON.stringify(q).includes('private'));
+});
+test('incomplete append, repeat scan, truncation and deletion',async t=>{
+ const {path,reader}=await fixture(t);const bytes=Buffer.from(json([...meta,modern('r1')]));await fs.writeFile(path,bytes.subarray(0,bytes.length-5));await reader.scan(true);assert.equal(query(reader).total,0);
+ await fs.appendFile(path,bytes.subarray(bytes.length-5));await reader.scan(true);assert.equal(query(reader).total,1);await reader.scan(true);assert.equal(query(reader).total,1);
+ await fs.writeFile(path,json([modern('r2',0)]));await reader.scan(true);assert.equal(query(reader).total,1);assert.equal(query(reader).totals.total_tokens,20);await fs.unlink(path);await reader.scan(true);assert.equal(query(reader).total,0);
+});
+test('legacy cumulative repeats do not double count; reset uses last usage',async t=>{
+ const {path,reader}=await fixture(t);const legacy=(total,last)=>event('event_msg',{type:'token_count',info:{total_token_usage:total,last_token_usage:last}});
+ const a=u(),b={input_tokens:200,output_tokens:40,reasoning_output_tokens:16,cached_input_tokens:80,total_tokens:240};
+ await fs.writeFile(path,json([...meta,legacy(a,a),legacy(a,a),legacy(b,a),legacy(u(10),u(10))]));await reader.scan(true);const q=query(reader);assert.equal(q.total,3);assert.equal(q.totals.total_tokens,270);
+});
+test('UTC+7 midnight, missing versus zero values and pagination',async t=>{
+ const {path,reader}=await fixture(t);await fs.writeFile(path,json([...meta,modern('before',10,'2026-12-06T16:59:59Z'),modern('midnight',0,'2026-12-06T17:00:00Z'),...Array.from({length:105},(_,i)=>modern('request-'+i)),event('token_usage_record',{response_id:'partial',usage:{total_tokens:10}})]));await reader.scan(true);
+ assert.equal(reader.query({from:Date.parse('2026-12-06T17:00:00Z'),to:Date.parse('2026-12-06T17:00:01Z')}).totals.input_tokens,0);
+ assert.equal(query(reader).totals.input_tokens,null);assert.equal(reader.query({offset:100}).rows.length,8);assert.equal(reader.query({search:'request-'}).matched,105);
+});
+test('missing log root is empty and large non-metadata lines do not block appends',async t=>{
+ const {path,reader}=await fixture(t);await reader.scan(true);assert.equal(query(reader).total,0);
+ await fs.writeFile(path,'x'.repeat(5*1024*1024));await reader.scan(true);await fs.appendFile(path,'x\n'+json([modern('after')]));await reader.scan(true);assert.equal(query(reader).total,1);
+});
+
+test('complete final record without newline',async t=>{
+ const {path,reader}=await fixture(t);await fs.writeFile(path,JSON.stringify(modern('tail')));await reader.scan(true);assert.equal(query(reader).total,1);await fs.appendFile(path,'\n'+json([modern('next')]));await reader.scan(true);assert.equal(query(reader).total,2);assert.equal(query(reader).malformed,0);
+});

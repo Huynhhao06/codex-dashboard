@@ -1,0 +1,36 @@
+import {packager} from '@electron/packager';
+import {mkdtemp,rm,copyFile,mkdir,readFile,writeFile,lstat} from 'node:fs/promises';
+import {execFileSync} from 'node:child_process';
+import {tmpdir} from 'node:os';
+import {dirname,join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+const root=dirname(fileURLToPath(import.meta.url));
+const files=['main.cjs','local-logs.cjs','log-worker.cjs','preload.cjs','wallet.cjs','updates.cjs','codex-profile.cjs','release-config.json','ui/index.html','ui/desktop.css','ui/desktop.js','ui/admin.js','ui/pickers.js',
+ ...['DM-Sans.ttf','DM-Sans-OFL.txt','Manrope-Vietnamese.ttf','Manrope-OFL.txt','classic-portal.css','classic-theme.css','dashboard-style.css','style.css'].map(x=>'ui/assets/'+x)];
+const configs={mac:{platform:'darwin',arch:'arm64'},windows:{platform:'win32',arch:'x64'}};
+const selected=process.argv[2]||({darwin:'mac',win32:'windows'}[process.platform]);
+if(!configs[selected])throw Error('Chọn mac hoặc windows.');
+const dir=await mkdtemp(join(tmpdir(),'codex-public-app-'));
+try{
+ for(const name of files){
+   const src=join(root,name);if(!(await lstat(src)).isFile())throw Error('Expected a regular file: '+name);
+   await mkdir(dirname(join(dir,name)),{recursive:true});await copyFile(src,join(dir,name));
+ }
+ if(process.argv.includes('--local')){
+   const config=JSON.parse(await readFile(join(dir,'release-config.json'),'utf8'));
+   config.siteOrigin='http://127.0.0.1:18787';config.identity=null;config.updateFeed=null;
+   await writeFile(join(dir,'release-config.json'),JSON.stringify(config));
+ }
+ const {name,version,productName,main,description,devDependencies}=JSON.parse(await readFile(join(root,'package.json'),'utf8'));
+ await writeFile(join(dir,'package.json'),JSON.stringify({name,version,productName,main,description}));
+ const locations=await packager({dir,out:join(root,'dist'),name:productName,asar:true,overwrite:true,prune:false,
+   appBundleId:'site.huynhhao.codex.dashboard',electronVersion:devDependencies.electron,...configs[selected]});
+ for(const location of locations){
+   if(selected==='mac' && process.platform==='darwin'){
+     const bundle=join(location,productName+'.app');
+     execFileSync('/usr/bin/codesign',['--force','--deep','--sign','-',bundle],{stdio:'inherit'});
+     execFileSync('/usr/bin/codesign',['--verify','--deep','--strict',bundle],{stdio:'inherit'});
+   }
+ }
+ console.log(locations.join('\n'));
+}finally{await rm(dir,{recursive:true,force:true});}

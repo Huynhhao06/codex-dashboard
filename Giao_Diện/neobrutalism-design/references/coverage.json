@@ -1,0 +1,984 @@
+{
+  "sourceCommit": "d9bc68914485a1d7761c7c48a7d10c23844e8468",
+  "pageCount": 70,
+  "linkedCodeFiles": 339,
+  "pages": [
+    {
+      "route": "/docs",
+      "title": "Introduction",
+      "category": "Getting started",
+      "source": "src/markdown/docs/index.mdx",
+      "code": [
+        "src/app/layout.tsx",
+        "src/styling/globals.css",
+        "src/data/sidebar-links.ts"
+      ],
+      "registry": null
+    },
+    {
+      "route": "/docs/accordion",
+      "title": "Accordion",
+      "category": "Components",
+      "source": "src/markdown/components/accordion.mdx",
+      "code": [
+        "src/examples/ui/accordion/index.tsx",
+        "src/components/ui/accordion.tsx",
+        "src/examples/ui/accordion/basic.tsx",
+        "src/examples/ui/accordion/multiple.tsx",
+        "src/examples/ui/accordion/disabled.tsx"
+      ],
+      "registry": "public/r/accordion.json"
+    },
+    {
+      "route": "/docs/alert",
+      "title": "Alert",
+      "category": "Components",
+      "source": "src/markdown/components/alert.mdx",
+      "code": [
+        "src/examples/ui/alert/index.tsx",
+        "src/components/ui/alert.tsx",
+        "src/examples/ui/alert/destructive.tsx",
+        "src/examples/ui/alert/icon-description.tsx",
+        "src/examples/ui/alert/description-only.tsx",
+        "src/examples/ui/alert/icon-title.tsx",
+        "src/examples/ui/alert/long-description.tsx",
+        "src/examples/ui/alert/long-title.tsx",
+        "src/examples/ui/alert/long-title-and-description.tsx",
+        "src/examples/ui/alert/with-button.tsx"
+      ],
+      "registry": "public/r/alert.json"
+    },
+    {
+      "route": "/docs/alert-dialog",
+      "title": "Alert Dialog",
+      "category": "Components",
+      "source": "src/markdown/components/alert-dialog.mdx",
+      "code": [
+        "src/examples/ui/alert-dialog/index.tsx",
+        "src/components/ui/alert-dialog.tsx",
+        "src/examples/ui/alert-dialog/basic.tsx",
+        "src/examples/ui/alert-dialog/small.tsx",
+        "src/examples/ui/alert-dialog/media.tsx",
+        "src/examples/ui/alert-dialog/small-with-media.tsx",
+        "src/examples/ui/alert-dialog/destructive.tsx"
+      ],
+      "registry": "public/r/alert-dialog.json"
+    },
+    {
+      "route": "/docs/attachment",
+      "title": "Attachment",
+      "category": "Components",
+      "source": "src/markdown/components/attachment.mdx",
+      "code": [
+        "src/examples/ui/attachment/index.tsx",
+        "src/components/ui/attachment.tsx",
+        "src/examples/ui/attachment/states.tsx",
+        "src/examples/ui/attachment/image.tsx",
+        "src/examples/ui/attachment/vertical.tsx"
+      ],
+      "registry": "public/r/attachment.json"
+    },
+    {
+      "route": "/docs/avatar",
+      "title": "Avatar",
+      "category": "Components",
+      "source": "src/markdown/components/avatar.mdx",
+      "code": [
+        "src/examples/ui/avatar/index.tsx",
+        "src/components/ui/avatar.tsx",
+        "src/examples/ui/avatar/fallback.tsx",
+        "src/examples/ui/avatar/basic.tsx",
+        "src/examples/ui/avatar/badge.tsx",
+        "src/examples/ui/avatar/badge-with-icon.tsx",
+        "src/examples/ui/avatar/avatar-group.tsx",
+        "src/examples/ui/avatar/avatar-group-count.tsx",
+        "src/examples/ui/avatar/avatar-group-with-icon.tsx",
+        "src/examples/ui/avatar/sizes.tsx",
+        "src/examples/ui/avatar/dropdown.tsx"
+      ],
+      "registry": "public/r/avatar.json"
+    },
+    {
+      "route": "/docs/badge",
+      "title": "Badge",
+      "category": "Components",
+      "source": "src/markdown/components/badge.mdx",
+      "code": [
+        "src/examples/ui/badge/index.tsx",
+        "src/components/ui/badge.tsx",
+        "src/examples/ui/badge/neutral.tsx",
+        "src/examples/ui/badge/with-icon.tsx"
+      ],
+      "registry": "public/r/badge.json"
+    },
+    {
+      "route": "/docs/breadcrumb",
+      "title": "Breadcrumb",
+      "category": "Components",
+      "source": "src/markdown/components/breadcrumb.mdx",
+      "code": [
+        "src/examples/ui/breadcrumb/index.tsx",
+        "src/components/ui/breadcrumb.tsx",
+        "src/examples/ui/breadcrumb/basic.tsx",
+        "src/examples/ui/breadcrumb/custom-separator.tsx",
+        "src/examples/ui/breadcrumb/dropdown.tsx",
+        "src/examples/ui/breadcrumb/collapsed.tsx",
+        "src/examples/ui/breadcrumb/link-component.tsx"
+      ],
+      "registry": "public/r/breadcrumb.json"
+    },
+    {
+      "route": "/docs/bubble",
+      "title": "Bubble",
+      "category": "Components",
+      "source": "src/markdown/components/bubble.mdx",
+      "code": [
+        "src/examples/ui/bubble/index.tsx",
+        "src/components/ui/bubble.tsx",
+        "src/examples/ui/bubble/variants.tsx",
+        "src/examples/ui/bubble/with-reactions.tsx",
+        "src/examples/ui/bubble/as-button.tsx"
+      ],
+      "registry": "public/r/bubble.json"
+    },
+    {
+      "route": "/docs/button",
+      "title": "Button",
+      "category": "Components",
+      "source": "src/markdown/components/button.mdx",
+      "code": [
+        "src/examples/ui/button/index.tsx",
+        "src/components/ui/button.tsx",
+        "src/examples/ui/button/size.tsx",
+        "src/examples/ui/button/reverse.tsx",
+        "src/examples/ui/button/no-shadow.tsx",
+        "src/examples/ui/button/neutral.tsx",
+        "src/examples/ui/button/with-icon.tsx",
+        "src/examples/ui/button/icon.tsx"
+      ],
+      "registry": "public/r/button.json"
+    },
+    {
+      "route": "/docs/button-group",
+      "title": "Button Group",
+      "category": "Components",
+      "source": "src/markdown/components/button-group.mdx",
+      "code": [
+        "src/examples/ui/button-group/index.tsx",
+        "src/components/ui/button-group.tsx",
+        "src/examples/ui/button-group/with-text.tsx",
+        "src/examples/ui/button-group/with-input.tsx",
+        "src/examples/ui/button-group/with-dropdown.tsx",
+        "src/examples/ui/button-group/vertical.tsx"
+      ],
+      "registry": "public/r/button-group.json"
+    },
+    {
+      "route": "/docs/calendar",
+      "title": "Calendar",
+      "category": "Components",
+      "source": "src/markdown/components/calendar.mdx",
+      "code": [
+        "src/examples/ui/calendar/index.tsx",
+        "src/components/ui/calendar.tsx",
+        "src/examples/ui/calendar/range.tsx"
+      ],
+      "registry": "public/r/calendar.json"
+    },
+    {
+      "route": "/docs/card",
+      "title": "Card",
+      "category": "Components",
+      "source": "src/markdown/components/card.mdx",
+      "code": [
+        "src/examples/ui/card/index.tsx",
+        "src/components/ui/card.tsx",
+        "src/examples/ui/card/size.tsx",
+        "src/examples/ui/card/spacing.tsx",
+        "src/examples/ui/card/image.tsx"
+      ],
+      "registry": "public/r/card.json"
+    },
+    {
+      "route": "/docs/carousel",
+      "title": "Carousel",
+      "category": "Components",
+      "source": "src/markdown/components/carousel.mdx",
+      "code": [
+        "src/examples/ui/carousel/index.tsx",
+        "src/components/ui/carousel.tsx",
+        "src/examples/ui/carousel/sizes.tsx",
+        "src/examples/ui/carousel/spacing.tsx",
+        "src/examples/ui/carousel/orientation.tsx",
+        "src/examples/ui/carousel/api.tsx"
+      ],
+      "registry": "public/r/carousel.json"
+    },
+    {
+      "route": "/docs/changelog",
+      "title": "Changelog",
+      "category": "Getting started",
+      "source": "src/markdown/docs/changelog.mdx",
+      "code": [
+        "package.json",
+        "src/data/components.ts"
+      ],
+      "registry": null
+    },
+    {
+      "route": "/docs/chart",
+      "title": "Chart",
+      "category": "Components",
+      "source": "src/markdown/components/chart.mdx",
+      "code": [
+        "src/examples/ui/chart/chart-area-stacked.tsx",
+        "src/components/ui/chart.tsx"
+      ],
+      "registry": "public/r/chart.json"
+    },
+    {
+      "route": "/docs/checkbox",
+      "title": "Checkbox",
+      "category": "Components",
+      "source": "src/markdown/components/checkbox.mdx",
+      "code": [
+        "src/examples/ui/checkbox/index.tsx",
+        "src/components/ui/checkbox.tsx",
+        "src/examples/ui/checkbox/invalid-state.tsx",
+        "src/examples/ui/checkbox/basic.tsx",
+        "src/examples/ui/checkbox/description.tsx",
+        "src/examples/ui/checkbox/disabled.tsx",
+        "src/examples/ui/checkbox/group.tsx",
+        "src/examples/ui/checkbox/table.tsx"
+      ],
+      "registry": "public/r/checkbox.json"
+    },
+    {
+      "route": "/docs/collapsible",
+      "title": "Collapsible",
+      "category": "Components",
+      "source": "src/markdown/components/collapsible.mdx",
+      "code": [
+        "src/examples/ui/collapsible/index.tsx",
+        "src/components/ui/collapsible.tsx",
+        "src/examples/ui/collapsible/basic.tsx",
+        "src/examples/ui/collapsible/settings-panel.tsx"
+      ],
+      "registry": "public/r/collapsible.json"
+    },
+    {
+      "route": "/docs/combobox",
+      "title": "Combobox",
+      "category": "Components",
+      "source": "src/markdown/components/combobox.mdx",
+      "code": [
+        "src/examples/ui/combobox/index.tsx",
+        "src/examples/ui/combobox/users.tsx",
+        "src/examples/ui/combobox/timezones.tsx",
+        "src/examples/ui/combobox/multiselect.tsx"
+      ],
+      "registry": null
+    },
+    {
+      "route": "/docs/command",
+      "title": "Command",
+      "category": "Components",
+      "source": "src/markdown/components/command.mdx",
+      "code": [
+        "src/examples/ui/command/index.tsx",
+        "src/components/ui/command.tsx",
+        "src/examples/ui/command/basic.tsx",
+        "src/examples/ui/command/shortcuts.tsx",
+        "src/examples/ui/command/groups.tsx",
+        "src/examples/ui/command/scrollable.tsx"
+      ],
+      "registry": "public/r/command.json"
+    },
+    {
+      "route": "/docs/context-menu",
+      "title": "Context Menu",
+      "category": "Components",
+      "source": "src/markdown/components/context-menu.mdx",
+      "code": [
+        "src/examples/ui/context-menu/index.tsx",
+        "src/components/ui/context-menu.tsx",
+        "src/examples/ui/context-menu/basic.tsx",
+        "src/examples/ui/context-menu/submenu.tsx",
+        "src/examples/ui/context-menu/shortcuts.tsx",
+        "src/examples/ui/context-menu/groups.tsx",
+        "src/examples/ui/context-menu/icons.tsx",
+        "src/examples/ui/context-menu/checkboxes.tsx",
+        "src/examples/ui/context-menu/radio.tsx",
+        "src/examples/ui/context-menu/destructive.tsx",
+        "src/examples/ui/context-menu/sides.tsx"
+      ],
+      "registry": "public/r/context-menu.json"
+    },
+    {
+      "route": "/docs/data-table",
+      "title": "Data Table",
+      "category": "Components",
+      "source": "src/markdown/components/data-table.mdx",
+      "code": [
+        "src/examples/ui/data-table.tsx",
+        "src/components/ui/data-table.tsx"
+      ],
+      "registry": null
+    },
+    {
+      "route": "/docs/date-picker",
+      "title": "Date Picker",
+      "category": "Components",
+      "source": "src/markdown/components/date-picker.mdx",
+      "code": [
+        "src/examples/ui/date-picker/index.tsx",
+        "src/examples/ui/date-picker/basic.tsx",
+        "src/examples/ui/date-picker/range-picker.tsx",
+        "src/examples/ui/date-picker/date-of-birth.tsx",
+        "src/examples/ui/date-picker/input.tsx",
+        "src/examples/ui/date-picker/time-picker.tsx"
+      ],
+      "registry": null
+    },
+    {
+      "route": "/docs/dialog",
+      "title": "Dialog",
+      "category": "Components",
+      "source": "src/markdown/components/dialog.mdx",
+      "code": [
+        "src/examples/ui/dialog/index.tsx",
+        "src/components/ui/dialog.tsx",
+        "src/examples/ui/dialog/scrollable-content.tsx",
+        "src/examples/ui/dialog/sticky-footer.tsx"
+      ],
+      "registry": "public/r/dialog.json"
+    },
+    {
+      "route": "/docs/direction",
+      "title": "Direction",
+      "category": "Components",
+      "source": "src/markdown/components/direction.mdx",
+      "code": [
+        "src/examples/ui/direction.tsx",
+        "src/components/ui/direction.tsx"
+      ],
+      "registry": "public/r/direction.json"
+    },
+    {
+      "route": "/docs/drawer",
+      "title": "Drawer",
+      "category": "Components",
+      "source": "src/markdown/components/drawer.mdx",
+      "code": [
+        "src/examples/ui/drawer/index.tsx",
+        "src/components/ui/drawer.tsx",
+        "src/examples/ui/drawer/scrollable-content.tsx",
+        "src/examples/ui/drawer/position.tsx",
+        "src/examples/ui/drawer/swipe-handle.tsx",
+        "src/examples/ui/drawer/nested.tsx",
+        "src/examples/ui/drawer/non-modal.tsx",
+        "src/examples/ui/drawer/snap-points.tsx",
+        "src/examples/ui/drawer/responsive.tsx"
+      ],
+      "registry": "public/r/drawer.json"
+    },
+    {
+      "route": "/docs/dropdown-menu",
+      "title": "Dropdown Menu",
+      "category": "Components",
+      "source": "src/markdown/components/dropdown-menu.mdx",
+      "code": [
+        "src/examples/ui/dropdown-menu/index.tsx",
+        "src/components/ui/dropdown-menu.tsx",
+        "src/examples/ui/dropdown-menu/checkboxes.tsx",
+        "src/examples/ui/dropdown-menu/radio.tsx"
+      ],
+      "registry": "public/r/dropdown-menu.json"
+    },
+    {
+      "route": "/docs/empty",
+      "title": "Empty",
+      "category": "Components",
+      "source": "src/markdown/components/empty.mdx",
+      "code": [
+        "src/examples/ui/empty/index.tsx",
+        "src/components/ui/empty.tsx",
+        "src/examples/ui/empty/with-input.tsx"
+      ],
+      "registry": "public/r/empty.json"
+    },
+    {
+      "route": "/docs/field",
+      "title": "Field",
+      "category": "Components",
+      "source": "src/markdown/components/field.mdx",
+      "code": [
+        "src/examples/ui/field/index.tsx",
+        "src/components/ui/field.tsx",
+        "src/examples/ui/field/horizontal.tsx",
+        "src/examples/ui/field/choice-card.tsx",
+        "src/examples/ui/field/with-error.tsx"
+      ],
+      "registry": "public/r/field.json"
+    },
+    {
+      "route": "/docs/figma",
+      "title": "Figma",
+      "category": "Getting started",
+      "source": "src/markdown/docs/figma.mdx",
+      "code": [
+        "src/styling/globals.css",
+        "public/r/styling/blue.json"
+      ],
+      "registry": null
+    },
+    {
+      "route": "/docs/form",
+      "title": "Form",
+      "category": "Components",
+      "source": "src/markdown/components/form.mdx",
+      "code": [
+        "src/examples/ui/form/index.tsx",
+        "src/components/ui/form.tsx",
+        "src/examples/ui/form/basic.tsx",
+        "src/examples/ui/form/input.tsx",
+        "src/examples/ui/form/textarea.tsx",
+        "src/examples/ui/form/select.tsx",
+        "src/examples/ui/form/checkbox.tsx",
+        "src/examples/ui/form/radio-group.tsx",
+        "src/examples/ui/form/switch.tsx",
+        "src/examples/ui/form/complex.tsx",
+        "src/examples/ui/form/array.tsx"
+      ],
+      "registry": "public/r/form.json"
+    },
+    {
+      "route": "/docs/hover-card",
+      "title": "Hover Card",
+      "category": "Components",
+      "source": "src/markdown/components/hover-card.mdx",
+      "code": [
+        "src/examples/ui/hover-card/index.tsx",
+        "src/components/ui/hover-card.tsx",
+        "src/examples/ui/hover-card/basic.tsx",
+        "src/examples/ui/hover-card/sides.tsx"
+      ],
+      "registry": "public/r/hover-card.json"
+    },
+    {
+      "route": "/docs/image-card",
+      "title": "Image Card",
+      "category": "Components",
+      "source": "src/markdown/components/image-card.mdx",
+      "code": [
+        "src/examples/ui/image-card.tsx",
+        "src/components/ui/image-card.tsx"
+      ],
+      "registry": "public/r/image-card.json"
+    },
+    {
+      "route": "/docs/input",
+      "title": "Input",
+      "category": "Components",
+      "source": "src/markdown/components/input.mdx",
+      "code": [
+        "src/examples/ui/input/index.tsx",
+        "src/components/ui/input.tsx",
+        "src/examples/ui/input/file.tsx",
+        "src/examples/ui/input/disabled.tsx",
+        "src/examples/ui/input/with-label.tsx",
+        "src/examples/ui/input/with-button.tsx"
+      ],
+      "registry": "public/r/input.json"
+    },
+    {
+      "route": "/docs/input-group",
+      "title": "Input Group",
+      "category": "Components",
+      "source": "src/markdown/components/input-group.mdx",
+      "code": [
+        "src/examples/ui/input-group/index.tsx",
+        "src/components/ui/input-group.tsx",
+        "src/examples/ui/input-group/with-button.tsx",
+        "src/examples/ui/input-group/textarea.tsx",
+        "src/examples/ui/input-group/block-start.tsx"
+      ],
+      "registry": "public/r/input-group.json"
+    },
+    {
+      "route": "/docs/input-otp",
+      "title": "Input OTP",
+      "category": "Components",
+      "source": "src/markdown/components/input-otp.mdx",
+      "code": [
+        "src/examples/ui/input-otp/index.tsx",
+        "src/components/ui/input-otp.tsx",
+        "src/examples/ui/input-otp/pattern.tsx",
+        "src/examples/ui/input-otp/separator.tsx",
+        "src/examples/ui/input-otp/disabled.tsx",
+        "src/examples/ui/input-otp/controlled.tsx",
+        "src/examples/ui/input-otp/invalid.tsx",
+        "src/examples/ui/input-otp/four-digits.tsx",
+        "src/examples/ui/input-otp/alphanumeric.tsx"
+      ],
+      "registry": "public/r/input-otp.json"
+    },
+    {
+      "route": "/docs/installation",
+      "title": "Installation",
+      "category": "Getting started",
+      "source": "src/markdown/docs/installation.mdx",
+      "code": [
+        "src/app/layout.tsx",
+        "src/styling/globals.css",
+        "public/r/styling/blue.json",
+        "registry.json"
+      ],
+      "registry": null
+    },
+    {
+      "route": "/docs/item",
+      "title": "Item",
+      "category": "Components",
+      "source": "src/markdown/components/item.mdx",
+      "code": [
+        "src/examples/ui/item/index.tsx",
+        "src/components/ui/item.tsx",
+        "src/examples/ui/item/with-image.tsx",
+        "src/examples/ui/item/as-link.tsx",
+        "src/examples/ui/item/group.tsx"
+      ],
+      "registry": "public/r/item.json"
+    },
+    {
+      "route": "/docs/kbd",
+      "title": "Kbd",
+      "category": "Components",
+      "source": "src/markdown/components/kbd.mdx",
+      "code": [
+        "src/examples/ui/kbd/index.tsx",
+        "src/components/ui/kbd.tsx",
+        "src/examples/ui/kbd/group.tsx",
+        "src/examples/ui/kbd/with-icon.tsx",
+        "src/examples/ui/kbd/in-tooltip.tsx"
+      ],
+      "registry": "public/r/kbd.json"
+    },
+    {
+      "route": "/docs/label",
+      "title": "Label",
+      "category": "Components",
+      "source": "src/markdown/components/label.mdx",
+      "code": [
+        "src/examples/ui/label/index.tsx",
+        "src/components/ui/label.tsx"
+      ],
+      "registry": "public/r/label.json"
+    },
+    {
+      "route": "/docs/marker",
+      "title": "Marker",
+      "category": "Components",
+      "source": "src/markdown/components/marker.mdx",
+      "code": [
+        "src/examples/ui/marker/index.tsx",
+        "src/components/ui/marker.tsx",
+        "src/examples/ui/marker/separator.tsx",
+        "src/examples/ui/marker/with-spinner.tsx"
+      ],
+      "registry": "public/r/marker.json"
+    },
+    {
+      "route": "/docs/marquee",
+      "title": "Marquee",
+      "category": "Components",
+      "source": "src/markdown/components/marquee.mdx",
+      "code": [
+        "src/examples/ui/marquee.tsx",
+        "src/components/ui/marquee.tsx"
+      ],
+      "registry": "public/r/marquee.json"
+    },
+    {
+      "route": "/docs/menubar",
+      "title": "Menubar",
+      "category": "Components",
+      "source": "src/markdown/components/menubar.mdx",
+      "code": [
+        "src/examples/ui/menubar/index.tsx",
+        "src/components/ui/menubar.tsx",
+        "src/examples/ui/menubar/checkbox.tsx",
+        "src/examples/ui/menubar/radio.tsx",
+        "src/examples/ui/menubar/submenu.tsx",
+        "src/examples/ui/menubar/with-icons.tsx"
+      ],
+      "registry": "public/r/menubar.json"
+    },
+    {
+      "route": "/docs/message",
+      "title": "Message",
+      "category": "Components",
+      "source": "src/markdown/components/message.mdx",
+      "code": [
+        "src/examples/ui/message/index.tsx",
+        "src/components/ui/message.tsx",
+        "src/examples/ui/message/group.tsx",
+        "src/examples/ui/message/header-footer.tsx",
+        "src/examples/ui/message/with-actions.tsx"
+      ],
+      "registry": "public/r/message.json"
+    },
+    {
+      "route": "/docs/message-scroller",
+      "title": "Message Scroller",
+      "category": "Components",
+      "source": "src/markdown/components/message-scroller.mdx",
+      "code": [
+        "src/examples/ui/message-scroller/index.tsx",
+        "src/components/ui/message-scroller.tsx",
+        "src/examples/ui/message-scroller/add-messages.tsx"
+      ],
+      "registry": "public/r/message-scroller.json"
+    },
+    {
+      "route": "/docs/migrating-to-base-ui",
+      "title": "Migrating to Base UI",
+      "category": "Getting started",
+      "source": "src/markdown/docs/migrating-to-base-ui.mdx",
+      "code": [
+        "package.json",
+        "src/components/ui/button.tsx",
+        "src/components/ui/popover.tsx",
+        "src/components/ui/dialog.tsx"
+      ],
+      "registry": null
+    },
+    {
+      "route": "/docs/native-select",
+      "title": "Native Select",
+      "category": "Components",
+      "source": "src/markdown/components/native-select.mdx",
+      "code": [
+        "src/examples/ui/native-select/index.tsx",
+        "src/components/ui/native-select.tsx",
+        "src/examples/ui/native-select/with-optgroup.tsx",
+        "src/examples/ui/native-select/disabled.tsx"
+      ],
+      "registry": "public/r/native-select.json"
+    },
+    {
+      "route": "/docs/navigation-menu",
+      "title": "Navigation Menu",
+      "category": "Components",
+      "source": "src/markdown/components/navigation-menu.mdx",
+      "code": [
+        "src/examples/ui/navigation-menu.tsx",
+        "src/components/ui/navigation-menu.tsx"
+      ],
+      "registry": "public/r/navigation-menu.json"
+    },
+    {
+      "route": "/docs/pagination",
+      "title": "Pagination",
+      "category": "Components",
+      "source": "src/markdown/components/pagination.mdx",
+      "code": [
+        "src/examples/ui/pagination/index.tsx",
+        "src/components/ui/pagination.tsx",
+        "src/examples/ui/pagination/simple.tsx",
+        "src/examples/ui/pagination/icons-only.tsx"
+      ],
+      "registry": "public/r/pagination.json"
+    },
+    {
+      "route": "/docs/popover",
+      "title": "Popover",
+      "category": "Components",
+      "source": "src/markdown/components/popover.mdx",
+      "code": [
+        "src/examples/ui/popover/index.tsx",
+        "src/components/ui/popover.tsx",
+        "src/examples/ui/popover/basic.tsx",
+        "src/examples/ui/popover/align.tsx",
+        "src/examples/ui/popover/with-form.tsx"
+      ],
+      "registry": "public/r/popover.json"
+    },
+    {
+      "route": "/docs/progress",
+      "title": "Progress",
+      "category": "Components",
+      "source": "src/markdown/components/progress.mdx",
+      "code": [
+        "src/examples/ui/progress/index.tsx",
+        "src/components/ui/progress.tsx",
+        "src/examples/ui/progress/label.tsx",
+        "src/examples/ui/progress/controlled.tsx"
+      ],
+      "registry": "public/r/progress.json"
+    },
+    {
+      "route": "/docs/questionnaire",
+      "title": "Questionnaire",
+      "category": "Components",
+      "source": "src/markdown/components/questionnaire.mdx",
+      "code": [
+        "src/examples/ui/questionnaire/index.tsx",
+        "src/components/ui/questionnaire.tsx",
+        "src/examples/ui/questionnaire/validation.tsx",
+        "src/examples/ui/questionnaire/controlled.tsx",
+        "src/examples/ui/questionnaire/single-step.tsx"
+      ],
+      "registry": "public/r/questionnaire.json"
+    },
+    {
+      "route": "/docs/radio-group",
+      "title": "Radio Group",
+      "category": "Components",
+      "source": "src/markdown/components/radio-group.mdx",
+      "code": [
+        "src/examples/ui/radio-group/index.tsx",
+        "src/components/ui/radio-group.tsx",
+        "src/examples/ui/radio-group/description.tsx",
+        "src/examples/ui/radio-group/choice-card.tsx",
+        "src/examples/ui/radio-group/fieldset.tsx",
+        "src/examples/ui/radio-group/disabled.tsx",
+        "src/examples/ui/radio-group/invalid.tsx"
+      ],
+      "registry": "public/r/radio-group.json"
+    },
+    {
+      "route": "/docs/resizable",
+      "title": "Resizable",
+      "category": "Components",
+      "source": "src/markdown/components/resizable.mdx",
+      "code": [
+        "src/examples/ui/resizable.tsx",
+        "src/components/ui/resizable.tsx"
+      ],
+      "registry": "public/r/resizable.json"
+    },
+    {
+      "route": "/docs/scroll-area",
+      "title": "Scroll Area",
+      "category": "Components",
+      "source": "src/markdown/components/scroll-area.mdx",
+      "code": [
+        "src/examples/ui/scroll-area/index.tsx",
+        "src/components/ui/scroll-area.tsx",
+        "src/examples/ui/scroll-area/horizontal.tsx"
+      ],
+      "registry": "public/r/scroll-area.json"
+    },
+    {
+      "route": "/docs/select",
+      "title": "Select",
+      "category": "Components",
+      "source": "src/markdown/components/select.mdx",
+      "code": [
+        "src/examples/ui/select/index.tsx",
+        "src/components/ui/select.tsx",
+        "src/examples/ui/select/large-list.tsx",
+        "src/examples/ui/select/disabled.tsx",
+        "src/examples/ui/select/with-icon.tsx"
+      ],
+      "registry": "public/r/select.json"
+    },
+    {
+      "route": "/docs/sheet",
+      "title": "Sheet",
+      "category": "Components",
+      "source": "src/markdown/components/sheet.mdx",
+      "code": [
+        "src/examples/ui/sheet/index.tsx",
+        "src/components/ui/sheet.tsx",
+        "src/examples/ui/sheet/side.tsx",
+        "src/examples/ui/sheet/no-close-button.tsx"
+      ],
+      "registry": "public/r/sheet.json"
+    },
+    {
+      "route": "/docs/sidebar",
+      "title": "Sidebar",
+      "category": "Components",
+      "source": "src/markdown/components/sidebar.mdx",
+      "code": [
+        "src/examples/ui/sidebar/page.tsx",
+        "src/components/ui/sidebar.tsx",
+        "src/examples/ui/sidebar/sidebar.tsx",
+        "src/hooks/use-mobile.ts"
+      ],
+      "registry": "public/r/sidebar.json"
+    },
+    {
+      "route": "/docs/skeleton",
+      "title": "Skeleton",
+      "category": "Components",
+      "source": "src/markdown/components/skeleton.mdx",
+      "code": [
+        "src/examples/ui/skeleton/index.tsx",
+        "src/components/ui/skeleton.tsx"
+      ],
+      "registry": "public/r/skeleton.json"
+    },
+    {
+      "route": "/docs/slider",
+      "title": "Slider",
+      "category": "Components",
+      "source": "src/markdown/components/slider.mdx",
+      "code": [
+        "src/examples/ui/slider/index.tsx",
+        "src/components/ui/slider.tsx",
+        "src/examples/ui/slider/two-thumbs.tsx",
+        "src/examples/ui/slider/vertical.tsx",
+        "src/examples/ui/slider/controlled.tsx"
+      ],
+      "registry": "public/r/slider.json"
+    },
+    {
+      "route": "/docs/spinner",
+      "title": "Spinner",
+      "category": "Components",
+      "source": "src/markdown/components/spinner.mdx",
+      "code": [
+        "src/examples/ui/spinner/index.tsx",
+        "src/components/ui/spinner.tsx",
+        "src/examples/ui/spinner/size.tsx",
+        "src/examples/ui/spinner/in-button.tsx",
+        "src/examples/ui/spinner/with-badge.tsx"
+      ],
+      "registry": "public/r/spinner.json"
+    },
+    {
+      "route": "/docs/stars",
+      "title": "Stars Installation",
+      "category": "Stars",
+      "source": "src/markdown/docs/stars.mdx",
+      "code": [
+        "src/examples/stars/docs/default.tsx",
+        "src/examples/stars/docs/with-stroke.tsx",
+        "src/examples/stars/docs/custom-width-height.tsx"
+      ],
+      "registry": null
+    },
+    {
+      "route": "/docs/switch",
+      "title": "Switch",
+      "category": "Components",
+      "source": "src/markdown/components/switch.mdx",
+      "code": [
+        "src/examples/ui/switch/index.tsx",
+        "src/components/ui/switch.tsx",
+        "src/examples/ui/switch/description.tsx",
+        "src/examples/ui/switch/choice-card.tsx",
+        "src/examples/ui/switch/disabled.tsx",
+        "src/examples/ui/switch/invalid.tsx",
+        "src/examples/ui/switch/size.tsx"
+      ],
+      "registry": "public/r/switch.json"
+    },
+    {
+      "route": "/docs/table",
+      "title": "Table",
+      "category": "Components",
+      "source": "src/markdown/components/table.mdx",
+      "code": [
+        "src/examples/ui/table/index.tsx",
+        "src/components/ui/table.tsx",
+        "src/examples/ui/table/footer.tsx",
+        "src/examples/ui/table/actions.tsx"
+      ],
+      "registry": "public/r/table.json"
+    },
+    {
+      "route": "/docs/tabs",
+      "title": "Tabs",
+      "category": "Components",
+      "source": "src/markdown/components/tabs.mdx",
+      "code": [
+        "src/examples/ui/tabs/index.tsx",
+        "src/components/ui/tabs.tsx",
+        "src/examples/ui/tabs/vertical.tsx",
+        "src/examples/ui/tabs/disabled.tsx",
+        "src/examples/ui/tabs/icons.tsx"
+      ],
+      "registry": "public/r/tabs.json"
+    },
+    {
+      "route": "/docs/textarea",
+      "title": "Textarea",
+      "category": "Components",
+      "source": "src/markdown/components/textarea.mdx",
+      "code": [
+        "src/examples/ui/textarea/index.tsx",
+        "src/components/ui/textarea.tsx",
+        "src/examples/ui/textarea/field.tsx",
+        "src/examples/ui/textarea/disabled.tsx",
+        "src/examples/ui/textarea/invalid.tsx",
+        "src/examples/ui/textarea/button.tsx"
+      ],
+      "registry": "public/r/textarea.json"
+    },
+    {
+      "route": "/docs/toast",
+      "title": "Toast",
+      "category": "Components",
+      "source": "src/markdown/components/toast.mdx",
+      "code": [
+        "src/examples/ui/toast/index.tsx",
+        "src/components/ui/toast.tsx",
+        "src/examples/ui/toast/types.tsx",
+        "src/examples/ui/toast/action.tsx",
+        "src/examples/ui/toast/promise.tsx"
+      ],
+      "registry": "public/r/toast.json"
+    },
+    {
+      "route": "/docs/toggle",
+      "title": "Toggle",
+      "category": "Components",
+      "source": "src/markdown/components/toggle.mdx",
+      "code": [
+        "src/examples/ui/toggle/index.tsx",
+        "src/components/ui/toggle.tsx",
+        "src/examples/ui/toggle/outline.tsx",
+        "src/examples/ui/toggle/with-text.tsx",
+        "src/examples/ui/toggle/size.tsx",
+        "src/examples/ui/toggle/disabled.tsx"
+      ],
+      "registry": "public/r/toggle.json"
+    },
+    {
+      "route": "/docs/toggle-group",
+      "title": "Toggle Group",
+      "category": "Components",
+      "source": "src/markdown/components/toggle-group.mdx",
+      "code": [
+        "src/examples/ui/toggle-group/index.tsx",
+        "src/components/ui/toggle-group.tsx",
+        "src/examples/ui/toggle-group/single.tsx",
+        "src/examples/ui/toggle-group/outline.tsx",
+        "src/examples/ui/toggle-group/size.tsx",
+        "src/examples/ui/toggle-group/spacing.tsx",
+        "src/examples/ui/toggle-group/vertical.tsx",
+        "src/examples/ui/toggle-group/disabled.tsx",
+        "src/examples/ui/toggle-group/custom.tsx"
+      ],
+      "registry": "public/r/toggle-group.json"
+    },
+    {
+      "route": "/docs/tooltip",
+      "title": "Tooltip",
+      "category": "Components",
+      "source": "src/markdown/components/tooltip.mdx",
+      "code": [
+        "src/examples/ui/tooltip/index.tsx",
+        "src/components/ui/tooltip.tsx",
+        "src/examples/ui/tooltip/side.tsx",
+        "src/examples/ui/tooltip/with-keyboard-shortcut.tsx",
+        "src/examples/ui/tooltip/disabled-button.tsx"
+      ],
+      "registry": "public/r/tooltip.json"
+    }
+  ]
+}

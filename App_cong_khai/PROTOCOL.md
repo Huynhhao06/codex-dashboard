@@ -1,0 +1,29 @@
+# App desktop gửi và nhận gì?
+
+| Khi nào | Đích | Dữ liệu |
+| --- | --- | --- |
+| Mở app hoặc bấm Kiểm tra kết nối | Tiến trình Codex chính thức trên máy, qua stdio | `initialize`, `account/read` với `refreshToken:false`, `account/rateLimits/read`. App lấy email, gói, hai phần trăm hạn mức để hiển thị tại máy. |
+| Bấm Liên kết tài khoản | Nhà cung cấp danh tính của ví đã cấu hình trong bản phát hành | OAuth Device Authorization. Người dùng xác nhận bằng trình duyệt. App đổi ID token của **dịch vụ ví** lấy phiên ví. Email hiển thị từ Codex không xác thực ví. |
+| Đăng ký máy | `/api/v2/auth/exchange`, `/api/v2/devices/challenge`, `/api/v2/devices/register` | Chứng thực nhà cung cấp ví, mã nhận tiền TB ngẫu nhiên, khóa công khai Ed25519, chữ ký cho nonce và tài khoản. |
+| Mở lại app | `/api/v2/devices/session`, `/api/v2/account/me` | Chứng minh quyền giữ khóa thiết bị. Trả về số dư và thiết bị. Số dư tính theo token nguyên. |
+| Mở quản trị | `/api/v2/admin/accounts`, `/api/v2/admin/credit`, `/api/v2/admin/ban` | Phiên ví của thiết bị, bộ lọc hoặc thao tác cụ thể. Máy chủ quyết định quyền. Cộng token dùng mã thao tác để chống cộng hai lần. |
+| Mua token | Trình duyệt hệ thống, trang `/mua-token` | App điền mã TB đã xác minh. Người mua kiểm tra mã và số B. Máy chủ đối soát trước khi cộng vào ví chung của tài khoản. |
+| Cập nhật | `/api/v2/updates/latest` và máy chủ phát hành cố định | Gửi nền tảng, kiến trúc, phiên bản và kênh. Xác minh Ed25519 bằng khóa phát hành ghim sẵn trong app, kiểm tra kích thước và SHA-256 trước khi mở gói .pkg/.msi bằng hệ điều hành. |
+
+Khóa riêng của thiết bị được mã hóa qua Electron safeStorage (Keychain trên macOS, DPAPI trên Windows). Phiên ví nằm trong bộ nhớ tiến trình chính. Trang giao diện chỉ dùng các lời gọi có tên trong preload. Nhật ký xuất từ app chứa số liệu yêu cầu cục bộ và lịch sử trạng thái kết nối Codex.
+
+Bản này không mở auth.json hay cookie trình duyệt. Bộ đọc truy cập các tệp JSONL của Codex, vốn có thể chứa nội dung chat, nhưng chỉ giữ các trường thống kê cho phép; không chuyển nội dung chat sang giao diện, tệp xuất hoặc máy chủ. Nó không chuyển phiên ChatGPT lên máy chủ, không quét serial phần cứng và không cài dịch vụ chạy ngầm. Đóng ứng dụng sẽ dừng việc kiểm tra định kỳ. Kiểm tra cập nhật chạy khi mở và mỗi 6 giờ nếu đã cấu hình nguồn phát hành. Trình cài của hệ điều hành yêu cầu người dùng xác nhận.
+
+Mã TB là địa chỉ nhận token. Người biết mã có thể nạp, không thể đăng nhập chỉ bằng mã này. Ví, giao dịch và trạng thái khóa thuộc tài khoản đã xác minh trên máy chủ. Mã public có thể bị sao chép hoặc một bản app khác có thể tự tạo cặp khóa mới. Danh tính mới hoàn toàn vẫn là giới hạn của cơ chế chống tạo lại tài khoản.
+
+
+## Nhật ký và biểu đồ chạy tại máy
+
+- `local-logs.cjs` đọc `$CODEX_HOME/sessions` và `$CODEX_HOME/archived_sessions`; mặc định là `~/.codex`. Không sửa hoặc xóa log. Không đi theo liên kết tượng trưng bên trong cây log.
+- `log-worker.cjs` chạy bộ đọc ngoài luồng giao diện. Đọc lần đầu toàn bộ tệp, sau đó chỉ đọc phần được ghi thêm; giữ lại dòng cuối còn dở và đọc lại khi tệp bị thay thế/cắt ngắn.
+- Chỉ giữ thời gian, mã response/turn, model, mức suy luận, input/output/reasoning/cache/total. Không giữ prompt, câu trả lời, công cụ, đường dẫn project, chỉ dẫn hệ thống hay token đăng nhập.
+- Ưu tiên `token_usage_record`, khử trùng bằng response ID kể cả tệp sao chép. Với turn chỉ có định dạng cũ, lấy chênh lệch `token_count`; không cộng lại tổng kế thừa từ lịch sử phiên.
+- Biểu đồ chia khoảng chọn thành 60 ô bằng nhau, cộng total vào ô theo thời điểm. Ngày được tính theo UTC+7. Bảng cộng các cột độc lập: suy luận thuộc output, cache thuộc input, không cộng hai lần vào total. Trường không được ghi là `—`, không tự đoán bằng 0. Không suy ra tốc độ khi thiếu thời gian sinh token.
+- Nhật ký phân trang 100 dòng; xuất JSON chứa toàn bộ phép chiếu thống kê, không bị giới hạn theo trang. Các số liệu này có thể bao gồm nhiều tài khoản Codex từng dùng chung thư mục log. Chúng phản ánh log trên máy, không chứng thực mức tiêu thụ thực của nhà cung cấp và không dùng để ghi nợ ví.
+- IPC `localLogs({from,to,search,offset})` chỉ nhận bộ lọc, không nhận đường dẫn hoặc lệnh. Không gọi API mạng trong bộ đọc. `ui/desktop.js` tính khoảng thời gian và vẽ biểu đồ; `codex-profile.cjs` tính phần trăm hạn mức còn lại từ dữ liệu Codex chính thức trên máy. Tất cả các tệp này thuộc gói nguồn công khai.
+- Số **token còn lại** lấy từ `account/me` trên server; nếu chưa có dữ liệu thì hiển thị `—`, không lấy số local thay thế. Các API tài khoản, quản trị, thanh toán và cập nhật vẫn hoạt động riêng như bảng trên. Thuật toán relay riêng và dữ liệu server không nằm trong gói app.

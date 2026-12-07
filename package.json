@@ -1,0 +1,17 @@
+{
+  "name": "codex-dashboard-public",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Mã nguồn công khai ứng dụng Codex Dashboard (Electron), bộ đọc nhật ký cục bộ, giao diện Catalog/Thanh toán token và giao thức minh bạch",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "test": "npm --prefix App_cong_khai test && node --test Giao_Diện/web-token-v2/test/*.test.mjs",
+    "start:app": "npm --prefix App_cong_khai start",
+    "start:web": "node Giao_Diện/web-token-v2/site.mjs",
+    "build:mac": "npm --prefix App_cong_khai run build -- mac",
+    "build:windows": "npm --prefix App_cong_khai run build -- windows"
+  }
+}

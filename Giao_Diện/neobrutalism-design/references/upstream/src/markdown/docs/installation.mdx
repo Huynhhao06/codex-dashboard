@@ -1,0 +1,46 @@
+---
+title: Installation
+description: Learn how to install neobrutalism components.
+---
+
+## 1. Add the styling
+
+Every palette on the <Link href="/styling">styling page</Link> is published as a registry style, so the shadcn CLI can set up a project with it in one command.
+
+### New project
+
+Scaffold a project that is already themed. This creates `components.json`, writes the palette and every token the components depend on to `globals.css`, installs the dependencies and adds the Button component:
+
+<ShadcnCliCommand command="init" url="/r/styling/blue.json" />
+
+### Existing project
+
+If you already initialized shadcn, add the styling to the project instead. This merges the palette and tokens into your `globals.css`:
+
+<ShadcnCliCommand command="add" url="/r/styling/blue.json" />
+
+### Manually
+
+Delete the existing styling from your `globals.css` and paste the CSS from the Manual tab of the Copy dialog on the <Link href="/styling">styling page</Link>. Unlike the CLI commands, that CSS already carries your border radius, box shadow and font weight choices.
+
+## 2. Change the font
+
+Pick a font from the <Link href="/styling">styling page</Link> and load it in your project like any other Google font.
+
+## 3. Install components
+
+### Install via Shadcn CLI
+
+On each component page choose your package manager, copy the CLI command to your terminal and you're good to go. If a component page has no CLI command, install the component manually.
+
+### Install manually
+
+Below each component's name there's a link to its shadcn docs.
+
+For example, to install the button component, open the <Link href="/docs/button">button page</Link>, follow the shadcn docs link and install the button component like it's shown there. Then come back to the neobrutalism button page and copy the component into your project as `components/ui/button.tsx` (the default component path) or your custom component path.
+
+Keep in mind that neobrutalism components can have different variants than the default shadcn components.
+
+### Other components
+
+If the shadcn docs link is not present on a component's page, just copy the component and read the instructions if there are any.
