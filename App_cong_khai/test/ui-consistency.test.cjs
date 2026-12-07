@@ -71,7 +71,9 @@ test('Neobrutalism tokens, dialog viewport bounds, reduced-motion, and loading v
   assert.ok(checkoutCss.includes('calc(100dvh - 2rem)'));
 
   // Initial HTML distinguishes loading state ("Đang tải…" / "…") from missing ("—") and zero ("0")
-  assert.ok(appHtml.includes('Đang tải số dư từ máy chủ…'));
+  assert.ok(appHtml.includes('Tổng token đã sử dụng'));
+  assert.ok(appHtml.includes('id="private-settings"'));
+  assert.ok(appHtml.includes('id="journal-tools"'));
   assert.ok(appHtml.includes('Đang tải nhật ký trên máy…'));
 
   // Verify tokenText & compactTokens math in isolated sandbox

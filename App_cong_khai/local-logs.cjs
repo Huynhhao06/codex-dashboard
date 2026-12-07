@@ -1,5 +1,5 @@
 'use strict';
-// Public, read-only projection of local Codex logs. No network calls or message bodies.
+// Public, read-only projection of local Codex logs. Message bodies are loaded locally on demand only.
 const fs=require('node:fs');
 const fsp=require('node:fs/promises');
 const {join}=require('node:path');
@@ -12,11 +12,11 @@ function usage(u){
  if(out.total_tokens===null && out.input_tokens!==null && out.output_tokens!==null)out.total_tokens=out.input_tokens+out.output_tokens;
  return out.total_tokens===null?null:out;
 }
-function state(){return {offset:0,session:null,turn:null,model:null,effort:null,previous:null,records:[],modernTurns:new Set(),seenLegacy:new Set(),epoch:0,malformed:0};}
-function consume(s,e){
+function state(){return {locations:new Map(),modernStart:0,legacyStart:0,offset:0,session:null,turn:null,model:null,effort:null,previous:null,records:[],modernTurns:new Set(),seenLegacy:new Set(),epoch:0,malformed:0};}
+function consume(s,e,location){
  const p=e.payload;if(!p||typeof p!=='object')return;
  if(e.type==='session_meta'){s.session=clean(p.id||p.session_id);return;}
- if(e.type==='turn_context'){s.turn=clean(p.turn_id);s.model=clean(p.model);s.effort=clean(p.effort);return;}
+ if(e.type==='turn_context'){if(location){s.modernStart=location.start;s.legacyStart=location.start;}s.turn=clean(p.turn_id);s.model=clean(p.model);s.effort=clean(p.effort);return;}
  const at=Date.parse(e.timestamp);if(!Number.isFinite(at))return;
  let u,id,source,turn=clean(p.turn_id)||s.turn;
  if(e.type==='token_usage_record'){
@@ -33,7 +33,9 @@ function consume(s,e){
   s.previous=total;if(!u||!u.total_tokens)return;
   source='token_count_delta';id='legacy:'+s.session+':'+s.epoch+':'+signature;
  }else return;
- s.records.push({id:id||[s.session,turn,at,...FIELDS.map(k=>u[k])].join(':'),at:new Date(at).toISOString(),turn,model:clean(p.model)||s.model,effort:s.effort,source,usage:u});
+ const row={id:id||[s.session,turn,at,...FIELDS.map(k=>u[k])].join(':'),at:new Date(at).toISOString(),turn,model:clean(p.model)||s.model,effort:s.effort,source,usage:u};
+ s.records.push(row);
+ if(location){const key=source==='token_usage_record'?'modernStart':'legacyStart';s.locations.set(row.id,{start:s[key],end:location.end});s[key]=location.end;}
 }
 async function filesUnder(dir,out=[]){
  let entries;try{entries=await fsp.readdir(dir,{withFileTypes:true});}catch(e){if(e.code==='ENOENT')return out;throw e;}
@@ -58,7 +60,7 @@ class LocalLogs{
    if(stat.size>s.offset)for await(const chunk of fs.createReadStream(path,{start:s.offset,end:stat.size-1,highWaterMark:64*1024})){
     const data=tail.length?Buffer.concat([tail,chunk]):chunk;let start=0,index;
     while((index=data.indexOf(10,start))!==-1){
-     if(!dropping&&index>start){try{consume(s,JSON.parse(data.subarray(start,index).toString('utf8')));}catch{s.malformed++;}}
+     if(!dropping&&index>start){try{consume(s,JSON.parse(data.subarray(start,index).toString('utf8')),{start:s.offset,end:s.offset+index+1-start});}catch{s.malformed++;}}
      s.offset+=index+1-start;start=index+1;dropping=false;
     }
     tail=data.subarray(start);
@@ -66,7 +68,7 @@ class LocalLogs{
     if(tail.length>4*1024*1024||dropping){s.offset+=tail.length;tail=Buffer.alloc(0);dropping=true;}
    }
    // Accept a complete final JSON value without newline; retry incomplete tails on append.
-   if(!dropping&&tail.length){try{const event=JSON.parse(tail.toString('utf8'));consume(s,event);s.offset+=tail.length;}catch{}}
+   if(!dropping&&tail.length){try{const event=JSON.parse(tail.toString('utf8'));consume(s,event,{start:s.offset,end:s.offset+tail.length});s.offset+=tail.length;}catch{}}
    // Keep an incomplete final line for next append; never parse partial JSON.
    s.dropping=dropping;s.size=stat.size;s.mtime=stat.mtimeMs;
   }catch{this.errors++;}}
@@ -74,15 +76,26 @@ class LocalLogs{
   for(const s of this.files.values())for(const r of s.records){if(r.source==='token_count_delta'&&s.modernTurns.has(r.turn||''))continue;if(!unique.has(r.id))unique.set(r.id,r);}
   this.rows=[...unique.values()].sort((a,b)=>Date.parse(b.at)-Date.parse(a.at));this.lastScan=Date.now();
  }
+ async detail(q={}){
+  const {readRequestDetail}=require('./request-detail.cjs');
+  if(!q||typeof q!=='object'||typeof q.id!=='string'||q.id.length>1024)throw Error('Mã yêu cầu không hợp lệ.');
+  const row=this.rows.find(r=>r.id===q.id);if(!row)throw Error('Yêu cầu không còn trong nhật ký.');
+  for(const [path,s] of this.files){const range=s.locations.get(row.id);if(range)return readRequestDetail({path,home:this.home,row,range,ino:s.ino},q);}
+  throw Error('Không tìm thấy nội dung yêu cầu.');
+ }
  query(q={}){
   const now=Date.now(),from=Number.isFinite(q.from)?q.from:now-3600000,to=Number.isFinite(q.to)?q.to:now;
   const recent=this.rows.filter(r=>Date.parse(r.at)>=from&&Date.parse(r.at)<to),totals={},buckets=Array(60).fill(0);
   for(const k of FIELDS){const values=recent.map(r=>r.usage[k]);totals[k]=values.length&&values.every(v=>v!==null)?values.reduce((a,b)=>a+b,0):null;}
   if(to>from)for(const r of recent)buckets[Math.min(59,Math.floor((Date.parse(r.at)-from)*60/(to-from)))]+=r.usage.total_tokens;
   const term=String(q.search||'').slice(0,160).toLocaleLowerCase('vi');
-  const matches=this.rows.filter(r=>[r.id,r.model,r.effort,r.at].join(' ').toLocaleLowerCase('vi').includes(term));
+  const searched=this.rows.filter(r=>[r.id,r.model,r.effort,r.at].join(' ').toLocaleLowerCase('vi').includes(term));
+  const complete=r=>FIELDS.every(k=>r.usage[k]!==null);
+  const filters={all:searched.length,complete:searched.filter(complete).length,partial:searched.filter(r=>!complete(r)).length};
+  const matches=searched.filter(r=>q.filter==='complete'?complete(r):q.filter==='partial'?!complete(r):true);
+  const allTimeTotal=this.rows.length?this.rows.reduce((n,r)=>n+r.usage.total_tokens,0):null;
   const offset=Number.isSafeInteger(q.offset)&&q.offset>=0?q.offset:0;
-  return {totals,buckets,latest:recent[0]||null,count:recent.length,rows:matches.slice(offset,offset+100),matched:matches.length,total:this.rows.length,files:this.files.size,errors:this.errors,malformed:[...this.files.values()].reduce((n,s)=>n+s.malformed,0),checkedAt:this.lastScan};
+  return {totals,buckets,filters,allTimeTotal,latest:recent[0]||null,count:recent.length,rows:matches.slice(offset,offset+100),matched:matches.length,total:this.rows.length,files:this.files.size,errors:this.errors,malformed:[...this.files.values()].reduce((n,s)=>n+s.malformed,0),checkedAt:this.lastScan};
  }
 }
 module.exports={LocalLogs,consume,state,usage};

@@ -38,3 +38,8 @@ test('missing log root is empty and large non-metadata lines do not block append
 test('complete final record without newline',async t=>{
  const {path,reader}=await fixture(t);await fs.writeFile(path,JSON.stringify(modern('tail')));await reader.scan(true);assert.equal(query(reader).total,1);await fs.appendFile(path,'\n'+json([modern('next')]));await reader.scan(true);assert.equal(query(reader).total,2);assert.equal(query(reader).malformed,0);
 });
+
+test('public journal completeness filters and all-time total preserve the range summary',async t=>{
+ const {path,reader}=await fixture(t);await fs.writeFile(path,json([modern('full'),event('token_usage_record',{response_id:'partial',usage:{total_tokens:9}})]));await reader.scan(true);
+ const q=reader.query({from:0,to:Date.parse('2027-01-01'),filter:'partial'});assert.equal(q.matched,1);assert.equal(q.rows[0].id,'partial');assert.equal(q.allTimeTotal,129);assert.equal(q.filters.complete,1);assert.equal(q.totals.total_tokens,129);
+});

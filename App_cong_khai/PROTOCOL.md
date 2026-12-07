@@ -27,3 +27,12 @@ Mã TB là địa chỉ nhận token. Người biết mã có thể nạp, khôn
 - Nhật ký phân trang 100 dòng; xuất JSON chứa toàn bộ phép chiếu thống kê, không bị giới hạn theo trang. Các số liệu này có thể bao gồm nhiều tài khoản Codex từng dùng chung thư mục log. Chúng phản ánh log trên máy, không chứng thực mức tiêu thụ thực của nhà cung cấp và không dùng để ghi nợ ví.
 - IPC `localLogs({from,to,search,offset})` chỉ nhận bộ lọc, không nhận đường dẫn hoặc lệnh. Không gọi API mạng trong bộ đọc. `ui/desktop.js` tính khoảng thời gian và vẽ biểu đồ; `codex-profile.cjs` tính phần trăm hạn mức còn lại từ dữ liệu Codex chính thức trên máy. Tất cả các tệp này thuộc gói nguồn công khai.
 - Số **token còn lại** lấy từ `account/me` trên server; nếu chưa có dữ liệu thì hiển thị `—`, không lấy số local thay thế. Các API tài khoản, quản trị, thanh toán và cập nhật vẫn hoạt động riêng như bảng trên. Thuật toán relay riêng và dữ liệu server không nằm trong gói app.
+
+
+## Bản 0.2.0: khóa ký bền vững và bố cục Dashboard
+
+`device-signer.cjs` tạo cặp Ed25519 một lần khi app khởi tạo, lưu trong `wallet-v2.enc` được mã hóa qua Electron safeStorage. Khóa đã tồn tại được kiểm tra và dùng lại; tệp lỗi/không giải mã được không bị ghi đè hay âm thầm tạo danh tính khác. Khóa mới chưa liên kết không được coi là tài khoản đã xác minh. Cấp phiên vẫn đòi hỏi challenge dùng một lần và chữ ký được server chấp nhận. Không có serial/MAC hoặc token đăng nhập Codex trong bằng chứng.
+
+Giao diện chỉ nhận mã thiết bị, thuật toán, trạng thái bảo vệ và fingerprint SHA-256 của khóa công khai. Khóa riêng không đưa qua IPC. Đây là khóa phần mềm được hệ điều hành mã hóa, chưa phải khóa không xuất được trong TPM/Secure Enclave, và không cung cấp attestation phần cứng. Sao chép được khóa riêng vẫn có thể sao chép danh tính.
+
+Tổng quan hiển thị tổng token từ log trên máy theo vị trí tương ứng của Dashboard web. Số token còn lại của ví nằm trong Cài đặt, chỉ nhận từ server. Mã nhận tiền TB của máy mới chưa đăng ký chỉ là định danh cục bộ; phải liên kết tài khoản trước khi server chấp nhận nạp tiền vào mã đó.

@@ -1,60 +1,33 @@
-.desktop-actions{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0}
-#notice:not(:empty){position:fixed;bottom:max(1rem,env(safe-area-inset-bottom));right:max(1rem,env(safe-area-inset-right));max-width:min(30rem,calc(100vw - 2rem));padding:.65rem 1rem;background:var(--neo-paper,#fff);color:var(--neo-ink,#000);border:2px solid var(--neo-ink,#000);border-radius:var(--neo-radius,5px);box-shadow:var(--neo-shadow,4px 4px 0 #000)}
-.history-scroll table{width:100%;border-collapse:collapse;background:var(--neo-paper,#fff);border:2px solid var(--neo-ink,#000)}
-.history-scroll th,.history-scroll td{text-align:left;padding:.55rem .7rem;border-bottom:1px solid #c6cbd3}
-.history-scroll th{background:#edf3ff;border-bottom:2px solid var(--neo-ink,#000);font-weight:700;white-space:nowrap}
-.history-scroll tr:last-child td{border-bottom:0}
-.history-scroll tbody tr:hover{background:#f7faff}
-.history-scroll .num{text-align:right;font-variant-numeric:tabular-nums}
-.history-scroll>p{margin:0;padding:.9rem 1rem;background:var(--neo-paper,#fff);border:2px solid var(--neo-ink,#000);border-radius:var(--neo-radius,5px)}
-.token-exact{display:block;font-size:.72rem;font-weight:500;line-height:1.25;color:var(--muted,#526078);font-variant-numeric:tabular-nums;margin-top:2px;overflow-wrap:anywhere}
-.proxy-usage .token-exact{font-size:.76rem}
-.wallet-chart-note{margin:0;padding:.25rem .8rem;font-size:.76rem;color:var(--muted)}
-#account-devices{overflow:auto}
-#device-facts dd{overflow-wrap:anywhere}
-#notice:empty{display:none}
+/* Keep Dashboard geometry in shared assets; only desktop-specific adaptations live here. */
+.desk-page,.desk-page :is(button,input,select,textarea,summary){font-family:var(--neo-sans);font-synthesis:none}
+.desk-page button:active:enabled{transform:none}
+#tabs [hidden],#notice:empty{display:none}
 #activity-chart{max-width:100%}
-#account-dialog{border:2px solid var(--neo-ink,#000);border-radius:var(--neo-radius,5px);box-shadow:var(--neo-shadow,4px 4px 0 #000);width:min(490px,calc(100vw - 2rem));max-width:calc(100vw - 2rem);max-height:calc(100dvh - 2rem);margin:auto;padding:1.15rem;overflow:auto;overscroll-behavior:contain;background:var(--neo-paper,#fff);color:var(--neo-ink,#000)}
+#device-facts dd,#signing-facts dd{overflow-wrap:anywhere}
+#signing-facts{display:grid;grid-template-columns:minmax(8rem,1fr) minmax(0,2fr);gap:.65rem 1rem;max-width:48rem}
+#signing-note,#wallet-login-status{font-size:.84rem;color:var(--muted)}
+#wallet-login-status:empty{display:none}
+#private-settings dd{font-weight:700}
+.session-actions:has(.account-actions){grid-template-columns:minmax(0,1fr)}
+#log-facts{display:grid;grid-template-columns:minmax(8rem,1fr) minmax(0,2fr);gap:.65rem 1rem;margin:0}
+#log-facts>div{display:contents}
+#log-facts dd{font-weight:700}
+#log-drawer>header form{margin:0;display:block}
+#log-drawer .drawer-scroll{padding:1rem}
+#account-devices{overflow:auto}
+#account-devices table{background:var(--neo-paper)}
+#usage .journal-request-link{max-width:20rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;background:none;border:0;padding:0;color:inherit;text-decoration:underline;text-underline-offset:3px;font:inherit;box-shadow:none;translate:none}
+#usage .journal-request-link:is(:hover,:active){box-shadow:none;translate:none;transform:none}
+#usage td.num{text-align:right;font-variant-numeric:tabular-nums}
+#usage>p{padding:1rem;background:white;border:2px solid var(--neo-ink)}
+#account-dialog{width:min(490px,calc(100vw - 2rem));max-width:calc(100vw - 2rem);max-height:calc(100dvh - 2rem);overflow:auto;overscroll-behavior:contain;border:2px solid var(--neo-ink);border-radius:var(--neo-radius);box-shadow:var(--neo-shadow);background:var(--neo-paper);padding:1.15rem}
 #account-dialog::backdrop{background:oklch(0% 0 0 / .8)}
+#account-dialog .admin-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#account-dialog h2{font-size:1.15rem;margin:0}
 #account-dialog form:not([method]){display:flex;flex-wrap:wrap;gap:10px;align-items:end;padding:.75rem}
 #account-dialog label{display:grid;flex:1 1 180px;gap:4px}
 #admin-rows{overflow:auto}
-#tabs [hidden]{display:none}
-/* Desktop uses the same bundled typefaces and control tokens as the Dashboard. */
-.desk-page,.desk-page :is(button,input,select,textarea,summary),.desk-page .proxy-banner,.desk-page .proxy-banner .purchase-action{font-family:var(--neo-sans);font-synthesis:none}
-.desk-page :is(button,input,select,textarea){border-radius:var(--neo-radius)}
-.desk-page .proxy-banner .purchase-action{font-weight:650}
-.desk-page button:active:enabled{transform:none}
-.desk-page .journal-controls{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}
-.desk-page .journal-controls input{flex:1 1 200px;min-width:0}
-.desk-page .journal-controls button{flex:none;border:2px solid var(--neo-ink);border-radius:var(--neo-radius)}
-.journal-pages{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 4px;font-size:.85rem;flex-wrap:wrap}
-.history-scroll{overflow:auto;padding:0 4px 5px 0}
-.history-scroll :is(th,td){font-variant-numeric:tabular-nums;font-size:.85rem;vertical-align:middle}
-.history-scroll button{white-space:nowrap;font-size:.8rem}
-.desk-page .log-drawer{position:fixed;inset:0 0 0 auto;margin:0;width:min(32rem,95vw);max-width:95vw;height:100dvh;max-height:100dvh;border:0;border-left:2px solid var(--neo-ink);padding:20px;overflow:auto;overscroll-behavior:contain;background:var(--neo-paper);color:var(--neo-ink);box-shadow:-4px 0 0 #000}
-.log-drawer::backdrop{background:oklch(0% 0 0 / .8)}
-.log-drawer form{display:flex;align-items:center;justify-content:space-between;gap:16px;position:sticky;top:-20px;background:white;padding:12px 0;border-bottom:2px solid var(--neo-ink);z-index:1}
-.log-drawer h2,#account-dialog h2{margin:0;font-size:1.15rem}
-.log-drawer form button,#account-dialog .admin-dialog-head button{min-width:36px;min-height:36px;padding:0 .45rem;display:inline-grid;place-items:center;font-size:1.2rem;line-height:1}
-.log-drawer dd{overflow-wrap:anywhere}
-.desk-page #notice:not(:empty){z-index:100;border-radius:var(--neo-radius);box-shadow:var(--neo-shadow);font-size:.9rem;pointer-events:none}
-#account-dialog .admin-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
-@media(prefers-reduced-motion:no-preference){
- .log-drawer{transition:translate 300ms cubic-bezier(.2,.8,.2,1),opacity 220ms,display 300ms allow-discrete,overlay 300ms allow-discrete}
- .log-drawer:not([open]){translate:100% 0;opacity:0}
- @starting-style{.log-drawer[open]{translate:100% 0;opacity:0}}
- .field-popup,#notice:not(:empty){animation:dashboard-arrive 180ms ease-out}
-}
-@media(prefers-reduced-motion:reduce){
- .log-drawer,.field-popup,#notice:not(:empty){transition:none!important;animation:none!important;translate:none!important}
-}
-@media(max-width:780px),(max-height:620px){
- html:has(main[data-overview]){overflow:auto}
- main.proxy-layout[data-overview]{height:auto;min-height:100dvh;overflow:visible}
- .proxy-layout[data-overview]>.proxy-content{height:auto;min-height:0;grid-template-rows:auto auto}
- .proxy-layout[data-overview] .journal-plot{min-height:130px}
- .overview-report{grid-template-rows:auto auto}
- .proxy-runtime{grid-template-columns:1fr}
- .proxy-token-card{min-height:150px}
-}
+#notice:not(:empty){position:fixed;z-index:100;bottom:max(1rem,env(safe-area-inset-bottom));right:max(1rem,env(safe-area-inset-right));max-width:min(30rem,calc(100vw - 2rem));padding:.65rem 1rem;background:white;color:var(--neo-ink);border:2px solid var(--neo-ink);border-radius:var(--neo-radius);box-shadow:var(--neo-shadow);font-size:.9rem;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){.field-popup,#notice:not(:empty){animation:dashboard-arrive 180ms ease-out}}
+@media(prefers-reduced-motion:reduce){.field-popup,#notice{animation:none}}
+@media(max-width:640px){#private-settings .account-facts,#signing-facts,#log-facts{grid-template-columns:minmax(7rem,1fr) minmax(0,1.5fr)}}

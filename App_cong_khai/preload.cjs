@@ -1,6 +1,8 @@
 const {contextBridge,ipcRenderer}=require('electron');
 contextBridge.exposeInMainWorld('desktop',Object.freeze({
   localLogs:query=>ipcRenderer.invoke('localLogs',query),
+  requestDetail:query=>ipcRenderer.invoke('requestDetail',query),
+  exportRequest:id=>ipcRenderer.invoke('exportRequest',id),
   inspect:()=>ipcRenderer.invoke('inspect'), checkout:()=>ipcRenderer.invoke('checkout'),
   admin:(action,payload)=>ipcRenderer.invoke('admin',action,payload),
   login:()=>ipcRenderer.invoke('login'), loginCode:()=>ipcRenderer.invoke('loginCode'), copyDevice:()=>ipcRenderer.invoke('copyDevice'),

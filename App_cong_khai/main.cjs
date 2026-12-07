@@ -4,6 +4,7 @@ const {join}=require('node:path');
 const {pathToFileURL}=require('node:url');
 const fs=require('node:fs/promises');
 const {readProfile}=require('./codex-profile.cjs');
+const {registerRequestDetails}=require('./request-detail-ipc.cjs');
 const page=join(__dirname,'ui','index.html'),pageURL=pathToFileURL(page).href;
 const {walletClient}=require('./wallet.cjs');
 const {updateClient}=require('./updates.cjs');
@@ -12,14 +13,14 @@ let window,pending,snapshot,wallet,updates;
 const {Worker}=require('node:worker_threads');
 let logWorker,sequence=0;
 const logCalls=new Map();
-function localLogs(query={},exportAll=false){
+function localLogs(query={},exportAll=false,detail=false){
  if(!logWorker){
   logWorker=new Worker(join(__dirname,'log-worker.cjs'));
   logWorker.on('message',({id,result,error})=>{const call=logCalls.get(id);if(!call)return;logCalls.delete(id);error?call.reject(Error(error)):call.resolve(result);});
   const fail=()=>{logWorker=null;for(const c of logCalls.values())c.reject(Error('Không đọc được nhật ký.'));logCalls.clear();};
   logWorker.on('error',fail);logWorker.on('exit',fail);
  }
- return new Promise((resolve,reject)=>{const id=++sequence;logCalls.set(id,{resolve,reject});logWorker.postMessage({id,query,exportAll});});
+ return new Promise((resolve,reject)=>{const id=++sequence;logCalls.set(id,{resolve,reject});logWorker.postMessage({id,query,exportAll,detail});});
 }
 app.on('before-quit',()=>logWorker?.terminate());
 const history=[];
@@ -49,15 +50,16 @@ if(!app.requestSingleInstanceLock()){app.quit();}else app.whenReady().then(()=>{
   session.defaultSession.setPermissionRequestHandler((_wc,_perm,done)=>done(false));
   const local=process.env.CODEX_WALLET_DEV_ORIGIN;
   const origin=!app.isPackaged && local && /^http:\/\/127\.0\.0\.1:\d+$/.test(local)?local:release.siteOrigin;
-  wallet=walletClient({origin,stateDir:app.getPath('userData'),storage:safeStorage,identity:release.identity,openBrowser:url=>shell.openExternal(url)});
+  wallet=walletClient({origin,stateDir:app.getPath('userData'),storage:{isEncryptionAvailable:()=>safeStorage.isAsyncEncryptionAvailable(),encryptString:value=>safeStorage.encryptStringAsync(value),decryptString:async value=>(await safeStorage.decryptStringAsync(value)).result},identity:release.identity,openBrowser:url=>shell.openExternal(url)});
   updates=updateClient({origin,feed:release.updateFeed,directory:join(app.getPath('userData'),'updates'),
     target:{version:app.getVersion(),platform:process.platform,arch:process.arch},openInstaller:path=>shell.openPath(path)});
   void updates.check();setInterval(()=>updates.check(),6*3600000).unref();
   bind('inspect',inspect);
   bind('localLogs',query=>{
     if(!query||typeof query!=='object'||Array.isArray(query))throw Error('Khoảng thời gian không hợp lệ.');
-    return localLogs({from:Number(query.from),to:Number(query.to),search:String(query.search||'').slice(0,160),offset:Number(query.offset)||0});
+    return localLogs({from:Number(query.from),to:Number(query.to),search:String(query.search||'').slice(0,160),offset:Number(query.offset)||0,filter:['complete','partial'].includes(query.filter)?query.filter:'all'});
   },1);
+  registerRequestDetails({bind,localLogs,dialog,getWindow:()=>window});
   bind('login',()=>wallet.login());
   bind('loginCode',()=>wallet.loginCode);
   bind('copyDevice',()=>{const code=snapshot?.wallet?.deviceCode;if(code)clipboard.writeText(code);return Boolean(code);});
