@@ -239,7 +239,7 @@ if(!app.requestSingleInstanceLock()){app.quit();}else app.whenReady().then(async
   bind('installUpdate',applyUpdate);
   bind('checkout',()=>{
     const activeCode=snapshot?.proxy?.deviceCode||snapshot?.wallet?.deviceCode;
-    const url=new URL('/mua-token',origin);if(activeCode)url.searchParams.set('device',activeCode);
+    const url=new URL('/',origin);if(activeCode)url.searchParams.set('device',activeCode);url.hash='mua-ngay';
     return shell.openExternal(url.href);
   });
   bind('updates',async()=>{const status=await updates.check();notifyUpdate();return status;});

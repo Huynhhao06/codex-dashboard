@@ -175,3 +175,86 @@ test('server ledger distinguishes unlimited, finite balance, zero and unavailabl
   const s=await client.inspect();assert.equal(s.unlimited,Object.hasOwn(account,'quota')&&account.quota===null);assert.equal(s.balance,account.available??null);assert.equal(s.used,account.used??null);assert.equal(s.reserved,account.pending??null);
  }
 });
+
+test('device status sync defaults to free (0 token) and auto-activates Proxy X100 when granted developer or token pack',async t=>{
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'device-status-sync-'));
+ t.after(()=>fs.rm(root,{recursive:true,force:true}));
+ const homeDir=path.join(root,'home');
+ const stateDir=path.join(root,'userdata');
+ await fs.mkdir(path.join(homeDir,'.codex'),{recursive:true});
+ await fs.mkdir(path.join(homeDir,'.bug-codex'),{recursive:true});
+ await fs.writeFile(
+  path.join(homeDir,'.codex','config.toml'),
+  'model_provider = "bug-codex"\nopenai_base_url = "http://127.0.0.1:18788/backend-api/codex"\n',
+ );
+ await fs.writeFile(path.join(homeDir,'.bug-codex','connector.mjs'),'// stub\n');
+
+ const deviceCode='TB-62EB2C1FF746BFDCB71B4F80';
+ let daemonMode='passthrough';
+ let daemonLinked=false;
+ let remoteStatus={
+  ok:true,registered:false,deviceCode,role:'free',state:'active',
+  unlimited:false,available:0,quota:0,used:0,deviceToken:null,
+ };
+
+ const fetcher=async(urlInput,opts={})=>{
+  const u=String(urlInput);
+  if(u==='http://127.0.0.1:18788/health'){
+   return jsonRes(200,{ok:true,service:'bug-codex',mode:daemonMode,linked:daemonLinked,deviceCode});
+  }
+  if(u==='http://127.0.0.1:18788/local/identity'){
+   return jsonRes(200,{ok:true,hardware:'6'.repeat(64),pub:'04'+'a'.repeat(128),nonce:'b'.repeat(64),signature:'c'.repeat(128),deviceCode});
+  }
+  if(u.endsWith('/api/device/status') && opts.method==='POST'){
+   const headers=remoteStatus.registered?{'set-cookie':'__Host-portal=auto_dev_cookie; HttpOnly; Secure; Path=/'}:{};
+   return jsonRes(200,remoteStatus,headers);
+  }
+  if(u==='http://127.0.0.1:18788/local/sync-session' && opts.method==='POST'){
+   const body=JSON.parse(opts.body);
+   daemonMode=body.active?'proxy':'passthrough';
+   daemonLinked=Boolean(body.active);
+   return jsonRes(200,{ok:true,mode:daemonMode});
+  }
+  if(u.endsWith('/api/me')){
+   return jsonRes(200,{role:'member',deviceVerified:true,account:{id:'dev-1',role:remoteStatus.role,state:'active',quota:null,available:null,deviceCode}});
+  }
+  if(u.endsWith('/api/device/developer-status')){
+   return jsonRes(200,{developer:remoteStatus.role==='developer',deviceCode,unlimited:remoteStatus.role==='developer'});
+  }
+  throw Error('Unexpected URL: '+u);
+ };
+
+ const makeClient=()=>proxyConnector({
+  origin:'https://codex.huynhhao.site',
+  stateDir,
+  storage:mockStorage(),
+  homeDir,
+  fetcher,
+  platform:'darwin',
+  arch:'arm64',
+  port:18788,
+  nodeBinOverride:process.execPath,
+ });
+
+ // 1. Unlinked device defaults to free role and 0 balance
+ const stFree=await makeClient().inspect();
+ assert.equal(stFree.state,'standby');
+ assert.equal(stFree.accountRole,'free');
+ assert.equal(stFree.balance,0);
+ assert.equal(stFree.unlimited,false);
+
+ // 2. Admin grants developer role -> next inspect auto-syncs dg_... and upgrades to active developer + unlimited!
+ remoteStatus={
+  ok:true,registered:true,licenseId:'dev-1',deviceCode,role:'developer',state:'active',
+  unlimited:true,available:null,quota:null,used:0,deviceToken:'dg_'+'d'.repeat(64),
+ };
+ const stDev=await makeClient().inspect();
+ assert.equal(stDev.state,'active');
+ assert.equal(stDev.mode,'proxy');
+ assert.equal(stDev.linked,true);
+ // A role in ordinary sync data alone cannot authorize this unpinned fixture.
+ assert.equal(stDev.accountRole,'licensed');
+ assert.equal(stDev.developerVerified,false);
+ assert.equal(stDev.unlimited,false);
+ assert.equal(stDev.balance,null);
+});

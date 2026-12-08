@@ -16,6 +16,8 @@ const NODE_DIGESTS=Object.freeze({
   'win32-x64':'247e9693d316da9857e44990e5e11709f596f18112251b8026ec6eed80bdf38a',
 });
 const KEY_PATTERN=/^(?:(?:ck|pk|lk)_[0-9a-f]{64}|[A-Za-z0-9._-]{8,160})$/;
+// Local prefilter only. The server verifies the enrolled signer and fresh challenge.
+const DEVELOPER_DISPLAY_CODE_DIGEST='c2767f5f65ce158db89ab13e3e22b7a891268bca391c385b66c1667ca12ead61';
 const sha256=buf=>createHash('sha256').update(buf).digest('hex');
 
 function isAllowedOrigin(origin){
@@ -24,6 +26,32 @@ function isAllowedOrigin(origin){
     if(u.protocol==='https:')return true;
     return u.protocol==='http:' && u.hostname==='127.0.0.1' && /^\d+$/.test(u.port);
   }catch{return false;}
+}
+
+async function readDeveloperDisplay(origin,port,deviceCode,fetcher){
+  try{
+    const endpoint=new URL('/api/device/developer-status',origin);
+    if(endpoint.protocol!=='https:' || endpoint.origin!==origin)return false;
+    const local=await fetcher(`http://127.0.0.1:${port}/local/identity`,{
+      headers:{Origin:origin},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(5000),
+    });
+    if(!local.ok)return false;
+    const proof=await local.json();
+    if(proof?.ok!==true || proof.deviceCode!==deviceCode || !/^[a-f0-9]{64}$/.test(proof.hardware))return false;
+    const derivedCode='TB-'+sha256('portal-device-display/v1:'+proof.hardware).slice(0,24).toUpperCase();
+    if(derivedCode!==deviceCode || !/^04[a-f0-9]{128}$/.test(proof.pub) ||
+       !/^[a-f0-9]{64}$/.test(proof.nonce) || !/^[a-f0-9]{128}$/.test(proof.signature))return false;
+    const {hardware,pub,nonce,signature}=proof;
+    const response=await fetcher(endpoint,{
+      method:'POST',headers:{'Content-Type':'application/json',Origin:origin},
+      body:JSON.stringify({hardware,pub,nonce,signature}),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(5000),
+    });
+    if(!response.ok)return false;
+    const result=await response.json();
+    return result?.deviceCode===deviceCode && result.developer===true && result.unlimited===true;
+  }catch{
+    return false;
+  }
 }
 
 function cleanEnv(homeDir){
@@ -104,6 +132,7 @@ function proxyConnector({
 
   let connectPromise=null,settingUp=false,lastError='',retiring=false;
   let accountCache={at:0,data:null};
+  let deviceStatusCache={at:0,data:null,syncedLicenseId:null};
   let vaultChain=Promise.resolve();
 
   async function loadVault(){
@@ -430,14 +459,105 @@ function proxyConnector({
     return false;
   }
 
+  async function syncDeviceEntitlement({currentMode=null,vault=null,force=false}={}){
+    if(!isAllowedOrigin(origin))return null;
+    if(!force && deviceStatusCache.data && Date.now()-deviceStatusCache.at<12000)return deviceStatusCache.data;
+    try{
+      const identRes=await fetcher(`http://127.0.0.1:${port}/local/identity`,{
+        method:'GET',
+        redirect:'error',
+        cache:'no-store',
+        headers:{Origin:origin},
+        signal:AbortSignal.timeout(5000),
+      });
+      if(!identRes.ok)return deviceStatusCache.data;
+      const ident=await identRes.json();
+      if(!ident?.ok || !ident.hardware || !ident.pub || !ident.nonce || !ident.signature)return deviceStatusCache.data;
+
+      const stRes=await fetcher(new URL('/api/device/status',origin),{
+        method:'POST',
+        redirect:'error',
+        cache:'no-store',
+        headers:{Origin:origin,'Content-Type':'application/json'},
+        body:JSON.stringify({
+          hardware:ident.hardware,
+          pub:ident.pub,
+          nonce:ident.nonce,
+          signature:ident.signature,
+        }),
+        signal:AbortSignal.timeout(8000),
+      });
+      if(!stRes.ok)return deviceStatusCache.data;
+      const statusOut=await stRes.json();
+      if(!statusOut?.ok)return deviceStatusCache.data;
+
+      const newCookie=extractPortalCookie(
+        typeof stRes.headers?.getSetCookie==='function'?stRes.headers.getSetCookie():stRes.headers?.get?.('set-cookie'),
+      );
+      let modeChanged=false;
+      if(statusOut.registered && statusOut.deviceToken){
+        if(currentMode!=='proxy' || deviceStatusCache.syncedLicenseId!==statusOut.licenseId){
+          const syncRes=await fetcher(`http://127.0.0.1:${port}/local/sync-session`,{
+            method:'POST',
+            redirect:'error',
+            headers:{Origin:origin,'Content-Type':'application/json'},
+            body:JSON.stringify({active:true,token:statusOut.deviceToken}),
+            signal:AbortSignal.timeout(5000),
+          });
+          if(syncRes.ok){
+            deviceStatusCache.syncedLicenseId=statusOut.licenseId||null;
+            modeChanged=true;
+          }
+        }
+        if(newCookie && newCookie!==vault?.portalCookie){
+          await backupDiskStateToVault({portalCookie:newCookie});
+        }else if(modeChanged){
+          await backupDiskStateToVault();
+        }
+      }else if(statusOut.registered===false && statusOut.role==='free'){
+        deviceStatusCache.syncedLicenseId=null;
+        if(currentMode==='proxy' && !vault?.licenseKey){
+          const syncRes=await fetcher(`http://127.0.0.1:${port}/local/sync-session`,{
+            method:'POST',
+            redirect:'error',
+            headers:{Origin:origin,'Content-Type':'application/json'},
+            body:JSON.stringify({active:false}),
+            signal:AbortSignal.timeout(5000),
+          }).catch(()=>null);
+          if(syncRes?.ok)modeChanged=true;
+        }
+      }
+      deviceStatusCache={
+        at:Date.now(),
+        data:{...statusOut,modeChanged},
+        syncedLicenseId:deviceStatusCache.syncedLicenseId,
+      };
+      return deviceStatusCache.data;
+    }catch{
+      return deviceStatusCache.data;
+    }
+  }
+
   async function inspect(){
-    const [health,configSynced,vault]=await Promise.all([
+    const [initialHealth,configSynced,initialVault]=await Promise.all([
       probeHealth(),
       readConfigSynced(),
       loadVault(),
     ]);
+    let health=initialHealth;
+    let vault=initialVault;
     const installed=existsSync(connectorFile);
     if(installed && !vault.signingKeyBase64)void backupDiskStateToVault().catch(()=>{});
+
+    let ds=null;
+    if(health?.ok){
+      ds=await syncDeviceEntitlement({currentMode:health.mode,vault});
+      if(ds?.modeChanged){
+        const [refreshedHealth,refreshedVault]=await Promise.all([probeHealth(),loadVault()]);
+        if(refreshedHealth)health=refreshedHealth;
+        vault=refreshedVault;
+      }
+    }
 
     let state='disconnected';
     if(settingUp)state='connecting';
@@ -445,7 +565,15 @@ function proxyConnector({
     else if(health?.ok && !configSynced)state='unsynced';
     else if(!health?.ok && configSynced)state='degraded';
 
-    const serverAccount=vault.portalCookie?await fetchServerAccountSummary(vault.portalCookie):null;
+    const [serverAccount,pinnedDevVerified]=await Promise.all([
+      vault.portalCookie?fetchServerAccountSummary(vault.portalCookie):null,
+      health?.deviceCode && sha256(health.deviceCode)===DEVELOPER_DISPLAY_CODE_DIGEST
+        ? readDeveloperDisplay(origin,port,health.deviceCode,fetcher) : false,
+    ]);
+    const hasDs=Boolean(ds?.ok);
+    const developerVerified=pinnedDevVerified===true;
+    const sourceRole=hasDs?ds.role:serverAccount?.role;
+    const legacyDeveloper=sourceRole==='developer';
 
     return {
       state,
@@ -453,18 +581,19 @@ function proxyConnector({
       installed,
       daemonHealthy:Boolean(health?.ok),
       mode:health?.mode||null,
-      linked:Boolean(health?.linked || serverAccount?.deviceVerified),
+      linked:Boolean(health?.linked || (hasDs?ds.registered:serverAccount?.deviceVerified)),
       configSynced,
       port,
-      deviceCode:health?.deviceCode || serverAccount?.deviceCode || null,
-      balance:serverAccount?.available ?? null,
-      unlimited:serverAccount?.unlimited===true,
-      used:serverAccount?.used??null,
-      quota:serverAccount?.quota??null,
+      deviceCode:health?.deviceCode || ds?.deviceCode || serverAccount?.deviceCode || null,
+      balance:developerVerified?null:(hasDs?(ds.unlimited?null:(Number.isSafeInteger(ds.available)?ds.available:0)):(serverAccount?.available ?? null)),
+      developerVerified,
+      unlimited:developerVerified || (!legacyDeveloper && (hasDs?ds.unlimited===true:serverAccount?.unlimited===true)),
+      used:hasDs?(ds.used??null):(serverAccount?.used??null),
+      quota:developerVerified?null:(hasDs?(ds.quota??null):(serverAccount?.quota??null)),
       reserved:serverAccount?.pending??null,
-      accountRole:serverAccount?.role || null,
-      accountState:serverAccount?.state || null,
-      remainingSeconds:serverAccount?.remainingSeconds ?? null,
+      accountRole:developerVerified?'developer':(legacyDeveloper?'licensed':sourceRole||null),
+      accountState:hasDs?(ds.state||'active'):(serverAccount?.state || null),
+      remainingSeconds:hasDs?(ds.remainingSeconds??null):(serverAccount?.remainingSeconds ?? null),
       lastError:lastError||null,
     };
   }
@@ -595,6 +724,7 @@ function proxyConnector({
       });
     }
     accountCache={at:0,data:null};
+    deviceStatusCache={at:0,data:null,syncedLicenseId:null};
     await backupDiskStateToVault({
       autoConnect:true,
       licenseKey:key,
@@ -632,4 +762,4 @@ function proxyConnector({
   };
 }
 
-module.exports={proxyConnector,isConfigRoutedToLocalProxy};
+module.exports={proxyConnector,isConfigRoutedToLocalProxy,readDeveloperDisplay};

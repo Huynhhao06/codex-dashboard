@@ -177,10 +177,16 @@ const proxyLabels={
 function renderSnapshot(s){
   showRequiredUpdate(s.update);
   const p=s.profile,pr=s.proxy||{},w=s.wallet||{},status=labels[p.status]||labels.unavailable;
-  const isDev=Boolean(w.admin || pr.accountRole==='developer');
+  const serverAccount=Number.isSafeInteger(w.balance)||w.unlimited===true?w:pr;
+  const authBalance=Number.isSafeInteger(serverAccount.balance)?serverAccount.balance:null;
+  const isDev=pr.developerVerified===true;
+  const isUnlimited=Boolean(isDev || serverAccount.unlimited===true);
+  const isBlocked=Boolean(w.state==='blocked' || ['revoked','suspended'].includes(pr.accountState));
+  const isPaid=!isDev && !isBlocked && Boolean(isUnlimited || (authBalance!==null && authBalance>0) || (pr.linked && pr.accountRole==='licensed' && authBalance!==0));
+  const accountLabel=isBlocked?'Đã khóa':isDev?'Nhà phát triển':isPaid?'Trả phí':'Miễn phí';
   $('account-source').textContent=p.email||status;$('codex-plan').hidden=!p.plan;$('codex-plan').textContent=p.plan?'ChatGPT '+p.plan.charAt(0).toUpperCase()+p.plan.slice(1):'';
   $('status-dot').classList.toggle('online',p.status==='connected' || pr.state==='active');$('status-dot').title=status;
-  $('role-badge').textContent=isDev?'Nhà phát triển':'Tài khoản';$('role-badge').dataset.role=isDev?'developer':'licensed';
+  $('role-badge').textContent=accountLabel;$('role-badge').dataset.role=isDev?'developer':isPaid?'licensed':'free';
   $('current-version').textContent=s.version||'—';
   $('release-message').replaceChildren(...(s.releaseNotes?.message||[]).map(text=>node('p',text)));
   $('speed').textContent=p.speed===1.5?'x1.5':p.speed===1?'x1':'—';
@@ -195,10 +201,8 @@ function renderSnapshot(s){
   $('copy-device').hidden=!deviceCode;$('wallet-login').hidden=w.state!=='unlinked' || !w.loginReady;
   $('wallet-login').disabled=!w.loginReady;
   $('wallet-login-status').textContent='';
-  const serverAccount=Number.isSafeInteger(w.balance)||w.unlimited===true?w:pr;
-  const authBalance=Number.isSafeInteger(serverAccount.balance)?serverAccount.balance:null;
-  const accountLabel=isDev?'Nhà phát triển':(pr.linked?'Đã kích hoạt Proxy':walletState[w.state]);
-  const facts=[['Mã thiết bị',deviceCode||'Chưa xác minh'],['Loại tài khoản',accountLabel],['Token còn lại',serverAccount.unlimited===true?'Vô Hạn':authBalance!==null?tokenText(authBalance):'Chưa có dữ liệu từ máy chủ']];
+  const remainingLabel=isUnlimited?'Vô Hạn':(authBalance!==null && authBalance>0?tokenText(authBalance):'0');
+  const facts=[['Mã thiết bị',deviceCode||'Chưa xác minh'],['Loại tài khoản',accountLabel],['Token còn lại',remainingLabel]];
   $('device-facts').replaceChildren(...facts.flatMap(([k,v])=>[node('dt',k),node('dd',v)]));
 
 }
@@ -283,7 +287,9 @@ $('export').onclick=async()=>{try{if(await window.desktop.exportLog())notify('Đ
 for(const b of document.querySelectorAll('#buy-tokens'))b.onclick=async()=>{try{await window.desktop.checkout();}catch{notify('Không mở được trình duyệt.','error');}};
 window.addEventListener('hashchange',()=>{closeRowMenu();if(choose()&&chartNeedsReveal){if(chartData){drawChart(true);chartNeedsReveal=false;}void range();}window.dispatchEvent(new Event('portal-view'));});choose();range();refresh();
 setInterval(()=>{if(!document.hidden)range();},15000);
-setInterval(()=>{if(!document.hidden)refresh();},60000);setInterval(()=>{$('clock').textContent=new Date().toLocaleString('en-GB',{timeZone:'Asia/Ho_Chi_Minh',hour12:false}).replace(', ',' · ');},1000);new ResizeObserver(()=>drawChart(false)).observe($('activity-chart'));
+setInterval(()=>{if(!document.hidden)refresh();},20000);
+window.addEventListener('focus',()=>{if(!document.hidden)refresh();});
+setInterval(()=>{$('clock').textContent=new Date().toLocaleString('en-GB',{timeZone:'Asia/Ho_Chi_Minh',hour12:false}).replace(', ',' · ');},1000);new ResizeObserver(()=>drawChart(false)).observe($('activity-chart'));
 
 $('wallet-login').onclick=async()=>{
   $('wallet-login').disabled=true;

@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#facc00">
+  <title>Quản lí token Codex · Tải xuống &amp; Mua Token X100</title>
+  <link rel="preload" href="/portal-viet.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="icon" href="/app-icon.png" type="image/png">
+  <link rel="stylesheet" href="/portal.css">
+  <link rel="stylesheet" href="/dashboard-style.css">
+  <link rel="stylesheet" href="/storefront.css">
+  <script src="/portal-qr.js" defer></script>
+  <script src="/storefront.js" defer></script>
+</head>
+<body class="intro-page storefront-page">
+  <header class="sf-header">
+    <div class="bar">
+      <a href="/" class="wordmark sf-brand">
+        <img src="/app-icon.png" width="36" height="36" alt="">
+        <span>Quản lí token Codex</span>
+      </a>
+      <nav aria-label="Điều hướng trang" class="sf-nav">
+        <a href="#tai-xuong">Tải xuống</a>
+        <a href="#catalog">Bảng giá</a>
+        <a href="#mua-ngay">Mua ngay</a>
+        <button type="button" id="open-invoices" data-action="neutral">Đơn đã mua</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="intro sf-main">
+    <section id="tai-xuong" class="intro-hero sf-hero" aria-labelledby="hero-title">
+      <div class="sf-hero-copy">
+        <p class="sf-kicker" id="release-badge">Ứng dụng Desktop chính thức · Mặc định Miễn phí (0 token)</p>
+        <h1 id="hero-title">Hạn mức X100 cho Codex của bạn</h1>
+        <p class="sf-lead">Tải phần mềm về máy, tự động kiểm tra và nối Proxy an toàn. Khi cần mở luồng X100, nhập <strong>Mã thiết bị (TB-…)</strong> để nạp token ngay trên trang này.</p>
+        <div class="sf-download-actions">
+          <a class="intro-button" id="dl-mac" data-action="primary" href="/tai/mac">Tải cho macOS (Apple Silicon)</a>
+          <a class="intro-button" id="dl-win" data-action="neutral" href="/tai/windows">Tải cho Windows (x64)</a>
+        </div>
+        <p class="sf-download-meta" id="release-meta">Hỗ trợ tự động cập nhật ký số Ed25519 · Không tải nhật ký chat cục bộ lên máy chủ.</p>
+      </div>
+
+      <figure class="quota-demo" aria-label="Minh họa hạn mức 5 giờ và 1 tuần">
+        <div class="quota-frame">
+          <div class="quota-group" data-remaining="0">
+            <h2>Mặc định</h2>
+            <div class="quota-row">
+              <div><span>5 giờ</span><b aria-hidden="true">0%</b></div>
+              <progress aria-label="Mặc định · 5 giờ" max="100" value="0"></progress>
+            </div>
+            <div class="quota-row">
+              <div><span>1 tuần</span><b aria-hidden="true">0%</b></div>
+              <progress aria-label="Mặc định · 1 tuần" max="100" value="0"></progress>
+            </div>
+          </div>
+          <div class="quota-group" data-remaining="98">
+            <h2>X100</h2>
+            <div class="quota-row">
+              <div><span>5 giờ</span><b aria-hidden="true">98%</b></div>
+              <progress aria-label="X100 · 5 giờ" max="100" value="98"></progress>
+            </div>
+            <div class="quota-row">
+              <div><span>1 tuần</span><b aria-hidden="true">98%</b></div>
+              <progress aria-label="X100 · 1 tuần" max="100" value="98"></progress>
+            </div>
+          </div>
+        </div>
+      </figure>
+    </section>
+
+    <div class="intro-details sf-pillars">
+      <section>
+        <h2>Không bóp suy luận</h2>
+        <p>Tận hưởng mức suy luận Ultra với tốc độ x1.5 ổn định trên đúng ứng dụng Codex của bạn.</p>
+      </section>
+      <section>
+        <h2>Không đè tem</h2>
+        <p>Sử dụng model thực tế của OpenAI, thống kê token minh bạch ngay trên máy tính cá nhân.</p>
+      </section>
+      <section>
+        <h2>Không hết hạn ngày</h2>
+        <p>Mua bao nhiêu dùng bấy nhiêu theo đơn vị tỷ token (1B = 10.000 ₫), cộng dồn trực tiếp vào thiết bị.</p>
+      </section>
+    </div>
+
+    <section id="catalog" class="sf-section" aria-labelledby="catalog-title">
+      <div class="sf-section-head">
+        <div>
+          <h2 id="catalog-title">Catalog gói Token</h2>
+          <p>Đồng giá minh bạch <strong>10.000 ₫ / 1 tỷ token (1B)</strong> · Không giới hạn thời hạn sử dụng.</p>
+        </div>
+      </div>
+      <div class="sf-catalog-grid" id="catalog-cards" role="list">
+        <article class="card sf-plan-card" role="listitem" data-blocks="1">
+          <div class="sf-plan-top"><span class="sf-tag">Khởi đầu</span><strong>1B Token</strong></div>
+          <p class="sf-price">10.000 ₫</p>
+          <p class="sf-desc">1.000.000.000 token · Dùng thử thực tế, không giới hạn ngày.</p>
+          <button type="button" data-pick="1" data-action="neutral">Chọn gói 1B</button>
+        </article>
+        <article class="card sf-plan-card sf-plan-featured" role="listitem" data-blocks="5">
+          <div class="sf-plan-top"><span class="sf-tag sf-tag-hot">Phổ biến</span><strong>5B Token</strong></div>
+          <p class="sf-price">50.000 ₫</p>
+          <p class="sf-desc">5.000.000.000 token · Phù hợp lập trình &amp; tác vụ hàng ngày.</p>
+          <button type="button" data-pick="5" data-action="primary">Chọn gói 5B</button>
+        </article>
+        <article class="card sf-plan-card" role="listitem" data-blocks="10">
+          <div class="sf-plan-top"><span class="sf-tag">Chuyên sâu</span><strong>10B Token</strong></div>
+          <p class="sf-price">100.000 ₫</p>
+          <p class="sf-desc">10.000.000.000 token · Chạy dự án lớn &amp; suy luận sâu liên tục.</p>
+          <button type="button" data-pick="10" data-action="neutral">Chọn gói 10B</button>
+        </article>
+        <article class="card sf-plan-card" role="listitem" data-blocks="50">
+          <div class="sf-plan-top"><span class="sf-tag">Studio</span><strong>50B Token</strong></div>
+          <p class="sf-price">500.000 ₫</p>
+          <p class="sf-desc">50.000.000.000 token · Dành cho cường độ làm việc tối đa.</p>
+          <button type="button" data-pick="50" data-action="neutral">Chọn gói 50B</button>
+        </article>
+      </div>
+    </section>
+
+    <section id="mua-ngay" class="sf-section" aria-labelledby="checkout-title">
+      <div class="sf-section-head">
+        <div>
+          <h2 id="checkout-title">Mua hàng ngay</h2>
+          <p>Nhập <strong>Mã thiết bị</strong> trong mục <em>Cài đặt → Tài khoản</em> của ứng dụng để nhận token tự động sau khi quét VietQR.</p>
+        </div>
+      </div>
+
+      <div class="sf-checkout-grid">
+        <form id="order-form" class="card sf-order-form">
+          <label for="device-code">
+            <span>Mã thiết bị nhận token</span>
+            <input id="device-code" name="deviceCode" type="text" required maxlength="27" pattern="TB-[A-F0-9]{24}" placeholder="TB-XXXXXXXXXXXXXXXXXXXXXXXX" autocomplete="off" spellcheck="false">
+          </label>
+
+          <div>
+            <label id="blocks-label" for="token-blocks">Số lượng tỷ token (1 – 100B)</label>
+            <div class="sf-stepper" role="group" aria-labelledby="blocks-label">
+              <button type="button" id="qty-minus" data-action="neutral" aria-label="Giảm 1 tỷ token">−</button>
+              <input id="token-blocks" name="blocks" type="number" inputmode="numeric" min="1" max="100" step="1" value="1" required>
+              <button type="button" id="qty-plus" data-action="neutral" aria-label="Tăng 1 tỷ token">+</button>
+            </div>
+          </div>
+
+          <dl class="sf-summary">
+            <dt>Token cộng vào máy</dt><dd id="sum-tokens" class="num">1.000.000.000 token</dd>
+            <dt>Thời hạn sử dụng</dt><dd class="num">Không giới hạn</dd>
+            <dt>Đơn giá</dt><dd class="num">10.000 ₫ / 1B</dd>
+            <dt>Thành tiền</dt><dd id="sum-amount" class="num sf-total-price">10.000 ₫</dd>
+          </dl>
+
+          <button type="submit" id="submit-order" data-action="primary" disabled>Mua ngay · Tạo mã VietQR</button>
+          <p id="store-status" class="notice-inline" role="status"></p>
+        </form>
+
+        <div class="card sf-payment-panel" id="payment-panel" aria-live="polite">
+          <div id="payment-guide">
+            <h3>3 bước kích hoạt tự động</h3>
+            <ol class="sf-steps">
+              <li><strong>Tải &amp; mở ứng dụng:</strong> Tải bản macOS hoặc Windows ở trên. Mặc định tài khoản ở chế độ <em>Miễn phí · 0 token</em>.</li>
+              <li><strong>Chép Mã thiết bị:</strong> Vào mục <em>Cài đặt</em> trong ứng dụng, bấm <em>Chép mã thiết bị</em> (dạng <code>TB-…</code>) rồi dán vào ô bên trái.</li>
+              <li><strong>Quét VietQR MB Bank:</strong> Hệ thống tự đối soát giao dịch trong vài giây và kích hoạt X100 trực tiếp cho thiết bị của bạn.</li>
+            </ol>
+          </div>
+
+          <div id="active-ticket" hidden>
+            <div class="sf-ticket-head">
+              <div>
+                <strong id="ticket-title">Đơn hàng #—</strong>
+                <span id="ticket-badge" class="sf-badge">Đang chờ thanh toán</span>
+              </div>
+              <output id="ticket-timer" class="sf-timer" role="timer"></output>
+            </div>
+
+            <div id="qr-box" class="sf-qr-box">
+              <canvas id="qr-canvas" aria-label="Mã VietQR chuyển khoản MB Bank"></canvas>
+            </div>
+
+            <dl class="sf-bank-facts" id="ticket-lines"></dl>
+            <p id="ticket-notice" class="notice-inline" role="status"></p>
+
+            <div class="sf-ticket-actions">
+              <button type="button" id="copy-memo" data-action="neutral" hidden>Chép nội dung CK</button>
+              <button type="button" id="cancel-order" data-action="danger" hidden>Hủy đơn</button>
+              <button type="button" id="new-order" data-action="primary" hidden>Mua thêm gói khác</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="invoices-dialog" aria-labelledby="invoices-title">
+    <div class="sf-dialog-head">
+      <h2 id="invoices-title">Đơn hàng gần đây trên trình duyệt này</h2>
+      <form method="dialog"><button aria-label="Đóng" data-action="neutral">Đóng</button></form>
+    </div>
+    <p id="invoices-status" class="notice-inline" role="status"></p>
+    <div id="invoices-list" class="sf-invoices-list"></div>
+  </dialog>
+
+  <div id="toast-stack" class="notice-stack" role="region" aria-label="Thông báo"></div>
+</body>
+</html>
