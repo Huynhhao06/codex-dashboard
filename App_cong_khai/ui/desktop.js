@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 const labels={connected:'Đã kết nối Codex',missing:'Chưa tìm thấy Codex trên máy',timeout:'Codex phản hồi chậm',unavailable:'Chưa kết nối được Codex','signed-out':'Chưa đăng nhập Codex'};
 const date=t=>new Date(t).toLocaleString('vi-VN');
 let deviceCode=null,mode='now',checking=false,logPage=0,logSequence=0,chartData=null,chartFrame=0,logFilter='all';
-let activeView=null,chartNeedsReveal=false,chartAnimationStart=null,chartHover=null,chosenPoint=null;
+let activeView=null,chartNeedsReveal=false,chartAnimationStart=null,chartHover=null,chosenPoint=null,lastAllTimeTotal=null;
 const usageFields=['input_tokens','output_tokens','reasoning_output_tokens','total_tokens'];
 function node(tag,text,className){const n=document.createElement(tag);n.textContent=text;if(className)n.className=className;return n;}
 const tabs={overview:'Tổng quan',journal:'Nhật ký',users:'Quản trị',settings:'Cài đặt',support:'Hỗ trợ'};
@@ -23,6 +23,7 @@ function choose(){
     $('request-wave').querySelector('figcaption').append($('modes'));
   }
   $('desk').toggleAttribute('data-overview',name==='overview');$('nav-current').textContent=tabs[name];$('nav-toggle').setAttribute('aria-expanded','false');
+  if(name==='settings')void refresh();
   return true;
 }
 const tokenText=v=>Number.isSafeInteger(v)?v.toLocaleString('vi-VN'):'—';
@@ -262,7 +263,8 @@ async function range(){
     usageFields.forEach((k,i)=>renderTokenCell($(row).children[i+1],values?.[k]));
   }
   $('model').textContent=data.latest?.model||'—';$('effort').textContent=({low:'Thấp',medium:'Trung bình',high:'Cao',xhigh:'Rất cao',ultra:'Ultra'})[data.latest?.effort]||data.latest?.effort||'—';
-  $('total-tokens').textContent=compactTokens(data.allTimeTotal);$('total-tokens').title=tokenText(data.allTimeTotal)+' token từ nhật ký trên máy';
+  $('total-tokens').textContent=tokenText(data.allTimeTotal);$('total-tokens').title=Number.isSafeInteger(data.allTimeTotal)?compactTokens(data.allTimeTotal)+' ('+tokenText(data.allTimeTotal)+' token)':'Chưa có dữ liệu token';
+  if(Number.isSafeInteger(data.allTimeTotal)){if(lastAllTimeTotal!==null&&data.allTimeTotal!==lastAllTimeTotal)void refresh();lastAllTimeTotal=data.allTimeTotal;}
   $('chart-help').textContent=compactTokens(data.requestCount)+' yêu cầu · '+(data.scope==='local'?'Nhật ký trên máy':'Dashboard')+' · UTC+7';
   const plottedCount=data.series.success.reduce((a,b)=>a+b,0)+data.series.error.reduce((a,b)=>a+b,0);
   $('plot-empty').hidden=valid&&plottedCount>0;$('plot-empty').textContent=valid?'Chưa có yêu cầu đã ghi nhận kết quả trong khoảng này.':'Chọn thời gian kết thúc sau thời gian bắt đầu.';

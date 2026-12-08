@@ -516,7 +516,7 @@ function proxyConnector({
 
   async function syncDeviceEntitlement({currentMode=null,vault=null,force=false}={}){
     if(!isAllowedOrigin(origin))return null;
-    if(!force && deviceStatusCache.data && Date.now()-deviceStatusCache.at<12000 && !(deviceStatusCache.data.registered && currentMode && currentMode!=='proxy'))return deviceStatusCache.data;
+    if(!force && deviceStatusCache.data && Date.now()-deviceStatusCache.at<4000 && !(deviceStatusCache.data.registered && currentMode && currentMode!=='proxy'))return deviceStatusCache.data;
     try{
       const identRes=await fetcher(`http://127.0.0.1:${port}/local/identity`,{
         method:'GET',
@@ -571,6 +571,10 @@ function proxyConnector({
         }
       }else if(statusOut.registered===false && statusOut.role==='free'){
         deviceStatusCache.syncedLicenseId=null;
+        if(vault?.portalCookie){
+          accountCache={at:0,data:null};
+          await saveVault({portalCookie:null}).catch(()=>{});
+        }
         if(currentMode==='proxy' && !vault?.licenseKey){
           const syncRes=await fetcher(`http://127.0.0.1:${port}/local/sync-session`,{
             method:'POST',
@@ -645,6 +649,8 @@ function proxyConnector({
       developerVerified,
       unlimited:developerVerified || (!legacyDeveloper && (hasDs?ds.unlimited===true:serverAccount?.unlimited===true)),
       used:hasDs?(ds.used??null):(serverAccount?.used??null),
+      deviceUsed:hasDs?(Number.isSafeInteger(ds.deviceUsed)?ds.deviceUsed:(ds.used??null)):(serverAccount?.used??null),
+      deviceSinceMs:hasDs && Number.isSafeInteger(ds.deviceSince) && ds.deviceSince>0?ds.deviceSince*1000:null,
       quota:developerVerified?null:(hasDs?(ds.quota??null):(serverAccount?.quota??null)),
       reserved:serverAccount?.pending??null,
       accountRole:developerVerified?'developer':(legacyDeveloper?'licensed':sourceRole||null),
@@ -794,11 +800,17 @@ function proxyConnector({
     if(!portalCookie || !isAllowedOrigin(origin))return null;
     const get=async(path)=>{
       const res=await fetcher(new URL(path,origin),{headers:{Cookie:portalCookie},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000)});
+      if(res.status===401 || res.status===403){
+        accountCache={at:0,data:null};
+        deviceStatusCache={at:0,data:null,syncedLicenseId:deviceStatusCache.syncedLicenseId};
+        await saveVault({portalCookie:null}).catch(()=>{});
+      }
       if(!res.ok)throw Error('Không đọc được nhật ký Dashboard (HTTP '+res.status+').');
       return res.json();
     };
-    const member=await get('/api/me');
-    if(!member.account?.id)return null;
+    let member;
+    try{member=await get('/api/me');}catch{return null;}
+    if(!member?.account?.id)return null;
     const source=member.sources?.[0]?.id || 'cloud';
     return {
       source,scope:JSON.stringify([member.account.id,source]),

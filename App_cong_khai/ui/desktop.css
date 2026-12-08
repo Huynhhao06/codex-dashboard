@@ -1,6 +1,7 @@
 .desk-page{--proxy-banner-height:0px}
 /* Keep Dashboard geometry in shared assets; only desktop-specific adaptations live here. */
 .desk-page,.desk-page :is(button,input,select,textarea,summary){font-family:var(--neo-sans);font-synthesis:none}
+.desk-page .proxy-usage output{font-size:clamp(1.35rem,2.35vw,2.15rem);letter-spacing:-.02em;max-width:100%;overflow-wrap:anywhere;white-space:normal}
 .desk-page button:active:enabled{transform:none}
 #tabs [hidden]{display:none}
 #activity-chart{max-width:100%}

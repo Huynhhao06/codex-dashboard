@@ -49,7 +49,7 @@ async function filesUnder(dir,out=[]){
  return out;
 }
 class LocalLogs{
- constructor(home=process.env.CODEX_HOME||join(homedir(),'.codex')){this.home=home;this.files=new Map();this.rows=[];this.lastScan=0;this.pending=null;this.errors=0;}
+ constructor(home=process.env.CODEX_HOME||join(homedir(),'.codex')){this.home=home;this.files=new Map();this.rows=[];this.lastScan=0;this.pending=null;this.errors=0;this.emittedLedgerIds=new Set();}
  async scan(force=false){
   if(this.pending)return this.pending;if(!force&&Date.now()-this.lastScan<5000)return;
   this.pending=this._scan().finally(()=>{this.pending=null;});return this.pending;
@@ -70,8 +70,9 @@ class LocalLogs{
      s.offset+=index+1-start;start=index+1;dropping=false;
     }
     tail=data.subarray(start);
-    // Large prompt/tool lines are not usage metadata; bound memory and skip to newline.
-    if(tail.length>4*1024*1024||dropping){s.offset+=tail.length;tail=Buffer.alloc(0);dropping=true;}
+    // Large prompt/tool/compacted lines are not usage metadata; bound memory and skip to newline.
+    const skipLarge=tail.length>65536&&/"type"\s*:\s*"(?:compacted|response_item|world_state)"/.test(tail.subarray(0,256).toString('utf8'));
+    if(skipLarge||tail.length>4*1024*1024||dropping){s.offset+=tail.length;tail=Buffer.alloc(0);dropping=true;}
    }
    // Accept a complete final JSON value without newline; retry incomplete tails on append.
    if(!dropping&&tail.length){try{const event=JSON.parse(tail.toString('utf8'));consume(s,event,{start:s.offset,end:s.offset+tail.length});s.offset+=tail.length;}catch{}}
@@ -127,8 +128,18 @@ class LocalLogs{
     return !['success','error'].includes(q.filter)||row.result===q.filter;
   });
   const allTimeTotal=this.rows.length?this.rows.reduce((n,r)=>n+r.usage.total_tokens,0):null;
+  let newLedgerRows;
+  if(q.includeLedger){
+   newLedgerRows=[];
+   for(const r of this.rows){
+    if(!this.emittedLedgerIds.has(r.id)&&Number.isSafeInteger(r.usage?.total_tokens)&&r.usage.total_tokens>0){
+     const atMs=Date.parse(r.at);
+     if(Number.isFinite(atMs)){this.emittedLedgerIds.add(r.id);newLedgerRows.push([r.id,r.usage.total_tokens,atMs]);}
+    }
+   }
+  }
   const offset=Number.isSafeInteger(q.offset)&&q.offset>=0?q.offset:0;
-  return {totals,buckets,series,requestCount:requests.size,errorBuckets,errorCount:failures.size,filters,allTimeTotal,latest:recent[0]||null,count:recent.length,rows:matches.slice(offset,offset+100),matched:matches.length,total:this.rows.length,files:this.files.size,errors:this.errors,malformed:[...this.files.values()].reduce((n,s)=>n+s.malformed,0),checkedAt:this.lastScan};
+  return {totals,buckets,series,requestCount:requests.size,errorBuckets,errorCount:failures.size,filters,allTimeTotal,latest:recent[0]||null,count:recent.length,rows:matches.slice(offset,offset+100),matched:matches.length,total:this.rows.length,files:this.files.size,errors:this.errors,malformed:[...this.files.values()].reduce((n,s)=>n+s.malformed,0),checkedAt:this.lastScan,...(newLedgerRows?{newLedgerRows}:{})};
  }
 }
 module.exports={LocalLogs,consume,state,usage};

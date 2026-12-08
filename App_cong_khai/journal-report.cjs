@@ -3,8 +3,13 @@ const { DatabaseSync } = require('node:sqlite');
 
 function journalStore(file) {
   const db = new DatabaseSync(file);
-  db.exec('CREATE TABLE IF NOT EXISTS dismissed(scope TEXT, id TEXT, at INTEGER, result TEXT, PRIMARY KEY(scope,id))');
+  db.exec(`CREATE TABLE IF NOT EXISTS dismissed(scope TEXT, id TEXT, at INTEGER, result TEXT, PRIMARY KEY(scope,id));
+    CREATE TABLE IF NOT EXISTS seen_local_usage(id TEXT PRIMARY KEY, tokens INTEGER NOT NULL, at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS seen_local_usage_at ON seen_local_usage(at);`);
   const insert = db.prepare('INSERT OR IGNORE INTO dismissed VALUES(?,?,?,?)');
+  const insertSeen = db.prepare('INSERT OR IGNORE INTO seen_local_usage VALUES(?,?,?)');
+  const sumSplit = db.prepare('SELECT COUNT(*) AS count, COALESCE(SUM(CASE WHEN at<? THEN tokens ELSE 0 END),0) AS beforeTotal, COALESCE(SUM(CASE WHEN at>=? THEN tokens ELSE 0 END),0) AS sinceTotal FROM seen_local_usage');
+  const sumAll = db.prepare('SELECT COUNT(*) AS count, COALESCE(SUM(tokens),0) AS allTotal FROM seen_local_usage');
   return {
     list(scope, from, to) {
       return db.prepare('SELECT id,at,result FROM dismissed WHERE scope=? AND at>=? AND at<?').all(scope, from, to);
@@ -18,6 +23,34 @@ function journalStore(file) {
         db.exec('ROLLBACK');
         throw error;
       }
+    },
+    recordLocalUsage(entries = [], serverSinceMs = null) {
+      if (Array.isArray(entries) && entries.length > 0) {
+        db.exec('BEGIN');
+        try {
+          for (const item of entries) {
+            if (!Array.isArray(item) || typeof item[0] !== 'string') continue;
+            const tok = item[1], atMs = item[2];
+            if (Number.isSafeInteger(tok) && tok > 0 && Number.isFinite(atMs)) {
+              insertSeen.run(item[0], tok, Math.trunc(atMs));
+            }
+          }
+          db.exec('COMMIT');
+        } catch (error) {
+          try { db.exec('ROLLBACK'); } catch {}
+          throw error;
+        }
+      }
+      if (Number.isFinite(serverSinceMs) && serverSinceMs > 0) {
+        const cut = Math.trunc(serverSinceMs);
+        const row = sumSplit.get(cut, cut);
+        const beforeTotal = Number(row?.beforeTotal || 0);
+        const sinceTotal = Number(row?.sinceTotal || 0);
+        return { count: Number(row?.count || 0), beforeTotal, sinceTotal, allTotal: beforeTotal + sinceTotal };
+      }
+      const row = sumAll.get();
+      const allTotal = Number(row?.allTotal || 0);
+      return { count: Number(row?.count || 0), beforeTotal: allTotal, sinceTotal: 0, allTotal };
     },
     close() {
       try { db.close(); } catch {}
@@ -77,7 +110,122 @@ async function portalReport(session, query, store) {
       if(chunk.usage.length<100)break;
     }
   }
+  const mappedRows = rows.map(portalRow);
+  const safeTok = (v) => {
+    const n = typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v;
+    return Number.isSafeInteger(n) && n >= 0 ? n : null;
+  };
+  let remoteSummary;
+  if (first.all || first.last || first.deviceUsed !== undefined || first.sourceMeta) {
+    let remoteTotals = null;
+    if (first.all && Number(first.all.rows) > 0) {
+      const tot = safeTok(first.all.v3 ?? first.all.min3);
+      if (tot !== null) {
+        remoteTotals = {
+          input_tokens: safeTok(first.all.v0 ?? first.all.min0),
+          output_tokens: safeTok(first.all.v1 ?? first.all.min1),
+          reasoning_output_tokens: safeTok(first.all.v2 ?? first.all.min2),
+          total_tokens: tot,
+        };
+      }
+    }
+    let remoteLatest = null;
+    if (mappedRows.length > 0) {
+      remoteLatest = {
+        id: mappedRows[0].id,
+        at: mappedRows[0].at,
+        model: mappedRows[0].model || first.sourceMeta?.model || null,
+        effort: first.usage?.[0]?.metadata?.effort || first.sourceMeta?.effort || null,
+        usage: mappedRows[0].usage,
+      };
+    } else if (first.last && safeTok(first.last.v3) !== null) {
+      remoteLatest = {
+        id: null,
+        at: null,
+        model: first.sourceMeta?.model || null,
+        effort: first.sourceMeta?.effort || null,
+        usage: {
+          input_tokens: safeTok(first.last.v0),
+          output_tokens: safeTok(first.last.v1),
+          reasoning_output_tokens: safeTok(first.last.v2),
+          total_tokens: safeTok(first.last.v3),
+        },
+      };
+    }
+    const devSinceSec = safeTok(first.deviceSince);
+    remoteSummary = {
+      totals: remoteTotals,
+      latest: remoteLatest,
+      deviceUsed: safeTok(first.deviceUsed),
+      deviceSinceMs: devSinceSec && devSinceSec > 0 ? devSinceSec * 1000 : null,
+      source: session.source,
+    };
+  }
   return {scope:session.scope,from:first.start*1000,to:first.end*1000,series:first.series,
-    filters,matched:filters[filter],requestCount:first.total,rows:rows.map(portalRow)};
+    filters,matched:filters[filter],requestCount:first.total,rows:mappedRows,...(remoteSummary?{remoteSummary}:{})};
 }
-module.exports={journalStore,portalReport};
+
+function mergeUsageReport({ local = {}, remote = null, query = {}, journalMasks = null, proxyState = null } = {}) {
+  const { newLedgerRows, ...cleanLocal } = local;
+  const remoteSummary = remote?.remoteSummary || null;
+  const rawServerUsed = [remoteSummary?.deviceUsed, proxyState?.deviceUsed, proxyState?.used]
+    .find((v) => Number.isSafeInteger(v) && v >= 0) ?? null;
+  const serverSinceMs = [remoteSummary?.deviceSinceMs, proxyState?.deviceSinceMs]
+    .find((v) => Number.isFinite(v) && v > 0) ?? null;
+  const ledger = journalMasks?.recordLocalUsage
+    ? journalMasks.recordLocalUsage(newLedgerRows || [], serverSinceMs)
+    : null;
+  const hasLocal = ledger ? ledger.count > 0 : Number.isSafeInteger(cleanLocal.allTimeTotal);
+  const localAll = ledger && ledger.count > 0 ? ledger.allTotal : (cleanLocal.allTimeTotal ?? 0);
+
+  let allTimeTotal = null;
+  if (rawServerUsed !== null && rawServerUsed > 0) {
+    if (serverSinceMs !== null && ledger) {
+      allTimeTotal = ledger.beforeTotal + Math.max(ledger.sinceTotal, rawServerUsed);
+    } else {
+      allTimeTotal = Math.max(localAll, rawServerUsed);
+    }
+  } else if (hasLocal) {
+    allTimeTotal = localAll;
+  } else if (rawServerUsed === 0 && proxyState?.linked) {
+    allTimeTotal = 0;
+  }
+  if (Number.isSafeInteger(cleanLocal.allTimeTotal) && (allTimeTotal === null || cleanLocal.allTimeTotal > allTimeTotal)) {
+    allTimeTotal = cleanLocal.allTimeTotal;
+  }
+
+  const lTot = cleanLocal.totals?.total_tokens;
+  const rTot = remoteSummary?.totals?.total_tokens;
+  const totals = (rTot != null && (lTot == null || rTot > lTot)) ? remoteSummary.totals : cleanLocal.totals;
+
+  const lAt = cleanLocal.latest?.at ? Date.parse(cleanLocal.latest.at) : -1;
+  const rAt = remoteSummary?.latest?.at ? Date.parse(remoteSummary.latest.at) : 0;
+  let latest = cleanLocal.latest || null;
+  if ((!latest || rAt > lAt) && remoteSummary?.latest) {
+    latest = remoteSummary.latest;
+  } else if (latest && remoteSummary?.latest) {
+    latest = {
+      ...latest,
+      model: latest.model || remoteSummary.latest.model || null,
+      effort: latest.effort || remoteSummary.latest.effort || null,
+    };
+  }
+
+  let remoteView = null;
+  if (remote && remote.rows !== undefined) {
+    const { remoteSummary: _omit, ...rest } = remote;
+    remoteView = rest;
+  }
+  return {
+    ...cleanLocal,
+    scope: 'local',
+    from: query.from,
+    to: query.to,
+    ...(remoteView || {}),
+    totals,
+    latest,
+    allTimeTotal,
+  };
+}
+
+module.exports={journalStore,portalReport,mergeUsageReport};

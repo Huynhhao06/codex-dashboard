@@ -287,3 +287,22 @@ test('Windows deviceCode stays 100% invariant across daemon offline startup and 
  }
  assert.deepEqual(seenCodes,[expectedCode,expectedCode,expectedCode]);
 });
+
+test('journalSession gracefully clears stale 401/403 portalCookie and returns null instead of crashing localLogs',async t=>{
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'stale-cookie-test-'));
+ t.after(()=>fs.rm(root,{recursive:true,force:true}));
+ const stateDir=path.join(root,'userdata');
+ await fs.mkdir(stateDir,{recursive:true});
+ await fs.writeFile(path.join(stateDir,'proxy-vault.enc'),Buffer.from('enc:'+JSON.stringify({portalCookie:'__Host-portal=stale_suspended_cookie'})));
+ const client=proxyConnector({
+  origin:'https://codex.huynhhao.site',
+  stateDir,
+  homeDir:path.join(root,'home'),
+  storage:mockStorage(),
+  fetcher:async u=>String(u).endsWith('/api/me')?jsonRes(403,{error:'Tài khoản này đang tạm khóa.'}):jsonRes(503,{}),
+ });
+ const session=await client.journalSession();
+ assert.equal(session,null);
+ const savedRaw=(await fs.readFile(path.join(stateDir,'proxy-vault.enc'),'utf8')).slice(4);
+ assert.equal(JSON.parse(savedRaw).portalCookie,null);
+});

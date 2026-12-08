@@ -1,6 +1,6 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {journalStore,portalReport}=require('../journal-report.cjs');
+const {journalStore,portalReport,mergeUsageReport}=require('../journal-report.cjs');
 
 test('web buckets stay identical and deleted rows do not shift filtered pagination across accounts',async()=>{
  const store=journalStore(':memory:');
@@ -22,4 +22,66 @@ test('web buckets stay identical and deleted rows do not shift filtered paginati
  assert.equal(second.filters.error,101);assert.equal(seen.at(-1).get('start'),'1');
  const other=await portalReport({...session,scope:'two'},q,store);assert.equal(other.matched,205);assert.equal(other.rows[0].id,'req0');
  const errors=await portalReport(session,{...q,filter:'error',offset:100},store);assert.deepEqual(errors.rows.map(r=>r.id),['req203']);
+});
+
+test('cross-OS mergeUsageReport increments allTimeTotal accurately without double-counting and preserves totals across deleted local files and Windows WSL2 sessions',async()=>{
+ const store=journalStore(':memory:');
+ const serverSinceSec=1760000000;
+ const serverSinceMs=serverSinceSec*1000;
+
+ const r1=mergeUsageReport({
+  local:{
+   allTimeTotal:2612106161+98929,
+   totals:{input_tokens:98458,output_tokens:471,reasoning_output_tokens:390,total_tokens:98929},
+   latest:{id:'resp_mac_1',at:new Date(serverSinceMs+5000).toISOString(),model:'gpt-5',effort:'xhigh',usage:{input_tokens:98458,output_tokens:471,reasoning_output_tokens:390,total_tokens:98929}},
+   newLedgerRows:[
+    ['resp_hist_1',2612106161,serverSinceMs-86400000],
+    ['resp_mac_1',98929,serverSinceMs+5000],
+   ],
+  },
+  remote:{
+   remoteSummary:{
+    deviceUsed:98929,
+    deviceSinceMs:serverSinceMs,
+    totals:{input_tokens:98458,output_tokens:471,reasoning_output_tokens:390,total_tokens:98929},
+    latest:{id:'99db539e01bbcbaf233dd345',at:new Date(serverSinceMs+5000).toISOString(),model:'gpt-5',effort:'xhigh',usage:{input_tokens:98458,output_tokens:471,reasoning_output_tokens:390,total_tokens:98929}},
+    source:'share-abc',
+   },
+  },
+  query:{from:serverSinceMs,to:serverSinceMs+3600000},
+  journalMasks:store,
+ });
+ assert.equal(r1.allTimeTotal,2612106161+98929);
+
+ const r2=mergeUsageReport({
+  local:{
+   allTimeTotal:2612106161+98929,
+   totals:{input_tokens:98458,output_tokens:471,reasoning_output_tokens:390,total_tokens:98929},
+   latest:{id:'resp_mac_1',at:new Date(serverSinceMs+5000).toISOString(),model:'gpt-5',effort:'xhigh',usage:{input_tokens:98458,output_tokens:471,reasoning_output_tokens:390,total_tokens:98929}},
+   newLedgerRows:[],
+  },
+  remote:{
+   remoteSummary:{
+    deviceUsed:98929+50000,
+    deviceSinceMs:serverSinceMs,
+    totals:{input_tokens:148000,output_tokens:929,reasoning_output_tokens:400,total_tokens:148929},
+    latest:{id:'wsl_req_2',at:new Date(serverSinceMs+15000).toISOString(),model:'gpt-5',effort:'high',usage:{input_tokens:49542,output_tokens:458,reasoning_output_tokens:10,total_tokens:50000}},
+    source:'share-abc',
+   },
+  },
+  query:{from:serverSinceMs,to:serverSinceMs+3600000},
+  journalMasks:store,
+ });
+ assert.equal(r2.allTimeTotal,2612106161+98929+50000);
+ assert.equal(r2.totals.total_tokens,148929);
+ assert.equal(r2.latest.usage.total_tokens,50000);
+
+ const r3=mergeUsageReport({
+  local:{allTimeTotal:98929,totals:null,latest:null,newLedgerRows:[]},
+  remote:null,
+  query:{from:serverSinceMs,to:serverSinceMs+3600000},
+  journalMasks:store,
+  proxyState:{deviceUsed:98929+50000,deviceSinceMs:serverSinceMs,linked:true},
+ });
+ assert.equal(r3.allTimeTotal,2612106161+98929+50000);
 });

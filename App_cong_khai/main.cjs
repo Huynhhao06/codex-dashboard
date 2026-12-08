@@ -161,7 +161,7 @@ if(!app.requestSingleInstanceLock()){app.quit();}else app.whenReady().then(async
   bind('disconnectProxy',async()=>{await proxy.disconnect();return inspect();});
   bind('activateProxyKey',async key=>{await proxy.activateKey(key);return inspect();},1);
   bind('openWebDashboard',()=>shell.openExternal(new URL('/Dashboard',origin).href));
-  const {journalStore,portalReport}=require('./journal-report.cjs');
+  const {journalStore,portalReport,mergeUsageReport}=require('./journal-report.cjs');
   journalMasks=journalStore(join(app.getPath('userData'),'journal-view.sqlite'));
   let lastJournalPage,lastJournalQuery;
   async function report(input){
@@ -173,10 +173,22 @@ if(!app.requestSingleInstanceLock()){app.quit();}else app.whenReady().then(async
       slot:Number.isInteger(input.slot)&&input.slot>=0&&input.slot<60?input.slot:null,
       selectionFrom:input.selectionFrom,selectionTo:input.selectionTo,journal:true
     };
-    const session=query.to>query.from?await proxy.journalSession():null;
-    const localQuery={...query,dismissed:session?[]:journalMasks.list('local',query.from,query.to).map(row=>row.id)};
-    const [local,remote]=await Promise.all([localLogs(localQuery),session?portalReport(session,query,journalMasks):null]);
-    return {...local,scope:'local',from:query.from,to:query.to,...remote};
+    const session=query.to>query.from?await proxy.journalSession().catch(()=>null):null;
+    const remote=session?await portalReport(session,query,journalMasks).catch(()=>null):null;
+    const useRemoteJournal=Boolean(remote && !(remote.remoteSummary?.source==='cloud' && remote.requestCount===0));
+    const localQuery={
+      ...query,
+      includeLedger:true,
+      dismissed:useRemoteJournal?[]:journalMasks.list('local',query.from,query.to).map(row=>row.id),
+    };
+    const local=await localLogs(localQuery);
+    return mergeUsageReport({
+      local,
+      remote:useRemoteJournal?remote:(remote?{remoteSummary:remote.remoteSummary}:null),
+      query,
+      journalMasks,
+      proxyState:snapshot?.proxy||null,
+    });
   }
   let reportRevision=0;
   bind('localLogs',async query=>{
