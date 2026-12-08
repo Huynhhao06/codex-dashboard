@@ -1,63 +1,95 @@
 'use strict';
 const {verify,createHash,randomUUID}=require('node:crypto');
-const {createWriteStream}=require('node:fs');
-const {mkdir,mkdtemp,rm}=require('node:fs/promises');
-const {join}=require('node:path');
+const {createWriteStream,createReadStream,constants}=require('node:fs');
+const fs=require('node:fs/promises');
+const {join,basename}=require('node:path');
 const {Transform,Readable}=require('node:stream');
 const {pipeline}=require('node:stream/promises');
-
+const VERSION=/^(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})$/;
+const FIELDS=['artifactUrl','arch','channel','keyId','minimumClientVersion','notes','platform','publishedAt','sha256','sizeBytes','version'];
+function compare(a,b){if(!VERSION.test(a)||!VERSION.test(b))throw Error('Phiên bản không hợp lệ.');const aa=a.split('.').map(Number),bb=b.split('.').map(Number);for(let i=0;i<3;i++)if(aa[i]!==bb[i])return Math.sign(aa[i]-bb[i]);return 0;}
 function verifyManifest(result,feed,target){
-  const m=result.manifest;
-  if(!m || typeof m!=='object' || !Object.hasOwn(feed.keys,m.keyId))throw Error('Chữ ký phát hành chưa được tin cậy.');
-  const keys=['artifactUrl','arch','channel','keyId','minimumClientVersion','notes','platform','publishedAt','sha256','sizeBytes','version'];
-  if(Object.keys(m).some(k=>!keys.includes(k)))throw Error('Bản phát hành có trường không được hỗ trợ.');
-  const data=Object.fromEntries(keys.map(k=>[k,k==='notes'?m.notes??'':m[k]]));
-  if(!verify(null,Buffer.from('v2:release-manifest:'+JSON.stringify(data)),feed.keys[m.keyId],Buffer.from(result.signature,'base64url')))throw Error('Chữ ký bản cập nhật sai.');
-  const u=new URL(m.artifactUrl),ext={darwin:'.pkg',win32:'.msi'}[target.platform];
-  if(!ext || u.protocol!=='https:' || u.origin!==feed.artifactOrigin || u.username || u.password || !u.pathname.toLowerCase().endsWith(ext) ||
-    m.platform!==target.platform || m.arch!==target.arch || m.channel!=='stable' || !Number.isSafeInteger(m.sizeBytes) || m.sizeBytes<1 || m.sizeBytes>600*1024*1024 ||
-    !/^[a-f0-9]{64}$/.test(m.sha256) || !/^\d{1,8}\.\d{1,8}\.\d{1,8}$/.test(m.version))throw Error('Gói cập nhật không phù hợp với máy.');
-  const current=target.version.split('.').map(Number),next=m.version.split('.').map(Number);
-  const part=next.findIndex((n,i)=>n!==current[i]);
-  if(part<0 || next[part]<current[part])throw Error('Phiên bản đã cũ.');
-  return ext;
+ const m=result?.manifest;
+ if(!m||typeof m!=='object'||!feed?.keys||!Object.hasOwn(feed.keys,m.keyId)||typeof result.signature!=='string')throw Error('Chữ ký phát hành chưa được tin cậy.');
+ if(Object.keys(m).some(k=>!FIELDS.includes(k))||FIELDS.some(k=>k!=='notes'&&!Object.hasOwn(m,k)))throw Error('Bản phát hành có trường không được hỗ trợ.');
+ const data=Object.fromEntries(FIELDS.map(k=>[k,k==='notes'?m.notes??'':m[k]])),signature=Buffer.from(result.signature,'base64url');
+ if(signature.length!==64||!verify(null,Buffer.from('v2:release-manifest:'+JSON.stringify(data)),feed.keys[m.keyId],signature))throw Error('Chữ ký bản cập nhật sai.');
+ const u=new URL(m.artifactUrl),extension=u.pathname.endsWith('.zip')?'.zip':{darwin:'.pkg',win32:'.msi'}[target.platform];
+ if(!['darwin','win32'].includes(target.platform)||!['arm64','x64'].includes(target.arch)||!extension||!u.pathname.endsWith(extension)||u.protocol!=='https:'||u.origin!==feed.artifactOrigin||u.username||u.password||u.hash||u.search||
+  m.platform!==target.platform||m.arch!==target.arch||m.channel!=='stable'||!Number.isSafeInteger(m.sizeBytes)||m.sizeBytes<1||m.sizeBytes>600*1024*1024||
+  !/^[a-f0-9]{64}$/.test(m.sha256)||!Number.isFinite(Date.parse(m.publishedAt))||Date.parse(m.publishedAt)>Date.now()+300000||
+  compare(m.version,target.version)<=0||compare(target.version,m.minimumClientVersion)<0)throw Error('Gói cập nhật không phù hợp với máy hoặc cần nâng cấp bản nền.');
+ return extension;
 }
-function updateClient({origin,feed,directory,target,openInstaller}){
-  let job,staged,status='Chưa phát hành kênh cập nhật đã ký.';
-  async function check(){
-    if(!feed || !Object.keys(feed.keys).length)return status;
-    if(staged || job)return job??status;
-    job=(async()=>{
-      let dir;
-      try{
-        status='Đang kiểm tra bản cập nhật…';
-        const query=new URLSearchParams({platform:target.platform,arch:target.arch,currentVersion:target.version,channel:'stable'});
-        const r=await fetch(origin+'/api/v2/updates/latest?'+query,{redirect:'error',signal:AbortSignal.timeout(10000)});
-        if(!r.ok)throw Error();const data=await r.json();
-        if(data.updateAvailable!==true)return status='Đã dùng phiên bản mới nhất.';
-        const ext=verifyManifest(data,feed,target),m=data.manifest;
-        status='Đang tải bản '+m.version+'…';
-        const artifact=await fetch(m.artifactUrl,{redirect:'error',signal:AbortSignal.timeout(180000)});
-        if(!artifact.ok || !artifact.body)throw Error();
-        await mkdir(directory,{recursive:true,mode:0o700});dir=await mkdtemp(join(directory,'release-'));
-        const file=join(dir,randomUUID()+ext),hash=createHash('sha256');let bytes=0;
-        const tally=new Transform({transform(chunk,enc,done){
-          bytes+=chunk.length;
-          if(bytes>m.sizeBytes)return done(Error('Sai kích thước.'));
-          hash.update(chunk);done(null,chunk);
-        }});
-        await pipeline(Readable.fromWeb(artifact.body),tally,createWriteStream(file,{flags:'wx',mode:0o600}));
-        if(bytes!==m.sizeBytes || hash.digest('hex')!==m.sha256)throw Error();
-        staged={file,sha256:m.sha256};return status='Đã xác minh bản '+m.version+'. Sẵn sàng cài đặt.';
-      }catch{if(dir)await rm(dir,{force:true,recursive:true});return status='Chưa xác minh được bản cập nhật. Thử lại sau.';}
-    })().finally(()=>{job=null;});return job;
-  }
-  return {check,get status(){return status;},get ready(){return Boolean(staged);},async install(){
-    if(!staged)throw Error('Chưa có bản đã xác minh.');
-    const hash=createHash('sha256');
-    for await(const chunk of require('node:fs').createReadStream(staged.file))hash.update(chunk);
-    if(hash.digest('hex')!==staged.sha256){staged=null;throw Error('Gói cập nhật đã thay đổi.');}
-    if(await openInstaller(staged.file))throw Error('Hệ điều hành chưa mở được bộ cài.');
-  }};
+async function digest(file){
+ const hash=createHash('sha256');for await(const c of createReadStream(file,{flags:constants.O_RDONLY|(constants.O_NOFOLLOW||0)}))hash.update(c);return hash.digest('hex');
 }
-module.exports={updateClient,verifyManifest};
+async function jsonResponse(response){
+ let bytes=0,chunks=[];if(!response.body)throw Error('Empty response');
+ for await(const c of response.body){bytes+=c.length;if(bytes>65536)throw Error('Manifest quá lớn.');chunks.push(c);}
+ return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+}
+function updateClient({origin,feed,directory,target,openInstaller,prepareInstaller,fetcher=fetch}){
+ let job,staged,status=feed?'Tự cập nhật đang bật.':'Chưa phát hành kênh cập nhật đã ký.',restored=false,installing=false;
+ const pendingPath=join(directory,'pending.json');
+ async function savePending(value){const tmp=pendingPath+'.'+randomUUID();await fs.writeFile(tmp,JSON.stringify(value),{mode:0o600,flag:'wx'});await fs.rename(tmp,pendingPath);}
+ async function restore(){
+  if(restored)return;restored=true;
+  try{
+   const stat=await fs.lstat(pendingPath);if(!stat.isFile()||stat.isSymbolicLink()||stat.size>65536)return;
+   const saved=JSON.parse(await fs.readFile(pendingPath,'utf8'));
+   if(!/^[a-f0-9-]{36}\.(zip|pkg|msi)$/.test(saved.name||''))return;
+   if(compare(saved.result?.manifest?.version,target.version)<=0){
+    await fs.unlink(join(directory,saved.name)).catch(()=>{});
+    await fs.unlink(pendingPath).catch(()=>{});return;
+   }
+   verifyManifest(saved.result,feed,target);
+   const file=join(directory,saved.name),st=await fs.lstat(file);
+   if(!st.isFile()||st.isSymbolicLink()||st.size!==saved.result.manifest.sizeBytes||await digest(file)!==saved.result.manifest.sha256)return;
+   staged={file,result:saved.result};status='Bản '+saved.result.manifest.version+' đã sẵn sàng; sẽ cài khi thoát app.';
+  }catch{}
+ }
+ async function check(){
+  if(!feed||!Object.keys(feed.keys||{}).length)return status;
+  if(job)return job;
+  job=(async()=>{
+   await fs.mkdir(directory,{recursive:true,mode:0o700});
+   if((await fs.lstat(directory)).isSymbolicLink())throw Error('Thư mục cập nhật không hợp lệ.');
+   await restore();if(staged)return status;
+   let file;
+   try{
+    status='Đang kiểm tra bản cập nhật…';
+    const query=new URLSearchParams({platform:target.platform,arch:target.arch,currentVersion:target.version,channel:'stable'});
+    const r=await fetcher(origin+'/api/v2/updates/latest?'+query,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(15000)});
+    if(!r.ok)throw Error();const result=await jsonResponse(r);
+    if(result.updateAvailable===false)return status=result.paused?'Kênh cập nhật đang tạm dừng.':'Đã dùng phiên bản mới nhất · Tự kiểm tra mỗi 15 phút.';
+    if(result.updateAvailable!==true)throw Error('Phản hồi cập nhật không hợp lệ.');
+    const ext=verifyManifest(result,feed,target),m=result.manifest;
+    status='Đang tự tải bản '+m.version+'…';
+    const artifact=await fetcher(m.artifactUrl,{redirect:'error',signal:AbortSignal.timeout(300000)});
+    if(!artifact.ok||!artifact.body)throw Error();
+    file=join(directory,randomUUID()+ext);let bytes=0;const hash=createHash('sha256');
+    const tally=new Transform({transform(chunk,enc,done){bytes+=chunk.length;if(bytes>m.sizeBytes)return done(Error('Sai kích thước.'));hash.update(chunk);done(null,chunk);}});
+    await pipeline(Readable.fromWeb(artifact.body),tally,createWriteStream(file,{flags:'wx',mode:0o600}));
+    if(bytes!==m.sizeBytes||hash.digest('hex')!==m.sha256)throw Error('Tệp cập nhật sai mã kiểm tra.');
+    await savePending({name:basename(file),result});staged={file,result};
+    if(prepareInstaller)await prepareInstaller(file,m);
+    return status='Đã tải và xác minh bản '+m.version+'. Sẽ tự cài khi thoát app.';
+   }catch(e){
+    if(file&&!staged)await fs.unlink(file).catch(()=>{});
+    return status=staged?'Đã tải bản mới. '+(e.message||'Chưa chuẩn bị được bộ cài.'):'Chưa kiểm tra được cập nhật. App sẽ tự thử lại.';
+   }
+  })().catch(()=>status='Chưa truy cập được thư mục cập nhật.').finally(()=>{job=null;});return job;
+ }
+ return {check,get status(){return status;},get ready(){return Boolean(staged);},get version(){return staged?.result.manifest.version||null;},async install(options={}){
+  if(installing)return false;if(!staged)throw Error('Chưa có bản đã xác minh.');installing=true;
+  try{
+   verifyManifest(staged.result,feed,target);
+   if(await digest(staged.file)!==staged.result.manifest.sha256)throw Error('Gói cập nhật đã thay đổi.');
+   const result=await openInstaller(staged.file,staged.result.manifest,options);
+   if(typeof result==='string'&&result)throw Error('Hệ điều hành chưa mở được bộ cài.');
+   status='Đang áp dụng bản cập nhật…';return true;
+  }catch(e){installing=false;status=e.message||'Chưa cài được bản cập nhật.';throw e;}
+ }};
+}
+module.exports={updateClient,verifyManifest,compare,FIELDS};

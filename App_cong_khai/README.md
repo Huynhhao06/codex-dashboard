@@ -6,7 +6,7 @@
 
 Chạy `npm ci`, sau đó `npm start`. Kiểm tra bằng `npm test`. Đóng gói với `npm run build -- mac` (Apple Silicon) hoặc `npm run build -- windows` (x64). Thư mục dist chứa ứng dụng có thể mở trực tiếp. build.mjs chỉ sao chép các tệp trong danh sách cho phép sang một thư mục trống rồi đóng gói.
 
-Cấu hình công khai của mỗi bản nằm trong release-config.json. siteOrigin là địa chỉ website ví. identity gồm provider, clientId công khai, deviceEndpoint, tokenEndpoint và verificationOrigin cho luồng OIDC Device Authorization. updateFeed gồm artifactOrigin và keys (bản đồ keyId sang khóa Ed25519 SPKI PEM công khai). Bản thử để trống hai cấu hình này. Khi phát hành cần cặp bộ cài được ký cho Windows/macOS cùng manifest đã ký; khóa ký riêng ở hệ thống phát hành.
+Cấu hình công khai của mỗi bản nằm trong release-config.json. siteOrigin là địa chỉ website ví. identity gồm provider, clientId công khai, deviceEndpoint, tokenEndpoint và verificationOrigin cho luồng OIDC Device Authorization. updateFeed gồm artifactOrigin và keys (bản đồ keyId sang khóa Ed25519 SPKI PEM công khai). Bản 0.2.6 bật updateFeed có chữ ký; identity ví V2 vẫn chưa cấu hình. Khi phát hành cần cặp bộ cài được ký cho Windows/macOS cùng manifest đã ký; khóa ký riêng ở hệ thống phát hành.
 
 Khi phát triển, CODEX_WALLET_DEV_ORIGIN có thể trỏ đến http://127.0.0.1:PORT. Bản đã đóng gói sử dụng origin từ cấu hình đi kèm. Quyền đăng nhập ví độc lập với phiên Codex trên máy. Bản local hiện đọc hồ sơ và hạn mức qua Codex, chưa tự sửa định tuyến chat.
 
@@ -41,3 +41,13 @@ Thêm `proxy-connector.cjs`: khi mở ứng dụng, tự kiểm tra tiến trìn
 ## 0.2.5
 
 Tinh gọn giao diện theo yêu cầu: bỏ banner mua hàng trên cùng, nhãn trạng thái proxy ở Tổng quan, khối cấu hình/kích hoạt proxy, thông tin Codex lặp lại trong Cài đặt, mục Kết nối và bảo mật, mục Dữ liệu và kết nối. Giữ tự nối nền, xác thực, thông tin tài khoản trên Tổng quan, số dư, mua token trong Cài đặt và cập nhật.
+
+## 0.2.6: cập nhật tự động toàn bộ người dùng
+
+Ứng dụng kiểm tra bản phát hành sau khi mở 3 giây, mỗi 15–16 phút và khi máy thức dậy. Nó tải nền gói ZIP đúng hệ điều hành/kiến trúc, xác minh Ed25519 và SHA-256, sau đó thay app khi người dùng **thoát ứng dụng**. Nút **Cập nhật và mở lại** áp dụng ngay khi người dùng chủ động chọn. Trên Mac, đóng cửa sổ không phải thoát app; dùng menu Thoát hoặc Cmd+Q.
+
+Không sửa thư mục dữ liệu, số dư hay khóa thiết bị. Lỗi mạng sẽ thử lại; gói sai chữ ký/băm bị từ chối. Nếu thay tệp thất bại, helper khôi phục bản cũ; không cam kết tự rollback khi bản mới đã mở nhưng gặp lỗi nghiệp vụ. Bản sao cũ được dọn khi phiên bản mới mở thành công. App cần nằm trên ổ ghi được; macOS App Translocation yêu cầu di chuyển app ra Applications (hoặc ~/Applications) trước. Bản Mac ký ad-hoc chưa notarize; Windows chưa ký Authenticode và chưa kiểm thử trực tiếp trên Windows.
+
+**Các bản đến 0.2.5 chưa có nguồn tự cập nhật nên phải tải/cài 0.2.6 một lần.** Không thể kích hoạt từ server cho mã updater không tồn tại trong bản cũ. Từ 0.2.6, phát hành manifest mới trên server sẽ đến mọi app tương thích đang chạy/có mạng; máy offline nhận khi kết nối lại. Không cần lệnh terminal phía khách hàng.
+
+Phát hành: build hai nền tảng, tạo ZIP với một thư mục/app gốc, chạy `CODEX_RELEASE_PRIVATE_KEY=/duong-dan-ngoai-repo/key.pem node App_cong_khai/scripts/sign-update.cjs`. `dist/updates.json` chỉ chứa chữ ký và khóa công khai nằm trong app. Khóa riêng không đưa lên Git, server hoặc gói cài. Công cụ `Quản_trị/publish-desktop-release.mjs` trong repo riêng xác minh và kích hoạt toàn cục. Quy trình chi tiết nằm trong tài liệu phát hành repo riêng.

@@ -1,0 +1,104 @@
+'use strict';
+const fs=require('node:fs/promises');
+const {constants}=require('node:fs');
+const path=require('node:path');
+const {execFile,spawn}=require('node:child_process');
+const {promisify}=require('node:util');
+const {BUNDLE_ID}=require('./app-identity.cjs');
+const {compare}=require('./updates.cjs');
+const exec=promisify(execFile);
+const within=(base,p)=>{const rel=path.relative(base,p);return !!rel&&!rel.startsWith('..')&&!path.isAbsolute(rel);};
+function validateArchiveEntries(names){
+ if(!names.length||names.length>50000)throw Error('Danh sách tệp cập nhật không hợp lệ.');
+ for(const name of names)if(!name||name.startsWith('/')||name.includes('\\')||name.includes('\0')||name.split('/').includes('..')||/^[A-Za-z]:/.test(name))throw Error('Đường dẫn gói cập nhật không hợp lệ.');
+ const roots=new Set(names.filter(n=>!n.startsWith('__MACOSX/')).map(n=>n.split('/')[0]));
+ if(roots.size!==1)throw Error('Gói cập nhật phải chứa đúng một ứng dụng.');
+ return [...roots][0];
+}
+async function safeDirectory(dir){
+ const st=await fs.lstat(dir);if(!st.isDirectory()||st.isSymbolicLink())throw Error('Thư mục ứng dụng không hợp lệ.');
+ if(typeof process.getuid==='function'&&st.uid!==process.getuid())throw Error('Cần đặt app trong thư mục thuộc quyền người dùng để tự cập nhật.');
+}
+function appInstaller({platform=process.platform,resourcesPath,executablePath,userData,packaged=true}){
+ let prepared;
+ const destination=platform==='darwin'?path.resolve(resourcesPath,'../..'):path.dirname(executablePath);
+ async function prepare(file,manifest){
+  if(!packaged||!['darwin','win32'].includes(platform))throw Error('Tự cài cập nhật chỉ dùng trong ứng dụng đã đóng gói.');
+  if(destination.includes('/AppTranslocation/'))throw Error('Hãy chuyển app vào thư mục Applications rồi mở lại để bật tự cập nhật.');
+  await safeDirectory(destination);const parent=path.dirname(destination);
+  await fs.access(parent,constants.W_OK);
+  const parentStat=await fs.lstat(parent);if(!parentStat.isDirectory()||parentStat.isSymbolicLink())throw Error('Thư mục cài đặt không hợp lệ.');
+  if(platform==='darwin'&&!destination.endsWith('.app'))throw Error('Không xác định được ứng dụng cần cập nhật.');
+  const job=await fs.mkdtemp(path.join(parent,'.codex-update-'));await fs.chmod(job,0o700);
+  try{
+   const extracted=path.join(job,'new');await fs.mkdir(extracted,{mode:0o700});
+   let root;
+   if(platform==='darwin'){
+    const listing=await exec('/usr/bin/unzip',['-Z1',file],{maxBuffer:8*1024*1024,timeout:30000});
+    root=validateArchiveEntries(listing.stdout.trim().split('\n'));
+    if(!root.endsWith('.app'))throw Error('Gói macOS không chứa ứng dụng.');
+    await exec('/usr/bin/ditto',['-x','-k',file,extracted],{timeout:120000});
+   }else{
+    const ps=path.join(process.env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
+    // Paths are passed through environment values, never interpolated into PowerShell source.
+    const script="Add-Type -AssemblyName System.IO.Compression.FileSystem; $z=[IO.Compression.ZipFile]::OpenRead($env:CODEX_UPDATE_ARCHIVE); try { $z.Entries | ForEach-Object { $_.FullName } } finally { $z.Dispose() }";
+    const listing=await exec(ps,['-NoProfile','-NonInteractive','-Command',script],{env:{...process.env,CODEX_UPDATE_ARCHIVE:file},timeout:30000,maxBuffer:8*1024*1024});
+    root=validateArchiveEntries(listing.stdout.trim().split(/\r?\n/));
+    await exec(ps,['-NoProfile','-NonInteractive','-Command','Expand-Archive -LiteralPath $env:CODEX_UPDATE_ARCHIVE -DestinationPath $env:CODEX_UPDATE_STAGE'],{env:{...process.env,CODEX_UPDATE_ARCHIVE:file,CODEX_UPDATE_STAGE:extracted},timeout:120000});
+   }
+   // ditto preserves Unicode filenames; unzip's text listing may use a different encoding.
+   const roots=(await fs.readdir(extracted)).filter(n=>n!=='__MACOSX');
+   if(roots.length!==1||(platform==='darwin'&&!roots[0].endsWith('.app')))throw Error('Gói cập nhật phải chứa đúng một ứng dụng.');
+   const staged=path.join(extracted,roots[0]);await safeDirectory(staged);
+   if(!within(await fs.realpath(job),await fs.realpath(staged)))throw Error('Gói cập nhật ra ngoài thư mục cho phép.');
+   if(platform==='darwin'){
+    await exec('/usr/bin/codesign',['--verify','--deep','--strict',staged],{timeout:60000});
+    const plist=path.join(staged,'Contents/Info.plist');
+    const id=(await exec('/usr/libexec/PlistBuddy',['-c','Print :CFBundleIdentifier',plist])).stdout.trim();
+    const version=(await exec('/usr/libexec/PlistBuddy',['-c','Print :CFBundleShortVersionString',plist])).stdout.trim();
+    if(id!==BUNDLE_ID||version!==manifest.version)throw Error('Danh tính hoặc phiên bản ứng dụng không khớp.');
+   }else await fs.access(path.join(staged,path.basename(executablePath)));
+   await fs.mkdir(userData,{recursive:true,mode:0o700});
+   const helper=path.join(job,platform==='darwin'?'apply.sh':'apply.ps1');
+   await fs.copyFile(path.join(__dirname,'update-helpers',platform==='darwin'?'apply-mac.sh':'apply-windows.ps1'),helper);await fs.chmod(helper,0o700);
+   await fs.writeFile(path.join(job,'receipt.json'),JSON.stringify({destination,version:manifest.version}),{mode:0o600,flag:'wx'});
+   prepared={job,staged,destination,helper,version:manifest.version,backup:path.join(job,platform==='darwin'?'previous.app':'previous'),result:path.join(userData,'update-result.json')};
+   return prepared;
+  }catch(error){await fs.rm(job,{recursive:true,force:true});throw error;}
+ }
+ async function launch(file,manifest,{restart=false}={}){
+  const p=prepared?.version===manifest.version?prepared:await prepare(file,manifest);
+  let bin,args,env={...process.env};
+  if(platform==='darwin'){
+   bin='/bin/bash';args=[p.helper,String(process.pid),p.staged,p.destination,p.backup,p.result,p.version,restart?'1':'0',BUNDLE_ID];
+  }else{
+   bin=path.join(process.env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
+   const source=await fs.readFile(p.helper,'utf8');
+   const names=['ParentPid','Staged','Destination','Backup','Result','Version','Restart','ExeName'];
+   const values=[String(process.pid),p.staged,p.destination,p.backup,p.result,p.version,restart?'1':'0',path.basename(executablePath)];
+   names.forEach((name,i)=>{env['CODEX_UPDATE_'+name]=values[i];});
+   const prefix=names.map(name=>'$'+name+'=$env:CODEX_UPDATE_'+name+';').join('');
+   args=['-NoProfile','-NonInteractive','-Command',prefix+source.slice(source.indexOf('\n')+1)];
+  }
+  // The helper only installs this verified archive after the parent exits; no server commands.
+  const child=spawn(bin,args,{detached:true,stdio:'ignore',windowsHide:true,env});
+  await new Promise((resolve,reject)=>{child.once('spawn',resolve);child.once('error',reject);});child.unref();return p;
+ }
+ async function cleanup(version){
+  // Only remove this app's successful/obsolete staging jobs, never arbitrary directories.
+  const parent=path.dirname(destination);
+  for(const name of await fs.readdir(parent).catch(()=>[])){
+   if(!/^\.codex-update-[A-Za-z0-9]+$/.test(name))continue;
+   const dir=path.join(parent,name);
+   try{
+    await safeDirectory(dir);
+    const receipt=path.join(dir,'receipt.json'),st=await fs.lstat(receipt);
+    if(!st.isFile()||st.isSymbolicLink()||st.size>4096)continue;
+    const data=JSON.parse(await fs.readFile(receipt,'utf8'));
+    if(data.destination===destination&&compare(data.version,version)<=0)await fs.rm(dir,{recursive:true,force:true});
+   }catch{}
+  }
+ }
+ return {prepare,launch,cleanup};
+}
+module.exports={appInstaller,validateArchiveEntries,within};

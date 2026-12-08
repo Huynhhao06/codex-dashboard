@@ -1,5 +1,5 @@
 'use strict';
-const {app,BrowserWindow,session,ipcMain,shell,dialog,safeStorage,clipboard,Menu}=require('electron');
+const {app,BrowserWindow,session,ipcMain,shell,dialog,safeStorage,clipboard,Menu,powerMonitor}=require('electron');
 const {join}=require('node:path');
 const {productName}=require('./package.json');
 const {preserveAppIdentity}=require('./app-identity.cjs');
@@ -12,8 +12,9 @@ const page=join(__dirname,'ui','index.html'),pageURL=pathToFileURL(page).href;
 const {walletClient}=require('./wallet.cjs');
 const {proxyConnector}=require('./proxy-connector.cjs');
 const {updateClient}=require('./updates.cjs');
+const {appInstaller}=require('./update-installer.cjs');
 const release=require('./release-config.json');
-let window,pending,snapshot,wallet,proxy,updates;
+let window,pending,snapshot,wallet,proxy,updates,quitAllowed=false,quitPreparing=false;
 const {Worker}=require('node:worker_threads');
 let logWorker,sequence=0;
 const logCalls=new Map();
@@ -26,7 +27,13 @@ function localLogs(query={},exportAll=false,detail=false){
  }
  return new Promise((resolve,reject)=>{const id=++sequence;logCalls.set(id,{resolve,reject});logWorker.postMessage({id,query,exportAll,detail});});
 }
-app.on('before-quit',()=>logWorker?.terminate());
+app.on('before-quit',event=>{
+ if(!quitAllowed&&updates?.ready){
+  event.preventDefault();if(quitPreparing)return;quitPreparing=true;
+  updates.install({restart:false}).catch(()=>{}).finally(()=>{quitAllowed=true;app.quit();});return;
+ }
+ logWorker?.terminate();
+});
 const history=[];
 function bind(name,handler,argCount=0){
   ipcMain.handle(name,(event,...args)=>{
@@ -66,9 +73,13 @@ if(!app.requestSingleInstanceLock()){app.quit();}else app.whenReady().then(()=>{
   };
   wallet=walletClient({origin,stateDir:app.getPath('userData'),storage,identity:release.identity,openBrowser:url=>shell.openExternal(url)});
   proxy=proxyConnector({origin,stateDir:app.getPath('userData'),storage});
+  const installer=appInstaller({resourcesPath:process.resourcesPath,executablePath:app.getPath('exe'),userData:app.getPath('userData'),packaged:app.isPackaged});
+  void installer.cleanup(app.getVersion()).catch(()=>{});
   updates=updateClient({origin,feed:release.updateFeed,directory:join(app.getPath('userData'),'updates'),
-    target:{version:app.getVersion(),platform:process.platform,arch:process.arch},openInstaller:path=>shell.openPath(path)});
-  void updates.check();setInterval(()=>updates.check(),6*3600000).unref();
+    target:{version:app.getVersion(),platform:process.platform,arch:process.arch},prepareInstaller:installer.prepare,openInstaller:installer.launch});
+  setTimeout(()=>updates.check(),3000).unref();
+  setInterval(()=>updates.check(),15*60000+Math.floor(Math.random()*60000)).unref();
+  powerMonitor.on('resume',()=>updates.check());
   void proxy.connect({automatic:true}).catch(()=>{});
   bind('inspect',inspect);
   bind('connectProxy',async()=>{await proxy.connect({automatic:false});return inspect();});
@@ -92,7 +103,7 @@ if(!app.requestSingleInstanceLock()){app.quit();}else app.whenReady().then(()=>{
     }
     return wallet.adminRequest(action,payload);
   },2);
-  bind('installUpdate',()=>updates.install());
+  bind('installUpdate',async()=>{await updates.install({restart:true});quitAllowed=true;app.quit();});
   bind('checkout',()=>{
     const activeCode=snapshot?.proxy?.deviceCode||snapshot?.wallet?.deviceCode;
     const url=new URL('/mua-token',origin);if(activeCode)url.searchParams.set('device',activeCode);
