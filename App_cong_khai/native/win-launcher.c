@@ -1,19 +1,6 @@
 /*
  * Native Win32 x64 Single-File SFX Bootstrapper & Side-by-Side Stub Launcher
- * for "Quản lí token Codex".
- *
- * Dual-role single executable:
- * 1. When distributed as a single standalone `.exe` (with `CODEX_SFX_V1` PE overlay):
- *    - Can be double-clicked directly from Desktop, Downloads, or anywhere without extracting a .zip!
- *    - Silently unpacks the runtime into `%LOCALAPPDATA%\Programs\CodexDashboard\app-<version>\`
- *      on first run (~1.5s, pure C RFC-1951 DEFLATE + CRC-32, zero PowerShell, zero UAC, zero folders
- *      cluttering Desktop or Downloads).
- *    - Places a clean "Quản lí token Codex" icon right on the user's Windows Desktop (unless the
- *      `.exe` itself is already placed on Desktop) and in Start Menu Programs via COM IShellLinkW.
- *    - On all subsequent runs, detects `%LOCALAPPDATA%\Programs\CodexDashboard\app-<highest>` and
- *      launches it instantaneously in <5ms (automatically picking up newer silently-updated versions!).
- * 2. When installed at `%LOCALAPPDATA%\Programs\CodexDashboard\Quản lí token Codex.exe` (lightweight stub):
- *    - Launches the highest verified `app-<X.Y.Z>` side-by-side folder and exits immediately (<5ms).
+ * for "Quản lí token Codex" — with Neobrutalism Blue First-Run Installer UI.
  */
 
 #include "inflate_sfx.h"
@@ -25,13 +12,26 @@ typedef unsigned int DWORD;
 typedef long LONG;
 typedef long long LONGLONG;
 typedef unsigned long long ULONGLONG;
+typedef long long LRESULT;
+typedef unsigned long long WPARAM;
+typedef long long LPARAM;
 typedef int BOOL;
 typedef long HRESULT;
 typedef void *HANDLE;
 typedef void *HWND;
 typedef void *HINSTANCE;
+typedef void *HDC;
+typedef void *HBITMAP;
+typedef void *HBRUSH;
+typedef void *HPEN;
+typedef void *HFONT;
+typedef void *HICON;
+typedef void *HCURSOR;
+typedef void *HGDIOBJ;
 typedef const wchar_t *LPCWSTR;
 typedef wchar_t *LPWSTR;
+
+#define WIN_RGB(r, g, b) ((DWORD)(((BYTE)(r)) | ((WORD)((BYTE)(g)) << 8) | (((DWORD)(BYTE)(b)) << 16)))
 
 #define INVALID_HANDLE_VALUE ((HANDLE)(long long)-1)
 #define INVALID_FILE_ATTRIBUTES ((DWORD)0xFFFFFFFF)
@@ -62,17 +62,34 @@ typedef wchar_t *LPWSTR;
 #define CLSCTX_INPROC_SERVER 0x1u
 
 #define WS_POPUP 0x80000000u
-#define WS_BORDER 0x00800000u
 #define WS_VISIBLE 0x10000000u
-#define WS_CHILD 0x40000000u
 #define WS_EX_TOPMOST 0x00000008u
 #define WS_EX_TOOLWINDOW 0x00000080u
-#define SS_CENTER 0x00000001u
-#define SS_CENTERIMAGE 0x00000200u
+#define WS_EX_LAYERED 0x00080000u
+#define LWA_COLORKEY 0x00000001u
 #define SW_SHOWNOACTIVATE 4
 #define SM_CXSCREEN 0
 #define SM_CYSCREEN 1
 #define PM_REMOVE 0x0001u
+#define WM_PAINT 0x000Fu
+#define WM_ERASEBKGND 0x0014u
+#define GWLP_USERDATA (-21)
+
+#define LOGPIXELSX 88
+#define TRANSPARENT_BK 1
+#define PS_SOLID 0
+#define NULL_PEN_OBJ 8
+#define SRCCOPY_ROP 0x00CC0020u
+#define CLEARTYPE_QUAL 5
+#define DEFAULT_CHARSET_VAL 1
+#define IMAGE_ICON_TYPE 1
+#define DI_NORMAL_FLAG 0x0003u
+#define IDC_ARROW_ID ((LPCWSTR)(ULONGLONG)32512)
+
+#define DT_LEFT_F 0x00000000u
+#define DT_RIGHT_F 0x00000002u
+#define DT_SINGLELINE_F 0x00000020u
+#define DT_NOPREFIX_F 0x00000800u
 
 typedef union _LARGE_INTEGER {
   struct {
@@ -128,11 +145,44 @@ typedef struct _PROCESS_INFORMATION {
   DWORD dwThreadId;
 } PROCESS_INFORMATION;
 
+typedef struct _RECT {
+  LONG left;
+  LONG top;
+  LONG right;
+  LONG bottom;
+} RECT;
+
+typedef struct _PAINTSTRUCT {
+  HDC hdc;
+  BOOL fErase;
+  RECT rcPaint;
+  BOOL fRestore;
+  BOOL fIncUpdate;
+  BYTE rgbReserved[32];
+} PAINTSTRUCT;
+
+typedef LRESULT (__stdcall *WNDPROC)(HWND, DWORD, WPARAM, LPARAM);
+
+typedef struct _WNDCLASSEXW {
+  DWORD cbSize;
+  DWORD style;
+  WNDPROC lpfnWndProc;
+  int cbClsExtra;
+  int cbWndExtra;
+  HINSTANCE hInstance;
+  HICON hIcon;
+  HCURSOR hCursor;
+  HBRUSH hbrBackground;
+  LPCWSTR lpszMenuName;
+  LPCWSTR lpszClassName;
+  HICON hIconSm;
+} WNDCLASSEXW;
+
 typedef struct _MSG {
   HWND hwnd;
   DWORD message;
-  ULONGLONG wParam;
-  LONGLONG lParam;
+  WPARAM wParam;
+  LPARAM lParam;
   DWORD time;
   LONG pt_x;
   LONG pt_y;
@@ -145,7 +195,6 @@ typedef struct _GUID {
   BYTE Data4[8];
 } GUID;
 
-/* Minimal COM vtables for IShellLinkW and IPersistFile */
 typedef struct IShellLinkWVtbl {
   HRESULT (__stdcall *QueryInterface)(void *This, const GUID *riid, void **ppvObject);
   DWORD   (__stdcall *AddRef)(void *This);
@@ -194,6 +243,7 @@ typedef struct IPersistFile {
 __declspec(dllimport) HANDLE __stdcall GetProcessHeap(void);
 __declspec(dllimport) void *__stdcall HeapAlloc(HANDLE hHeap, DWORD dwFlags, ULONGLONG dwBytes);
 __declspec(dllimport) BOOL __stdcall HeapFree(HANDLE hHeap, DWORD dwFlags, void *lpMem);
+__declspec(dllimport) HINSTANCE __stdcall GetModuleHandleW(LPCWSTR lpModuleName);
 __declspec(dllimport) DWORD __stdcall GetModuleFileNameW(HANDLE hModule, LPWSTR lpFilename, DWORD nSize);
 __declspec(dllimport) LPWSTR __stdcall GetCommandLineW(void);
 __declspec(dllimport) DWORD __stdcall GetEnvironmentVariableW(LPCWSTR lpName, LPWSTR lpBuffer, DWORD nSize);
@@ -223,14 +273,48 @@ __declspec(dllimport) __attribute__((noreturn)) void __stdcall ExitProcess(DWORD
 
 /* USER32.dll */
 __declspec(dllimport) int __stdcall MessageBoxW(HWND hWnd, LPCWSTR lpText, LPCWSTR lpCaption, DWORD uType);
+__declspec(dllimport) WORD __stdcall RegisterClassExW(const WNDCLASSEXW *lpwcx);
+__declspec(dllimport) LRESULT __stdcall DefWindowProcW(HWND hWnd, DWORD Msg, WPARAM wParam, LPARAM lParam);
 __declspec(dllimport) HWND __stdcall CreateWindowExW(DWORD dwExStyle, LPCWSTR lpClassName, LPCWSTR lpWindowName, DWORD dwStyle, int X, int Y, int nWidth, int nHeight, HWND hWndParent, HANDLE hMenu, HINSTANCE hInstance, void *lpParam);
 __declspec(dllimport) BOOL __stdcall DestroyWindow(HWND hWnd);
 __declspec(dllimport) BOOL __stdcall ShowWindow(HWND hWnd, int nCmdShow);
 __declspec(dllimport) BOOL __stdcall UpdateWindow(HWND hWnd);
+__declspec(dllimport) BOOL __stdcall InvalidateRect(HWND hWnd, const RECT *lpRect, BOOL bErase);
+__declspec(dllimport) BOOL __stdcall SetLayeredWindowAttributes(HWND hwnd, DWORD crKey, BYTE bAlpha, DWORD dwFlags);
+__declspec(dllimport) LONGLONG __stdcall SetWindowLongPtrW(HWND hWnd, int nIndex, LONGLONG dwNewLong);
+__declspec(dllimport) LONGLONG __stdcall GetWindowLongPtrW(HWND hWnd, int nIndex);
+__declspec(dllimport) HDC __stdcall BeginPaint(HWND hWnd, PAINTSTRUCT *lpPaint);
+__declspec(dllimport) BOOL __stdcall EndPaint(HWND hWnd, const PAINTSTRUCT *lpPaint);
+__declspec(dllimport) HDC __stdcall GetDC(HWND hWnd);
+__declspec(dllimport) int __stdcall ReleaseDC(HWND hWnd, HDC hDC);
+__declspec(dllimport) int __stdcall FillRect(HDC hDC, const RECT *lprc, HBRUSH hbr);
+__declspec(dllimport) int __stdcall DrawTextW(HDC hdc, LPCWSTR lpchText, int cchText, RECT *lprc, DWORD format);
+__declspec(dllimport) HANDLE __stdcall LoadImageW(HINSTANCE hInst, LPCWSTR name, DWORD type, int cx, int cy, DWORD fuLoad);
+__declspec(dllimport) HCURSOR __stdcall LoadCursorW(HINSTANCE hInstance, LPCWSTR lpCursorName);
+__declspec(dllimport) BOOL __stdcall DrawIconEx(HDC hdc, int xLeft, int yTop, HICON hIcon, int cxWidth, int cyWidth, DWORD istepIfAniCur, HBRUSH hbrFlickerFreeDraw, DWORD diFlags);
 __declspec(dllimport) BOOL __stdcall PeekMessageW(MSG *lpMsg, HWND hWnd, DWORD wMsgFilterMin, DWORD wMsgFilterMax, DWORD wRemoveMsg);
 __declspec(dllimport) BOOL __stdcall TranslateMessage(const MSG *lpMsg);
-__declspec(dllimport) LONGLONG __stdcall DispatchMessageW(const MSG *lpMsg);
+__declspec(dllimport) LRESULT __stdcall DispatchMessageW(const MSG *lpMsg);
 __declspec(dllimport) int __stdcall GetSystemMetrics(int nIndex);
+
+/* GDI32.dll */
+__declspec(dllimport) int __stdcall GetDeviceCaps(HDC hdc, int index);
+__declspec(dllimport) HDC __stdcall CreateCompatibleDC(HDC hdc);
+__declspec(dllimport) HBITMAP __stdcall CreateCompatibleBitmap(HDC hdc, int cx, int cy);
+__declspec(dllimport) HGDIOBJ __stdcall SelectObject(HDC hdc, HGDIOBJ h);
+__declspec(dllimport) BOOL __stdcall BitBlt(HDC hdc, int x, int y, int cx, int cy, HDC hdcSrc, int x1, int y1, DWORD rop);
+__declspec(dllimport) BOOL __stdcall DeleteDC(HDC hdc);
+__declspec(dllimport) BOOL __stdcall DeleteObject(HGDIOBJ ho);
+__declspec(dllimport) HBRUSH __stdcall CreateSolidBrush(DWORD color);
+__declspec(dllimport) HPEN __stdcall CreatePen(int iStyle, int cWidth, DWORD color);
+__declspec(dllimport) HGDIOBJ __stdcall GetStockObject(int i);
+__declspec(dllimport) BOOL __stdcall RoundRect(HDC hdc, int left, int top, int right, int bottom, int width, int height);
+__declspec(dllimport) BOOL __stdcall Rectangle(HDC hdc, int left, int top, int right, int bottom);
+__declspec(dllimport) BOOL __stdcall MoveToEx(HDC hdc, int x, int y, void *lppt);
+__declspec(dllimport) BOOL __stdcall LineTo(HDC hdc, int x, int y);
+__declspec(dllimport) HFONT __stdcall CreateFontW(int cHeight, int cWidth, int cEscapement, int cOrientation, int cWeight, DWORD bItalic, DWORD bUnderline, DWORD bStrikeOut, DWORD iCharSet, DWORD iOutPrecision, DWORD iClipPrecision, DWORD iQuality, DWORD iPitchAndFamily, LPCWSTR pszFaceName);
+__declspec(dllimport) int __stdcall SetBkMode(HDC hdc, int mode);
+__declspec(dllimport) DWORD __stdcall SetTextColor(HDC hdc, DWORD color);
 
 /* SHELL32.dll */
 __declspec(dllimport) HRESULT __stdcall SHGetFolderPathW(HWND hwnd, int csidl, HANDLE hToken, DWORD dwFlags, LPWSTR pszPath);
@@ -240,7 +324,7 @@ __declspec(dllimport) HRESULT __stdcall CoInitializeEx(void *pvReserved, DWORD d
 __declspec(dllimport) void __stdcall CoUninitialize(void);
 __declspec(dllimport) HRESULT __stdcall CoCreateInstance(const GUID *rclsid, void *pUnkOuter, DWORD dwClsContext, const GUID *riid, void **ppv);
 
-/* "Quản lí token Codex" */
+/* Vietnamese UI Strings (UTF-16LE, ASCII "..." instead of U+2026 for universal font compatibility) */
 static const wchar_t APP_NAME[] = {
   L'Q', L'u', 0x1EA3, L'n', L' ', L'l', 0x00ED, L' ',
   L't', L'o', L'k', L'e', L'n', L' ', L'C', L'o', L'd', L'e', L'x', 0
@@ -253,11 +337,20 @@ static const wchar_t SHORTCUT_LNK[] = {
   L'\\', L'Q', L'u', 0x1EA3, L'n', L' ', L'l', 0x00ED, L' ',
   L't', L'o', L'k', L'e', L'n', L' ', L'C', L'o', L'd', L'e', L'x', L'.', L'l', L'n', L'k', 0
 };
-static const wchar_t SPLASH_TEXT[] = {
-  L'\n', L'\u0110', L'a', L'n', L'g', L' ', L'k', L'h', 0x1EDF, L'i', L' ', L't', 0x1EA1, L'o', L' ',
-  L'Q', L'u', 0x1EA3, L'n', L' ', L'l', 0x00ED, L' ', L't', L'o', L'k', L'e', L'n', L' ',
-  L'C', L'o', L'd', L'e', L'x', 0x2026, 0
+/* "Đang cài đặt & tạo biểu tượng Desktop..." */
+static const wchar_t SPLASH_SUB[] = {
+  0x0110, L'a', L'n', L'g', L' ', L'c', 0x00E0, L'i', L' ', 0x0111, 0x1EB7, L't', L' ',
+  L'&', L' ', L't', 0x1EA1, L'o', L' ', L'b', L'i', 0x1EC3, L'u', L' ',
+  L't', 0x01B0, 0x1EE3, L'n', L'g', L' ', L'D', L'e', L's', L'k', L't', L'o', L'p', L'.', L'.', L'.', 0
 };
+/* "Tiến độ khởi tạo" */
+static const wchar_t SPLASH_PROG_LABEL[] = {
+  L'T', L'i', 0x1EBF, L'n', L' ', 0x0111, 0x1ED9, L' ',
+  L'k', L'h', 0x1EDF, L'i', L' ', L't', 0x1EA1, L'o', 0
+};
+static const wchar_t SPLASH_CLASS[] = L"CodexNeoSplashWnd";
+static const wchar_t FONT_SEGOE[] = L"Segoe UI";
+
 static const wchar_t ERR_MISSING[] = {
   L'K', L'h', 0x00F4, L'n', L'g', L' ', L'k', L'h', 0x1EDF, L'i', L' ', L't', 0x1EA1, L'o', L' ',
   0x0111, 0x01B0, 0x1EE3, L'c', L' ', L't', L'h', 0x01B0, L' ', L'm', 0x1EE5, L'c', L' ',
@@ -265,6 +358,23 @@ static const wchar_t ERR_MISSING[] = {
   L'V', L'u', L'i', L' ', L'l', 0x00F2, L'n', L'g', L' ', L't', 0x1EA3, L'i', L' ',
   L'l', 0x1EA1, L'i', L' ', L'b', 0x1EA3, L'n', L' ', L'm', 0x1EDB, L'i', L'.', 0
 };
+
+typedef struct {
+  HWND hwnd;
+  int dpi;
+  int winW;
+  int winH;
+  int pct;
+  HICON hIcon;
+  HFONT hFontTitle;
+  HFONT hFontSub;
+  HFONT hFontLabel;
+  HFONT hFontPct;
+} splash_ui_state;
+
+static int spx(int px, int dpi) {
+  return (px * dpi + 48) / 96;
+}
 
 static DWORD wlen(LPCWSTR s) {
   DWORD n = 0;
@@ -312,6 +422,240 @@ static void append_u32(LPWSTR dst, DWORD val) {
   DWORD pos = wlen(dst);
   for (int i = n - 1; i >= 0; i--) dst[pos++] = rev[i];
   dst[pos] = 0;
+}
+
+/* Custom double-buffered Neobrutalism Blue card renderer */
+static LRESULT __stdcall SplashWndProc(HWND hwnd, DWORD msg, WPARAM wParam, LPARAM lParam) {
+  if (msg == WM_ERASEBKGND) return 1;
+  if (msg == WM_PAINT) {
+    PAINTSTRUCT ps;
+    HDC hdc = BeginPaint(hwnd, &ps);
+    splash_ui_state *ui = (splash_ui_state *)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
+    if (hdc && ui) {
+      int d = ui->dpi;
+      int W = ui->winW;
+      int H = ui->winH;
+      int sh = spx(5, d);
+      int cardW = W - sh;
+      int cardH = H - sh;
+      int rad = spx(12, d);
+
+      HDC memDC = CreateCompatibleDC(hdc);
+      HBITMAP memBmp = CreateCompatibleBitmap(hdc, W, H);
+      HGDIOBJ oldBmp = SelectObject(memDC, memBmp);
+
+      /* 1. Clear outside region to chroma-key magenta (100% transparent via LWA_COLORKEY) */
+      HBRUSH keyBrush = CreateSolidBrush(WIN_RGB(255, 0, 255));
+      RECT fullRc = {0, 0, W, H};
+      FillRect(memDC, &fullRc, keyBrush);
+      DeleteObject(keyBrush);
+
+      /* 2. Hard Neo-Brutalist offset drop shadow (5px 5px 0 #000000) */
+      HBRUSH blackBrush = CreateSolidBrush(WIN_RGB(0, 0, 0));
+      HGDIOBJ nullPen = GetStockObject(NULL_PEN_OBJ);
+      HGDIOBJ oldPen = SelectObject(memDC, nullPen);
+      HGDIOBJ oldBr  = SelectObject(memDC, blackBrush);
+      RoundRect(memDC, sh, sh, W, H, rad, rad);
+
+      /* 3. Main paper card (#FFFFFF with 2px solid #000000 border) */
+      HPEN borderPen = CreatePen(PS_SOLID, spx(2, d), WIN_RGB(0, 0, 0));
+      HBRUSH whiteBrush = CreateSolidBrush(WIN_RGB(255, 255, 255));
+      SelectObject(memDC, borderPen);
+      SelectObject(memDC, whiteBrush);
+      RoundRect(memDC, 0, 0, cardW, cardH, rad, rad);
+
+      /* 4. Footer strip (#F7F8FA with 1px #D8DADF top divider, matching desktop.css dialog footer) */
+      int bw = spx(2, d);
+      int footY = spx(104, d);
+      HBRUSH footBrush = CreateSolidBrush(WIN_RGB(247, 248, 250));
+      RECT footRc1 = {bw, footY, cardW - bw, cardH - spx(6, d)};
+      RECT footRc2 = {spx(6, d), cardH - spx(8, d), cardW - spx(6, d), cardH - bw};
+      FillRect(memDC, &footRc1, footBrush);
+      FillRect(memDC, &footRc2, footBrush);
+      DeleteObject(footBrush);
+
+      HPEN divPen = CreatePen(PS_SOLID, spx(1, d), WIN_RGB(216, 218, 223));
+      SelectObject(memDC, divPen);
+      MoveToEx(memDC, bw, footY, 0);
+      LineTo(memDC, cardW - bw, footY);
+
+      /* 5. Framed App Icon Badge (52x52 with 2px Neo-Brutalist shadow & #EAE6DF canvas fill) */
+      int ix = spx(22, d), iy = spx(22, d), isz = spx(52, d), irad = spx(10, d), ish = spx(2, d);
+      SelectObject(memDC, nullPen);
+      SelectObject(memDC, blackBrush);
+      RoundRect(memDC, ix + ish, iy + ish, ix + isz + ish, iy + isz + ish, irad, irad);
+
+      HBRUSH iconBgBrush = CreateSolidBrush(WIN_RGB(234, 230, 223));
+      SelectObject(memDC, borderPen);
+      SelectObject(memDC, iconBgBrush);
+      RoundRect(memDC, ix, iy, ix + isz, iy + isz, irad, irad);
+      DeleteObject(iconBgBrush);
+
+      if (ui->hIcon) {
+        int pad = spx(3, d);
+        DrawIconEx(memDC, ix + pad, iy + pad, ui->hIcon, isz - pad * 2, isz - pad * 2, 0, 0, DI_NORMAL_FLAG);
+      }
+
+      /* 6. ClearType Typography */
+      SetBkMode(memDC, TRANSPARENT_BK);
+
+      HGDIOBJ oldFont = SelectObject(memDC, ui->hFontTitle);
+      SetTextColor(memDC, WIN_RGB(0, 0, 0));
+      RECT titleRc = {spx(90, d), spx(24, d), cardW - spx(20, d), spx(52, d)};
+      DrawTextW(memDC, APP_NAME, -1, &titleRc, DT_LEFT_F | DT_SINGLELINE_F | DT_NOPREFIX_F);
+
+      SelectObject(memDC, ui->hFontSub);
+      SetTextColor(memDC, WIN_RGB(74, 77, 82));
+      RECT subRc = {spx(90, d), spx(53, d), cardW - spx(18, d), spx(82, d)};
+      DrawTextW(memDC, SPLASH_SUB, -1, &subRc, DT_LEFT_F | DT_SINGLELINE_F | DT_NOPREFIX_F);
+
+      SelectObject(memDC, ui->hFontLabel);
+      SetTextColor(memDC, WIN_RGB(82, 96, 120));
+      RECT lblRc = {spx(22, d), spx(111, d), cardW - spx(90, d), spx(130, d)};
+      DrawTextW(memDC, SPLASH_PROG_LABEL, -1, &lblRc, DT_LEFT_F | DT_SINGLELINE_F | DT_NOPREFIX_F);
+
+      wchar_t pctText[16];
+      pctText[0] = 0;
+      int clampedPct = ui->pct < 0 ? 0 : (ui->pct > 100 ? 100 : ui->pct);
+      append_u32(pctText, (DWORD)clampedPct);
+      wappend(pctText, L"%");
+      SelectObject(memDC, ui->hFontPct);
+      SetTextColor(memDC, WIN_RGB(23, 59, 140));
+      RECT pctRc = {cardW - spx(90, d), spx(111, d), cardW - spx(22, d), spx(130, d)};
+      DrawTextW(memDC, pctText, -1, &pctRc, DT_RIGHT_F | DT_SINGLELINE_F | DT_NOPREFIX_F);
+
+      /* 7. Neobrutalism Blue Progress Bar (#E0EBFF track + #5294FF active fill + 2px black border & shadow) */
+      int tx1 = spx(22, d), ty1 = spx(132, d), tx2 = cardW - spx(22, d), ty2 = spx(148, d);
+      SelectObject(memDC, nullPen);
+      SelectObject(memDC, blackBrush);
+      Rectangle(memDC, tx1 + ish, ty1 + ish, tx2 + ish, ty2 + ish);
+
+      HBRUSH trackBrush = CreateSolidBrush(WIN_RGB(224, 235, 255));
+      SelectObject(memDC, borderPen);
+      SelectObject(memDC, trackBrush);
+      Rectangle(memDC, tx1, ty1, tx2, ty2);
+      DeleteObject(trackBrush);
+
+      if (clampedPct > 0) {
+        int availW = (tx2 - tx1) - bw * 2;
+        int fillW = (availW * clampedPct) / 100;
+        if (fillW > 0) {
+          HBRUSH fillBrush = CreateSolidBrush(WIN_RGB(82, 148, 255));
+          RECT fillRc = {tx1 + bw, ty1 + bw, tx1 + bw + fillW, ty2 - bw};
+          FillRect(memDC, &fillRc, fillBrush);
+          DeleteObject(fillBrush);
+          if (clampedPct < 100 && fillW < availW) {
+            SelectObject(memDC, borderPen);
+            MoveToEx(memDC, tx1 + bw + fillW, ty1 + 1, 0);
+            LineTo(memDC, tx1 + bw + fillW, ty2 - 1);
+          }
+        }
+      }
+
+      BitBlt(hdc, 0, 0, W, H, memDC, 0, 0, SRCCOPY_ROP);
+
+      SelectObject(memDC, oldFont);
+      SelectObject(memDC, oldPen);
+      SelectObject(memDC, oldBr);
+      SelectObject(memDC, oldBmp);
+      DeleteObject(divPen);
+      DeleteObject(borderPen);
+      DeleteObject(whiteBrush);
+      DeleteObject(blackBrush);
+      DeleteObject(memBmp);
+      DeleteDC(memDC);
+    }
+    EndPaint(hwnd, &ps);
+    return 0;
+  }
+  return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+static void pump_ui_messages(void) {
+  MSG msg;
+  while (PeekMessageW(&msg, 0, 0, 0, PM_REMOVE)) {
+    TranslateMessage(&msg);
+    DispatchMessageW(&msg);
+  }
+}
+
+static splash_ui_state *create_neobrutalist_splash(HANDLE heap) {
+  splash_ui_state *ui = (splash_ui_state *)HeapAlloc(heap, HEAP_ZERO_MEMORY, sizeof(splash_ui_state));
+  if (!ui) return 0;
+
+  HDC screenDc = GetDC(0);
+  int dpi = screenDc ? GetDeviceCaps(screenDc, LOGPIXELSX) : 96;
+  if (screenDc) ReleaseDC(0, screenDc);
+  if (dpi < 96) dpi = 96;
+  if (dpi > 384) dpi = 384;
+
+  ui->dpi = dpi;
+  ui->winW = spx(446, dpi);
+  ui->winH = spx(168, dpi);
+  ui->pct = 0;
+
+  HINSTANCE hInst = GetModuleHandleW(0);
+  int iconPx = spx(46, dpi);
+  ui->hIcon = (HICON)LoadImageW(hInst, (LPCWSTR)(ULONGLONG)1, IMAGE_ICON_TYPE, iconPx, iconPx, 0);
+  ui->hFontTitle = CreateFontW(-spx(19, dpi), 0, 0, 0, 700, 0, 0, 0, DEFAULT_CHARSET_VAL, 0, 0, CLEARTYPE_QUAL, 0, FONT_SEGOE);
+  ui->hFontSub   = CreateFontW(-spx(13, dpi), 0, 0, 0, 500, 0, 0, 0, DEFAULT_CHARSET_VAL, 0, 0, CLEARTYPE_QUAL, 0, FONT_SEGOE);
+  ui->hFontLabel = CreateFontW(-spx(12, dpi), 0, 0, 0, 600, 0, 0, 0, DEFAULT_CHARSET_VAL, 0, 0, CLEARTYPE_QUAL, 0, FONT_SEGOE);
+  ui->hFontPct   = CreateFontW(-spx(12, dpi), 0, 0, 0, 700, 0, 0, 0, DEFAULT_CHARSET_VAL, 0, 0, CLEARTYPE_QUAL, 0, FONT_SEGOE);
+
+  WNDCLASSEXW wc;
+  for (DWORD i = 0; i < sizeof(WNDCLASSEXW); i++) ((BYTE *)&wc)[i] = 0;
+  wc.cbSize = sizeof(WNDCLASSEXW);
+  wc.lpfnWndProc = SplashWndProc;
+  wc.hInstance = hInst;
+  wc.hCursor = LoadCursorW(0, IDC_ARROW_ID);
+  wc.lpszClassName = SPLASH_CLASS;
+  RegisterClassExW(&wc);
+
+  int sw = GetSystemMetrics(SM_CXSCREEN);
+  int sh = GetSystemMetrics(SM_CYSCREEN);
+  HWND hwnd = CreateWindowExW(
+    WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED,
+    SPLASH_CLASS,
+    APP_NAME,
+    WS_POPUP,
+    (sw > ui->winW ? (sw - ui->winW) / 2 : 80),
+    (sh > ui->winH ? (sh - ui->winH) / 2 : 80),
+    ui->winW,
+    ui->winH,
+    0, 0, hInst, 0
+  );
+  if (!hwnd) return ui;
+
+  ui->hwnd = hwnd;
+  SetWindowLongPtrW(hwnd, GWLP_USERDATA, (LONGLONG)ui);
+  SetLayeredWindowAttributes(hwnd, WIN_RGB(255, 0, 255), 0, LWA_COLORKEY);
+  ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+  InvalidateRect(hwnd, 0, 0);
+  UpdateWindow(hwnd);
+  pump_ui_messages();
+  return ui;
+}
+
+static void splash_set_progress(splash_ui_state *ui, int pct) {
+  if (!ui || !ui->hwnd) return;
+  if (pct < 0) pct = 0;
+  if (pct > 100) pct = 100;
+  if (pct == ui->pct) return;
+  ui->pct = pct;
+  InvalidateRect(ui->hwnd, 0, 0);
+  UpdateWindow(ui->hwnd);
+  pump_ui_messages();
+}
+
+static void destroy_neobrutalist_splash(splash_ui_state *ui, HANDLE heap) {
+  if (!ui) return;
+  if (ui->hwnd) DestroyWindow(ui->hwnd);
+  if (ui->hFontTitle) DeleteObject(ui->hFontTitle);
+  if (ui->hFontSub) DeleteObject(ui->hFontSub);
+  if (ui->hFontLabel) DeleteObject(ui->hFontLabel);
+  if (ui->hFontPct) DeleteObject(ui->hFontPct);
+  if (ui->hIcon) DeleteObject(ui->hIcon);
+  HeapFree(heap, 0, ui);
 }
 
 static BOOL is_regular_file(LPCWSTR path) {
@@ -436,14 +780,6 @@ static LPCWSTR extract_args_tail(LPCWSTR cmd) {
   return p;
 }
 
-static void pump_ui_messages(void) {
-  MSG msg;
-  while (PeekMessageW(&msg, 0, 0, 0, PM_REMOVE)) {
-    TranslateMessage(&msg);
-    DispatchMessageW(&msg);
-  }
-}
-
 static BOOL read_exact(HANDLE hFile, void *dst, DWORD len) {
   BYTE *p = (BYTE *)dst;
   DWORD rem = len;
@@ -470,12 +806,21 @@ static BOOL write_exact(HANDLE hFile, const void *src, DWORD len) {
 
 typedef struct {
   HANDLE hIn;
+  splash_ui_state *ui;
+  u64 *bytes_done;
+  u64 total_payload;
 } win_read_ctx;
 
 static int win_sfx_read_cb(void *vp, u8 *dst, u32 want) {
   win_read_ctx *c = (win_read_ctx *)vp;
   DWORD got = 0;
   if (!ReadFile(c->hIn, dst, want, &got, 0)) return -1;
+  if (got > 0 && c->bytes_done && c->total_payload > 0) {
+    *c->bytes_done += (u64)got;
+    int pct = (int)((*c->bytes_done * 95ULL) / c->total_payload);
+    if (pct > 95) pct = 95;
+    splash_set_progress(c->ui, pct);
+  }
   return (int)got;
 }
 
@@ -530,6 +875,7 @@ static BOOL unpack_sfx_to_install_root(
   const u32 crc_table[256],
   LPCWSTR installRoot,
   HANDLE heap,
+  splash_ui_state *ui,
   LPWSTR stageDir,
   LPWSTR pathScratch,
   LPWSTR relWide
@@ -551,6 +897,7 @@ static BOOL unpack_sfx_to_install_root(
   seekPos.QuadPart = (LONGLONG)tr->payload_offset;
   if (!SetFilePointerEx(hSelf, seekPos, 0, FILE_BEGIN)) return 0;
 
+  u64 payloadBytesDone = 0;
   BOOL ok = 1;
   for (u32 idx = 0; idx < tr->file_count; idx++) {
     pump_ui_messages();
@@ -560,6 +907,7 @@ static BOOL unpack_sfx_to_install_root(
     if (!read_exact(hSelf, utf8Rel, pathLen)) { ok = 0; break; }
     utf8Rel[pathLen] = 0;
     if (!read_exact(hSelf, entryHdr, 24)) { ok = 0; break; }
+    payloadBytesDone += 28ULL + (u64)pathLen;
 
     u32 method = (u32)entryHdr[0] | ((u32)entryHdr[1] << 8) | ((u32)entryHdr[2] << 16) | ((u32)entryHdr[3] << 24);
     u32 expectedCrc = (u32)entryHdr[4] | ((u32)entryHdr[5] << 8) | ((u32)entryHdr[6] << 16) | ((u32)entryHdr[7] << 24);
@@ -567,7 +915,6 @@ static BOOL unpack_sfx_to_install_root(
     for (int b = 0; b < 8; b++) compSize |= ((u64)entryHdr[8 + b]) << (b * 8);
     for (int b = 0; b < 8; b++) uncompSize |= ((u64)entryHdr[16 + b]) << (b * 8);
 
-    /* Reject path traversal or absolute paths */
     if (utf8Rel[0] == '/' || utf8Rel[0] == '\\') { ok = 0; break; }
     BOOL badSeg = 0;
     for (u32 c = 0; c < pathLen; c++) {
@@ -584,7 +931,6 @@ static BOOL unpack_sfx_to_install_root(
     wappend(pathScratch, L"\\");
     wappend(pathScratch, relWide);
 
-    /* Ensure parent directories exist */
     int lastSlash = -1;
     for (int k = 0; pathScratch[k]; k++) {
       if (pathScratch[k] == L'\\') lastSlash = k;
@@ -611,10 +957,19 @@ static BOOL unpack_sfx_to_install_root(
         if (!read_exact(hSelf, inbuf, chunk)) { ok = 0; break; }
         if (win_sfx_flush_cb(&wctx, inbuf, chunk) != 0) { ok = 0; break; }
         rem -= chunk;
+        payloadBytesDone += chunk;
+        if (tr->payload_size > 0) {
+          int pct = (int)((payloadBytesDone * 95ULL) / tr->payload_size);
+          if (pct > 95) pct = 95;
+          splash_set_progress(ui, pct);
+        }
       }
     } else if (method == 8) {
       win_read_ctx rctx;
       rctx.hIn = hSelf;
+      rctx.ui = ui;
+      rctx.bytes_done = &payloadBytesDone;
+      rctx.total_payload = tr->payload_size;
       if (sfx_inflate_stream(win_sfx_read_cb, &rctx, compSize, uncompSize, inbuf, dict, win_sfx_flush_cb, &wctx) != 0) {
         ok = 0;
       }
@@ -627,13 +982,12 @@ static BOOL unpack_sfx_to_install_root(
   }
 
   if (ok) {
-    /* Atomically promote `app-<ver>` from stageDir into installRoot */
+    splash_set_progress(ui, 97);
     int wv = MultiByteToWideChar(CP_UTF8, 0, tr->version, -1, relWide, 64);
     if (wv <= 0) ok = 0;
   }
 
   if (ok) {
-    /* Copy pure lightweight Stub Launcher [0 .. stub_size) to installRoot\Quản lí token Codex.exe */
     wcopy(pathScratch, stageDir);
     wappend(pathScratch, L"\\stub.exe");
     HANDLE hStub = CreateFileW(pathScratch, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
@@ -658,7 +1012,6 @@ static BOOL unpack_sfx_to_install_root(
       }
     }
 
-    /* Move staged files (`app-<version>`, `current.json`, `resources`) into installRoot */
     LPWSTR srcApp = relWide + 128;
     LPWSTR dstApp = relWide + 1024;
     wcopy(srcApp, stageDir);
@@ -674,7 +1027,6 @@ static BOOL unpack_sfx_to_install_root(
       ok = 0;
     }
 
-    /* Promote current.json and resources\app.asar shim if present */
     wcopy(srcApp, stageDir);
     wappend(srcApp, L"\\current.json");
     if (is_regular_file(srcApp)) {
@@ -692,6 +1044,7 @@ static BOOL unpack_sfx_to_install_root(
       wappend(dstApp, L"\\app.asar");
       move_with_defender_retry(srcApp, dstApp, MOVEFILE_REPLACE_EXISTING);
     }
+    splash_set_progress(ui, 100);
   }
 
   rmdir_recursive(stageDir, heap);
@@ -702,11 +1055,8 @@ static BOOL unpack_sfx_to_install_root(
 }
 
 static void create_shell_shortcut(LPCWSTR lnkPath, LPCWSTR targetExe, LPCWSTR workDir) {
-  /* CLSID_ShellLink = {00021401-0000-0000-C000-000000000046} */
   static const GUID CLSID_ShellLink = {0x00021401u, 0x0000, 0x0000, {0xC0,0x00,0x00,0x00,0x00,0x00,0x00,0x46}};
-  /* IID_IShellLinkW = {000214F9-0000-0000-C000-000000000046} */
   static const GUID IID_IShellLinkW = {0x000214F9u, 0x0000, 0x0000, {0xC0,0x00,0x00,0x00,0x00,0x00,0x00,0x46}};
-  /* IID_IPersistFile = {0000010B-0000-0000-C000-000000000046} */
   static const GUID IID_IPersistFile = {0x0000010Bu, 0x0000, 0x0000, {0xC0,0x00,0x00,0x00,0x00,0x00,0x00,0x46}};
 
   IShellLinkW *psl = 0;
@@ -734,13 +1084,11 @@ static void ensure_desktop_and_start_shortcuts(LPCWSTR selfDir, LPCWSTR installR
 
   HRESULT coHr = CoInitializeEx(0, COINIT_APARTMENTTHREADED);
 
-  /* Start Menu Programs shortcut */
   if (SHGetFolderPathW(0, CSIDL_PROGRAMS, 0, 0, bufB) >= 0 && bufB[0]) {
     wappend(bufB, SHORTCUT_LNK);
     create_shell_shortcut(bufB, bufA, installRoot);
   }
 
-  /* Desktop shortcut (skip if user already placed the .exe itself directly on Desktop!) */
   if (SHGetFolderPathW(0, CSIDL_DESKTOPDIRECTORY, 0, 0, bufB) >= 0 && bufB[0]) {
     if (!weq_ci_trimmed(selfDir, bufB)) {
       wappend(bufB, SHORTCUT_LNK);
@@ -895,7 +1243,6 @@ void __stdcall LauncherEntry(void) {
   );
 
   if (!isSfx && !found) {
-    /* If user moved the bare lightweight Stub Launcher onto Desktop, look in %LOCALAPPDATA%\Programs\CodexDashboard */
     resolve_local_appdata_install_root(installRoot);
     if (installRoot[0]) {
       found = scan_highest_installed(
@@ -908,36 +1255,18 @@ void __stdcall LauncherEntry(void) {
   if (isSfx) {
     BOOL needUnpack = (!found) || (cmp_semver(sfxMaj, sfxMin, sfxPat, instMaj, instMin, instPat) > 0);
     if (needUnpack) {
-      int sw = GetSystemMetrics(SM_CXSCREEN);
-      int sh = GetSystemMetrics(SM_CYSCREEN);
-      int ww = 340, wh = 76;
-      HWND splash = CreateWindowExW(
-        WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
-        L"STATIC",
-        SPLASH_TEXT,
-        WS_POPUP | WS_BORDER | WS_VISIBLE | SS_CENTER,
-        (sw > ww ? (sw - ww) / 2 : 100),
-        (sh > wh ? (sh - wh) / 2 : 100),
-        ww,
-        wh,
-        0, 0, 0, 0
-      );
-      if (splash) {
-        ShowWindow(splash, SW_SHOWNOACTIVATE);
-        UpdateWindow(splash);
-        pump_ui_messages();
-      }
-
-      unpack_sfx_to_install_root(hSelf, tr, crcTable, installRoot, heap, candDir, candExe, scratch2);
-
-      if (splash) DestroyWindow(splash);
+      splash_ui_state *ui = create_neobrutalist_splash(heap);
+      unpack_sfx_to_install_root(hSelf, tr, crcTable, installRoot, heap, ui, candDir, candExe, scratch2);
+      ensure_desktop_and_start_shortcuts(selfDir, installRoot, candDir, candExe);
+      destroy_neobrutalist_splash(ui, heap);
 
       found = scan_highest_installed(
         installRoot, selfExeName, fdata, pattern, bestDir, bestExe, candDir, candExe, cmdBuf,
         &instMaj, &instMin, &instPat
       );
+    } else {
+      ensure_desktop_and_start_shortcuts(selfDir, installRoot, candDir, candExe);
     }
-    ensure_desktop_and_start_shortcuts(selfDir, installRoot, candDir, candExe);
   }
 
   if (hSelf != INVALID_HANDLE_VALUE) CloseHandle(hSelf);
@@ -951,7 +1280,6 @@ void __stdcall LauncherEntry(void) {
     ExitProcess(1);
   }
 
-  /* Point CODEX_LAUNCHER_PATH to the installed Stub Launcher inside installRoot */
   wcopy(candDir, installRoot);
   wappend(candDir, L"\\");
   wappend(candDir, DEFAULT_EXE);

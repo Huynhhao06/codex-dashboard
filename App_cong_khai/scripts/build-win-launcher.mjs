@@ -16,6 +16,7 @@ const IMPORT_DLL_MAP = {
   GetProcessHeap: 'KERNEL32.dll',
   HeapAlloc: 'KERNEL32.dll',
   HeapFree: 'KERNEL32.dll',
+  GetModuleHandleW: 'KERNEL32.dll',
   GetModuleFileNameW: 'KERNEL32.dll',
   GetCommandLineW: 'KERNEL32.dll',
   GetEnvironmentVariableW: 'KERNEL32.dll',
@@ -44,14 +45,47 @@ const IMPORT_DLL_MAP = {
   ExitProcess: 'KERNEL32.dll',
   // USER32.dll
   MessageBoxW: 'USER32.dll',
+  RegisterClassExW: 'USER32.dll',
+  DefWindowProcW: 'USER32.dll',
   CreateWindowExW: 'USER32.dll',
   DestroyWindow: 'USER32.dll',
   ShowWindow: 'USER32.dll',
   UpdateWindow: 'USER32.dll',
+  InvalidateRect: 'USER32.dll',
+  SetLayeredWindowAttributes: 'USER32.dll',
+  SetWindowLongPtrW: 'USER32.dll',
+  GetWindowLongPtrW: 'USER32.dll',
+  BeginPaint: 'USER32.dll',
+  EndPaint: 'USER32.dll',
+  GetDC: 'USER32.dll',
+  ReleaseDC: 'USER32.dll',
+  FillRect: 'USER32.dll',
+  DrawTextW: 'USER32.dll',
+  LoadImageW: 'USER32.dll',
+  LoadCursorW: 'USER32.dll',
+  DrawIconEx: 'USER32.dll',
   PeekMessageW: 'USER32.dll',
   TranslateMessage: 'USER32.dll',
   DispatchMessageW: 'USER32.dll',
   GetSystemMetrics: 'USER32.dll',
+  // GDI32.dll
+  GetDeviceCaps: 'GDI32.dll',
+  CreateCompatibleDC: 'GDI32.dll',
+  CreateCompatibleBitmap: 'GDI32.dll',
+  SelectObject: 'GDI32.dll',
+  BitBlt: 'GDI32.dll',
+  DeleteDC: 'GDI32.dll',
+  DeleteObject: 'GDI32.dll',
+  CreateSolidBrush: 'GDI32.dll',
+  CreatePen: 'GDI32.dll',
+  GetStockObject: 'GDI32.dll',
+  RoundRect: 'GDI32.dll',
+  Rectangle: 'GDI32.dll',
+  MoveToEx: 'GDI32.dll',
+  LineTo: 'GDI32.dll',
+  CreateFontW: 'GDI32.dll',
+  SetBkMode: 'GDI32.dll',
+  SetTextColor: 'GDI32.dll',
   // SHELL32.dll
   SHGetFolderPathW: 'SHELL32.dll',
   // OLE32.dll
@@ -419,6 +453,8 @@ function buildWin32ManifestXml(version) {
   </trustInfo>
   <application xmlns="urn:schemas-microsoft-com:asm.v3">
     <windowsSettings>
+      <dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true/pm</dpiAware>
+      <dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">PerMonitorV2, PerMonitor</dpiAwareness>
       <longPathAware xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">true</longPathAware>
       <activeCodePage xmlns="http://schemas.microsoft.com/SMI/2019/WindowsSettings">UTF-8</activeCodePage>
     </windowsSettings>
