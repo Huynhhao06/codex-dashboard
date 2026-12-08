@@ -12,6 +12,7 @@ const configs={mac:{platform:'darwin',arch:'arm64'},windows:{platform:'win32',ar
 const selected=process.argv[2]||({darwin:'mac',win32:'windows'}[process.platform]);
 if(!configs[selected])throw Error('Chọn mac hoặc windows.');
 const dir=await mkdtemp(join(tmpdir(),'codex-public-app-'));
+const packagerTemp=await mkdtemp(join(tmpdir(),'codex-packager-')); 
 try{
  for(const name of files){
    const src=join(root,name);if(!(await lstat(src)).isFile())throw Error('Expected a regular file: '+name);
@@ -26,7 +27,7 @@ try{
  await writeFile(join(dir,'package.json'),JSON.stringify({name,version,productName,main,description}));
  const extraResource=[];
  if(selected==='mac'){const helper=join(dir,'trash-monitor');execFileSync('/usr/bin/clang',['-fobjc-arc','-fblocks','-framework','Foundation','-framework','AppKit','-mmacosx-version-min=12.0',join(root,'native/trash-monitor.m'),'-o',helper]);execFileSync('/usr/bin/codesign',['--force','--sign','-',helper]);extraResource.push(helper);}
- const locations=await packager({dir,out:join(root,'dist'),name:productName,asar:true,overwrite:true,prune:false,extraResource,
+ const locations=await packager({dir,tmpdir:packagerTemp,out:join(root,'dist'),name:productName,asar:true,overwrite:true,prune:false,extraResource,
    appBundleId:BUNDLE_ID,win32metadata:{ProductName:productName,FileDescription:productName},icon:join(root,'assets','app-icon'),executableName:selected==='mac'?'Codex Dashboard':productName,electronVersion:devDependencies.electron,...configs[selected]});
  for(const location of locations){
    if(selected==='mac' && process.platform==='darwin'){
@@ -37,4 +38,4 @@ try{
    }
  }
  console.log(locations.join('\n'));
-}finally{await rm(dir,{recursive:true,force:true});}
+}finally{await rm(dir,{recursive:true,force:true,maxRetries:3});await rm(packagerTemp,{recursive:true,force:true,maxRetries:3});}
