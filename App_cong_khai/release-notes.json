@@ -1,14 +1,9 @@
 {
-  "version": "0.2.9",
-  "changes": [
-    "Biểu đồ chỉ hiển thị Thành công và Lỗi.",
-    "Hiển thị chế độ tốc độ từ cấu hình Codex.",
-    "Hiển thị phiên bản hiện tại và nội dung thay đổi."
-  ],
-  "fixes": [
-    "Không chạy lại hiệu ứng biểu đồ khi dữ liệu tự cập nhật.",
-    "Bấm vùng tối để đóng chi tiết; bỏ nhãn Nhật ký cục bộ.",
-    "Đổi phông nhãn và giá trị trong thông tin yêu cầu.",
-    "Khóa giao diện bằng popup khi nhận bản cập nhật bắt buộc."
+  "version": "0.2.10",
+  "message": [
+    "ở bản cập nhật này chúng tôi tập trung sửa lỗi giao diện và hiển thị cùng với logic xử lý với máy chủ.",
+    "Đây là 1 project đang trong giai đoạn kiểm thử. Dự kiến vài ngày tới sẽ có một số bản cập nhật nhỏ.",
+    "Chúng tôi sẽ ghi nhận và có những chính sách đền bù riêng, nhất là trong thời gian đầu này.",
+    "Xin chân thành cáo lỗi."
   ]
 }

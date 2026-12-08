@@ -73,3 +73,7 @@ Từ 0.2.8, app nghe /api/v2/updates/events (SSE). Thông báo chỉ kích hoạ
 Biểu đồ chỉ vẽ hai nhóm có kết quả xác nhận: Thành công và Lỗi; bản ghi thiếu kết quả vẫn được giữ trong nhật ký và không được tự coi là thành công. Hiệu ứng vẽ chỉ chạy khi vào tab, không chạy lại do polling, đổi khoảng hoặc resize. Tốc độ x1/x1.5 phản ánh service_tier đọc qua config/read của Codex, không phải phép đo token/giây.
 
 Bấm nền tối đóng chi tiết yêu cầu; bỏ nhãn Nhật ký cục bộ và dùng phông sans cho nhãn, monospace cho giá trị thông tin. Cài đặt chỉ hiển thị phiên bản đang cài và changelog được đóng gói cùng app, không có nút kiểm tra cập nhật. Khi nhận bản mới đã xác minh chữ ký, popup khóa giao diện và main process khóa IPC; Huỷ thoát bản cũ, Tôi đồng tính cập nhật ngay khi gói sẵn sàng.
+
+## 0.2.10
+
+Biểu đồ lấy lại nét đứt tại tâm cột, tooltip UTC+7 và bấm chọn thời điểm để mở nhật ký như web. Khoảng chọn được giữ cố định qua polling, lọc và phân trang; Bỏ chọn hoặc về Tổng quan khôi phục khoảng hiện tại. Chỉ hiển thị hai loại kết quả như 0.2.9. Xóa dòng Token đã dùng trong Cài đặt, giữ nguyên sổ số dư trên server. Hover giữ vị trí/bóng nút; chỉ nhấn mới lún. Thông báo góc dùng cùng cơ chế với web: tối đa ba, chống trùng, dừng hẹn giờ khi focus/hover, lỗi cần đóng chủ động, hỗ trợ dialog và giảm chuyển động. Thông báo phiên bản dùng nguyên văn chủ dự án duyệt trong release-notes.json; quy tắc văn phong ở COMMUNICATION.md.

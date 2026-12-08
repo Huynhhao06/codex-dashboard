@@ -128,7 +128,7 @@ if(!app.requestSingleInstanceLock()){app.quit();}else app.whenReady().then(async
   bind('openWebDashboard',()=>shell.openExternal(new URL('/Dashboard',origin).href));
   bind('localLogs',query=>{
     if(!query||typeof query!=='object'||Array.isArray(query))throw Error('Khoảng thời gian không hợp lệ.');
-    return localLogs({from:Number(query.from),to:Number(query.to),search:String(query.search||'').slice(0,160),offset:Number(query.offset)||0,filter:['complete','partial'].includes(query.filter)?query.filter:'all'});
+    return localLogs({from:Number(query.from),to:Number(query.to),search:String(query.search||'').slice(0,160),offset:Number(query.offset)||0,filter:['complete','partial'].includes(query.filter)?query.filter:'all',selectionFrom:Number.isFinite(query.selectionFrom)?query.selectionFrom:undefined,selectionTo:Number.isFinite(query.selectionTo)?query.selectionTo:undefined});
   },1);
   registerRequestDetails({bind,localLogs,dialog,getWindow:()=>window});
   bind('login',()=>wallet.login());

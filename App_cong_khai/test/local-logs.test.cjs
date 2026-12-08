@@ -56,3 +56,15 @@ test('web-shaped request chart separates confirmed success, failure and unknown 
  const {path,reader}=await fixture(t);await fs.writeFile(path,json([...meta,modern('confirmed'),event('event_msg',{type:'task_complete',turn_id:'turn'}),event('turn_context',{turn_id:'unknown-turn'}),modern('unknown'),event('event_msg',{type:'error',response_id:'failed-response',turn_id:'failed-turn'})]));await reader.scan(true);const q=query(reader);
  assert.equal(q.series.success.reduce((a,b)=>a+b),1);assert.equal(q.series.error.reduce((a,b)=>a+b),1);assert.equal(q.series.unknown.reduce((a,b)=>a+b),1);assert.equal(q.requestCount,3);assert.equal(q.totals.total_tokens,240);
 });
+
+test('selected chart interval filters and paginates journal without changing full chart or all-time usage',async t=>{
+ const {path,reader}=await fixture(t),start=Date.parse(at);
+ const records=Array.from({length:103},(_,i)=>modern('selected-'+i,100,new Date(start+i).toISOString()));
+ await fs.writeFile(path,json([...records,modern('before',100,new Date(start-1).toISOString()),modern('end-boundary',100,new Date(start+60000).toISOString())]));await reader.scan(true);
+ const base={from:start-3600000,to:start+3600000},full=reader.query(base),q={...base,selectionFrom:start,selectionTo:start+60000};
+ const first=reader.query(q),second=reader.query({...q,offset:100});
+ assert.equal(first.matched,103);assert.equal(first.rows.length,100);assert.equal(second.rows.length,3);assert.equal(first.filters.all,103);
+ assert(![...first.rows,...second.rows].some(r=>r.id==='before'||r.id==='end-boundary'));
+ assert.deepEqual(first.series,full.series);assert.deepEqual(first.totals,full.totals);assert.equal(first.allTimeTotal,full.allTimeTotal);
+ assert.equal(reader.query({...q,search:'end-boundary'}).matched,0);assert.equal(reader.query(base).matched,105);
+});

@@ -70,8 +70,8 @@
     if(selected!==target||!authorized())return;
     if(result.cancelled){message.textContent='Đã hủy thao tác.';return;}
     if(action==='credit')pendingCredits.delete(creditKey);
-    message.textContent='';$('notice').textContent=action==='credit'?'Đã cộng token cho tài khoản.':'Đã khóa tài khoản.';
-    dialog.close();selected=null;await list();
+    message.textContent='';dialog.close();notify(action==='credit'?'Đã cộng token cho tài khoản.':'Đã khóa tài khoản.','success');
+    selected=null;await list();
    }catch{if(selected===target&&authorized())message.textContent='Chưa xác nhận được kết quả. Có thể thử lại cùng thao tác; yêu cầu cộng token được chống ghi trùng.';}
    finally{acting=false;actionState();}
   };

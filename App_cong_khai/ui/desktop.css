@@ -2,7 +2,7 @@
 /* Keep Dashboard geometry in shared assets; only desktop-specific adaptations live here. */
 .desk-page,.desk-page :is(button,input,select,textarea,summary){font-family:var(--neo-sans);font-synthesis:none}
 .desk-page button:active:enabled{transform:none}
-#tabs [hidden],#notice:empty{display:none}
+#tabs [hidden]{display:none}
 #activity-chart{max-width:100%}
 #device-facts dd{overflow-wrap:anywhere}
 #wallet-login-status{font-size:.84rem;color:var(--muted)}
@@ -26,15 +26,14 @@
 #account-dialog form:not([method]){display:flex;flex-wrap:wrap;gap:10px;align-items:end;padding:.75rem}
 #account-dialog label{display:grid;flex:1 1 180px;gap:4px}
 #admin-rows{overflow:auto}
-#notice:not(:empty){position:fixed;z-index:100;bottom:max(1rem,env(safe-area-inset-bottom));right:max(1rem,env(safe-area-inset-right));max-width:min(30rem,calc(100vw - 2rem));padding:.65rem 1rem;background:white;color:var(--neo-ink);border:2px solid var(--neo-ink);border-radius:var(--neo-radius);box-shadow:var(--neo-shadow);font-size:.9rem;pointer-events:none}
-@media(prefers-reduced-motion:no-preference){.field-popup,#notice:not(:empty){animation:dashboard-arrive 180ms ease-out}}
-@media(prefers-reduced-motion:reduce){.field-popup,#notice{animation:none}}
+@media(prefers-reduced-motion:no-preference){.field-popup{animation:dashboard-arrive 180ms ease-out}}
+@media(prefers-reduced-motion:reduce){.field-popup{animation:none}}
 @media(max-width:640px){#private-settings .account-facts,#log-facts{grid-template-columns:minmax(7rem,1fr) minmax(0,1.5fr)}}
 
 /* Scoped compact navigation trigger: the global button reset must not erase its inset. */
 @media(max-width:700px),(pointer:coarse) and (max-width:1024px) and (max-height:600px){
  .desk-page #nav-toggle{display:inline-flex;min-height:40px;padding:8px 12px;margin:0 4px 4px 0;gap:12px;border:2px solid var(--neo-ink);border-radius:var(--neo-radius);background:var(--neo-paper);color:var(--neo-ink);font:700 .95rem/1.4 var(--neo-sans);box-shadow:4px 4px 0 var(--neo-ink);white-space:nowrap;translate:0 0}
- .desk-page #nav-toggle:hover,.desk-page #nav-toggle:active,.desk-page #nav-toggle[aria-expanded=true]{translate:4px 4px;box-shadow:none}
+ .desk-page #nav-toggle:active{translate:4px 4px;box-shadow:none}
  .desk-page #nav-toggle:focus-visible{outline:2px solid var(--neo-ink);outline-offset:4px}
  .desk-page #nav-toggle::after{flex:none;margin-inline-start:4px}
 }
@@ -54,3 +53,13 @@
 .release-notes{margin-top:24px;padding-top:16px;border-top:1px dashed var(--neo-ink)}
 .release-notes h3{font-size:1rem;margin:0 0 12px}.release-notes h4{font-size:.85rem;margin:12px 0 4px}.release-notes ul{margin:0;padding-left:20px;font-size:.85rem;line-height:1.65}
 #current-version{font-variant-numeric:tabular-nums}
+
+#release-message{max-width:68ch;font-size:.875rem;line-height:1.65}#release-message p{margin:0 0 .75rem}#release-message p:last-child{margin-bottom:0}
+.journal-point-selection{font-size:.8rem;font-variant-numeric:tabular-nums}.journal-actions{flex-wrap:wrap}#activity-chart{cursor:crosshair}
+
+/* Desktop press policy: shared web tokens stay intact; hover never spends the shadow. */
+.desk-page .proxy-layout button:enabled:hover:not(:active),
+.desk-page .proxy-layout .journal-table-tools>details>summary:hover:not(:active){translate:none;transform:none;box-shadow:var(--button-x,var(--neo-depth)) var(--button-y,var(--neo-depth)) 0 var(--neo-ink)}
+.desk-page :is(#desk,#log-drawer,#account-dialog,#required-update,.field-popup) [data-action]:enabled:hover:not(:active){translate:none;transform:none;box-shadow:var(--action-offset) var(--action-offset) 0 var(--action-ink)}
+.desk-page .proxy-layout :is(.journal-export-menu,.journal-row-menu) button:enabled:hover:not(:active),
+.desk-page #usage .journal-request-link:enabled:hover:not(:active){translate:none;transform:none;box-shadow:none}

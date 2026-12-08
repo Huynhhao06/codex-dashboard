@@ -98,7 +98,8 @@ class LocalLogs{
   for(const k of FIELDS){const values=recent.map(r=>r.usage[k]);totals[k]=values.length&&values.every(v=>v!==null)?values.reduce((a,b)=>a+b,0):null;}
   if(to>from)for(const r of recent)buckets[Math.min(59,Math.floor((Date.parse(r.at)-from)*60/(to-from)))]+=r.usage.total_tokens;
   const term=String(q.search||'').slice(0,160).toLocaleLowerCase('vi');
-  const searched=this.rows.filter(r=>[r.id,r.model,r.effort,r.at].join(' ').toLocaleLowerCase('vi').includes(term));
+  const listing=Number.isFinite(q.selectionFrom)&&Number.isFinite(q.selectionTo)&&q.selectionTo>q.selectionFrom?this.rows.filter(r=>Date.parse(r.at)>=q.selectionFrom&&Date.parse(r.at)<q.selectionTo):this.rows;
+  const searched=listing.filter(r=>[r.id,r.model,r.effort,r.at].join(' ').toLocaleLowerCase('vi').includes(term));
   const complete=r=>FIELDS.every(k=>r.usage[k]!==null);
   const filters={all:searched.length,complete:searched.filter(complete).length,partial:searched.filter(r=>!complete(r)).length};
   const matches=searched.filter(r=>q.filter==='complete'?complete(r):q.filter==='partial'?!complete(r):true);

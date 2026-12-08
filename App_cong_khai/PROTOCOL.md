@@ -58,3 +58,7 @@ SSE `/api/v2/updates/events` chỉ truyền revision công khai. Mỗi thông b�
 ## 0.2.9
 
 Bộ đọc hồ sơ chỉ chiếu service_tier từ config/read thành tốc độ hiển thị: fast/priority = x1.5, mặc định = x1; lỗi hoặc tier lạ = chưa có dữ liệu. Cấu hình đầy đủ không được đưa sang renderer hay gửi lên server. Hai nhóm biểu đồ là kết quả tường minh, không suy đoán thành công từ số token. Nội dung phiên bản lấy từ release-notes.json đi kèm gói đã ký.
+
+## 0.2.10
+
+localLogs nhận thêm selectionFrom/selectionTo (mili giây) để lọc nhật ký theo ô biểu đồ được chọn, dùng khoảng nửa mở [từ, đến). Số liệu toàn biểu đồ và tổng token không đổi vì lọc này. Đây là xử lý local, không gửi dữ liệu mới lên máy chủ.

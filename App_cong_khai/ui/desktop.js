@@ -3,14 +3,14 @@ const $=id=>document.getElementById(id);
 const labels={connected:'Đã kết nối Codex',missing:'Chưa tìm thấy Codex trên máy',timeout:'Codex phản hồi chậm',unavailable:'Chưa kết nối được Codex','signed-out':'Chưa đăng nhập Codex'};
 const date=t=>new Date(t).toLocaleString('vi-VN');
 let deviceCode=null,mode='now',checking=false,logPage=0,logSequence=0,chartData=null,chartFrame=0,logFilter='all';
-let activeView=null,chartNeedsReveal=false,chartAnimationStart=null;
+let activeView=null,chartNeedsReveal=false,chartAnimationStart=null,chartHover=null,chosenPoint=null;
 const usageFields=['input_tokens','output_tokens','reasoning_output_tokens','total_tokens'];
 function node(tag,text,className){const n=document.createElement(tag);n.textContent=text;if(className)n.className=className;return n;}
 const tabs={overview:'Tổng quan',journal:'Nhật ký',users:'Quản trị',settings:'Cài đặt',support:'Hỗ trợ'};
 for(const [name,title] of Object.entries(tabs)){const a=node('a',title);a.href='#'+name;if(name==='users')a.hidden=true;$('tabs').append(a);}
 function choose(){
   const requested=location.hash.slice(1),name=Object.hasOwn(tabs,requested) && (requested!=='users' || !$('tabs').querySelector('[href="#users"]').hidden)?requested:'overview';
-  if(activeView===name)return false;activeView=name;chartNeedsReveal=name==='overview'||name==='journal';
+  if(activeView===name)return false;if(name==='overview'&&chosenPoint){chosenPoint=null;chartHover=null;logPage=0;void range();}activeView=name;chartNeedsReveal=name==='overview'||name==='journal';
   for(const p of document.querySelectorAll('[data-panel]'))p.hidden=p.dataset.panel!==name;
   for(const a of $('tabs').children){if(a.hash==='#'+name)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');}
   window.scrollTo({top:0,behavior:'instant'});$('desk').scrollTop=0;
@@ -75,7 +75,7 @@ function renderSnapshot(s){
   $('status-dot').classList.toggle('online',p.status==='connected' || pr.state==='active');$('status-dot').title=status;
   $('role-badge').textContent=isDev?'Nhà phát triển':'Tài khoản';$('role-badge').dataset.role=isDev?'developer':'licensed';
   $('current-version').textContent=s.version||'—';
-  for(const kind of ['changes','fixes'])$('release-'+kind).replaceChildren(...(s.releaseNotes?.[kind]||[]).map(text=>node('li',text)));
+  $('release-message').replaceChildren(...(s.releaseNotes?.message||[]).map(text=>node('p',text)));
   $('speed').textContent=p.speed===1.5?'x1.5':p.speed===1?'x1':'—';
   $('speed').title=p.speed?'Chế độ tốc độ được cấu hình trong Codex.':'Chưa đọc được chế độ tốc độ từ Codex.';
   for(const key of ['five','week']){
@@ -90,9 +90,8 @@ function renderSnapshot(s){
   $('wallet-login-status').textContent='';
   const serverAccount=Number.isSafeInteger(w.balance)||w.unlimited===true?w:pr;
   const authBalance=Number.isSafeInteger(serverAccount.balance)?serverAccount.balance:null;
-  const serverUsed=Number.isSafeInteger(serverAccount.used)?serverAccount.used:null;
   const accountLabel=isDev?'Nhà phát triển':(pr.linked?'Đã kích hoạt Proxy':walletState[w.state]);
-  const facts=[['Mã thiết bị',deviceCode||'Chưa xác minh'],['Loại tài khoản',accountLabel],['Token đã dùng',serverUsed!==null?tokenText(serverUsed):'Chưa có dữ liệu từ máy chủ'],['Token còn lại',serverAccount.unlimited===true?'Vô Hạn':authBalance!==null?tokenText(authBalance):'Chưa có dữ liệu từ máy chủ']];
+  const facts=[['Mã thiết bị',deviceCode||'Chưa xác minh'],['Loại tài khoản',accountLabel],['Token còn lại',serverAccount.unlimited===true?'Vô Hạn':authBalance!==null?tokenText(authBalance):'Chưa có dữ liệu từ máy chủ']];
   $('device-facts').replaceChildren(...facts.flatMap(([k,v])=>[node('dt',k),node('dd',v)]));
 
 }
@@ -104,7 +103,7 @@ async function refresh(){
     if(s.proxy?.state==='connecting' || (s.proxy?.autoConnect!==false && !s.proxy?.daemonHealthy && !s.proxy?.lastError)){
       setTimeout(()=>{if(!document.hidden)refresh();},2200);
     }
-  }catch{$('notice').textContent='Không đọc được trạng thái. App sẽ tự kiểm tra lại.';}
+  }catch{notify('Không đọc được trạng thái. App sẽ tự kiểm tra lại.','error');}
   finally{checking=false;}
 }
 function drawChart(animate=false){
@@ -116,7 +115,7 @@ function drawChart(animate=false){
  const total=series.success.map((v,i)=>v+series.error[i]),peak=Math.max(1,...total),y=v=>baseline-(baseline-top)*v/peak;
  function paint(now){
   const progress=chartAnimationStart===null||matchMedia('(prefers-reduced-motion: reduce)').matches?1:Math.min(1,(now-chartAnimationStart)/840);
-  ctx.clearRect(0,0,w,h);ctx.strokeStyle='#d0d1d3';ctx.lineWidth=1;
+  ctx.clearRect(0,0,w,h);ctx.setLineDash([]);ctx.strokeStyle='#d0d1d3';ctx.lineWidth=1;
   for(let i=0;i<5;i++){const row=top+(baseline-top)*i/4;ctx.beginPath();ctx.moveTo(0,row);ctx.lineTo(w,row);ctx.stroke();}
   ctx.save();ctx.beginPath();ctx.rect(0,0,w*(1-(1-progress)**3),h);ctx.clip();
   function fillWave(values,color){
@@ -125,6 +124,12 @@ function drawChart(animate=false){
    ctx.lineTo(w,lastY);ctx.lineTo(w,baseline);ctx.closePath();ctx.fillStyle=color;ctx.fill();ctx.strokeStyle='#151515';ctx.lineWidth=2;ctx.stroke();
   }
   fillWave(total,'#5294ff');fillWave(series.error,'#facc00');ctx.restore();
+  if(chosenPoint&&chosenPoint.from===chartData.from){ctx.fillStyle='rgba(26,77,161,.13)';ctx.fillRect(chosenPoint.slot*step,top,step,baseline-top);}
+  const tip=$('chart-tip');tip.hidden=chartHover===null;
+  if(chartHover!==null){
+   const i=chartHover,x=(i+.5)*step;ctx.beginPath();ctx.setLineDash([4,4]);ctx.strokeStyle='#232323';ctx.lineWidth=1;ctx.moveTo(x,top);ctx.lineTo(x,baseline);ctx.stroke();
+   tip.textContent=chartTime(chartData.from+i*(chartData.to-chartData.from)/n)+' · '+series.success[i]+' thành công · '+series.error[i]+' lỗi';
+  }
   if(progress<1)chartFrame=requestAnimationFrame(paint);else chartAnimationStart=null;
  }chartFrame=requestAnimationFrame(paint);
 }
@@ -134,12 +139,12 @@ async function range(){
  day.value||=stamp(now).slice(0,10);start.value||=stamp(now-3600000);end.value||=stamp(now);
  $('date-pick').hidden=mode==='now';$('day-field').hidden=mode!=='day';$('hour-field').hidden=mode!=='hour';
  const parse=v=>Date.parse(v+':00+07:00');
- const a=mode==='hour'?parse(start.value):mode==='day'?parse(day.value+'T00:00'):now-3600000;
- const b=mode==='hour'?parse(end.value):mode==='day'?a+86400000:now;
+ const a=chosenPoint?chosenPoint.from:mode==='hour'?parse(start.value):mode==='day'?parse(day.value+'T00:00'):now-3600000;
+ const b=chosenPoint?chosenPoint.to:mode==='hour'?parse(end.value):mode==='day'?a+86400000:now;
  const valid=Number.isFinite(a)&&Number.isFinite(b)&&b>a,id=++logSequence;
  for(const [key,v] of [['from',a],['middle',(a+b)/2],['until',b]])$(key).textContent=valid?new Date(v).toLocaleTimeString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit'}):'—';
  try{
-  const data=await window.desktop.localLogs({from:valid?a:0,to:valid?b:0,search:$('journal-search').value,offset:logPage*100,filter:logFilter});if(id!==logSequence)return;
+  const data=await window.desktop.localLogs({from:valid?a:0,to:valid?b:0,search:$('journal-search').value,offset:logPage*100,filter:logFilter,...selectedInterval()});if(id!==logSequence)return;
   for(const [row,values] of [['used-tokens',data.totals],['actual-tokens',data.latest?.usage]]){
     usageFields.forEach((k,i)=>renderTokenCell($(row).children[i+1],values?.[k]));
   }
@@ -149,17 +154,17 @@ async function range(){
   $('chart-help').title='Số liệu theo nhật ký cục bộ, chỉ phục vụ theo dõi cá nhân, tuyệt đối không dùng để tính số dư ví. Token suy luận nằm trong đầu ra, token lưu đệm nằm trong đầu vào; không cộng lại vào tổng.';
   const plottedCount=data.series.success.reduce((a,b)=>a+b,0)+data.series.error.reduce((a,b)=>a+b,0);
   $('plot-empty').hidden=valid&&plottedCount>0;$('plot-empty').textContent=valid?'Chưa có yêu cầu đã ghi nhận kết quả trong khoảng này.':'Chọn thời gian kết thúc sau thời gian bắt đầu.';
-  chartData={...data,from:a,to:b};drawChart(chartNeedsReveal);chartNeedsReveal=false;journal(data);
+  chartData={...data,from:a,to:b};drawChart(chartNeedsReveal);chartNeedsReveal=false;journal(data);$('clear-point').hidden=!chosenPoint;$('point-selection').hidden=!chosenPoint;if(chosenPoint){const interval=selectedInterval();$('point-selection').textContent=chartTime(interval.selectionFrom)+' – '+chartTime(interval.selectionTo);}
   $('activity-chart').setAttribute('aria-label',plottedCount+' yêu cầu có kết quả thành công hoặc lỗi trong khoảng');
  }catch{if(id===logSequence)$('chart-help').textContent='Không đọc được nhật ký Codex trên máy. Thử kiểm tra lại.';}
 }
-for(const b of $('modes').children)b.onclick=()=>{mode=b.dataset.mode;for(const x of $('modes').children)x.setAttribute('aria-pressed',String(x===b));range();};
-for(const id of ['chart-day','chart-start','chart-end'])$(id).onchange=range;
+for(const b of $('modes').children)b.onclick=()=>{chosenPoint=null;chartHover=null;logPage=0;mode=b.dataset.mode;for(const x of $('modes').children)x.setAttribute('aria-pressed',String(x===b));range();};
+for(const id of ['chart-day','chart-start','chart-end'])$(id).onchange=()=>{chosenPoint=null;chartHover=null;logPage=0;range();};
 $('nav-toggle').onclick=()=>{$('nav-toggle').setAttribute('aria-expanded',String($('nav-toggle').getAttribute('aria-expanded')!=='true'));};
 let searchTimer;$('journal-search').oninput=()=>{logPage=0;clearTimeout(searchTimer);searchTimer=setTimeout(range,180);};
 $('log-prev').onclick=()=>{logPage=Math.max(0,logPage-1);range();};$('log-next').onclick=()=>{logPage++;range();};
-$('export').onclick=async()=>{try{if(await window.desktop.exportLog())$('notice').textContent='Đã lưu nhật ký Codex trên máy.';}catch{$('notice').textContent='Không lưu được nhật ký.';}};
-for(const b of document.querySelectorAll('#buy-tokens'))b.onclick=async()=>{try{await window.desktop.checkout();}catch{$('notice').textContent='Không mở được trình duyệt.';}};
+$('export').onclick=async()=>{try{if(await window.desktop.exportLog())notify('Đã lưu nhật ký Codex trên máy.','success');}catch{notify('Không lưu được nhật ký.','error');}};
+for(const b of document.querySelectorAll('#buy-tokens'))b.onclick=async()=>{try{await window.desktop.checkout();}catch{notify('Không mở được trình duyệt.','error');}};
 window.addEventListener('hashchange',()=>{if(choose()&&chartData&&chartNeedsReveal){drawChart(true);chartNeedsReveal=false;}window.dispatchEvent(new Event('portal-view'));});choose();range();refresh();
 setInterval(()=>{if(!document.hidden)range();},15000);
 setInterval(()=>{if(!document.hidden)refresh();},60000);setInterval(()=>{$('clock').textContent=new Date().toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'});},1000);new ResizeObserver(()=>drawChart(false)).observe($('activity-chart'));
@@ -171,27 +176,41 @@ $('wallet-login').onclick=async()=>{
   catch{$('wallet-login-status').textContent='Chưa hoàn tất xác minh tài khoản.';}
   finally{clearInterval(poll);$('wallet-login').disabled=false;}
 };
-$('copy-device').onclick=async()=>{if(await window.desktop.copyDevice())$('notice').textContent='Đã chép mã thiết bị.';};
+$('copy-device').onclick=async()=>{if(await window.desktop.copyDevice())notify('Đã chép mã thiết bị.','success');};
 
-function chartTip(index){
- if(!chartData)return;index=Math.max(0,Math.min(59,index));
- const time=new Date(chartData.from+(chartData.to-chartData.from)*index/60).toLocaleTimeString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit'});
- const v=chartData.series;$('chart-tip').textContent=time+' · '+v.success[index]+' thành công · '+v.error[index]+' lỗi';$('chart-tip').hidden=false;
+// Same bucket center, dashed cursor and click-to-journal behavior as the web Dashboard.
+function chartTime(t){return new Intl.DateTimeFormat('vi-VN',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Ho_Chi_Minh'}).format(t);}
+function selectedInterval(){if(!chosenPoint)return {};const step=(chosenPoint.to-chosenPoint.from)/chosenPoint.count;return {selectionFrom:chosenPoint.from+chosenPoint.slot*step,selectionTo:chosenPoint.from+(chosenPoint.slot+1)*step};}
+function pointAt(e){const r=e.currentTarget.getBoundingClientRect(),n=chartData?.series.success.length||60;return Math.min(n-1,Math.max(0,Math.floor((e.clientX-r.left)/r.width*n)));}
+function selectPoint(slot){
+ if(!chartData)return;chartHover=null;chartAnimationStart=null;
+ chosenPoint={slot,from:chartData.from,to:chartData.to,count:chartData.series.success.length};logPage=0;
+ location.hash='journal';if(choose()){drawChart(true);chartNeedsReveal=false;window.dispatchEvent(new Event('portal-view'));}else drawChart(false);
+ void range();
 }
-let chartIndex=0;$('activity-chart').onpointermove=e=>{const r=e.currentTarget.getBoundingClientRect();chartTip(Math.floor((e.clientX-r.left)/r.width*60));};
-$('activity-chart').onpointerleave=()=>{$('chart-tip').hidden=true;};
-$('activity-chart').onfocus=()=>chartTip(chartIndex);$('activity-chart').onblur=()=>{$('chart-tip').hidden=true;};
-$('activity-chart').onkeydown=e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();chartIndex=e.key==='Home'?0:e.key==='End'?59:Math.max(0,Math.min(59,chartIndex+(e.key==='ArrowLeft'?-1:1)));chartTip(chartIndex);}};
+const plot=$('activity-chart');
+plot.onpointermove=e=>{chartHover=pointAt(e);chartAnimationStart=null;drawChart(false);};
+plot.onpointerleave=()=>{chartHover=null;drawChart(false);};
+plot.onclick=e=>selectPoint(pointAt(e));
+plot.onfocus=()=>{chartHover??=29;drawChart(false);};plot.onblur=()=>{chartHover=null;drawChart(false);};
+plot.onkeydown=e=>{
+ const n=chartData?.series.success.length||60;
+ if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();chartHover=e.key==='Home'?0:e.key==='End'?n-1:Math.max(0,Math.min(n-1,(chartHover??29)+(e.key==='ArrowLeft'?-1:1)));chartAnimationStart=null;drawChart(false);}
+ else if(e.key==='Enter'||e.key===' '){e.preventDefault();selectPoint(chartHover??29);}
+ else if(e.key==='Escape'){e.preventDefault();clearPoint();}
+};
+function clearPoint(){chosenPoint=null;chartHover=null;logPage=0;void range();}
+$('clear-point').onclick=clearPoint;
 
 for(const b of document.querySelectorAll('button:not([data-action]):not(#modes button):not(#journal-filter button)'))b.dataset.action='neutral';
 for(const id of ['buy-tokens','wallet-login'])$(id).dataset.action='primary';
 document.querySelector('#add-tokens button').dataset.action='primary';document.querySelector('#ban-user button').dataset.action='danger';
-let noticeTimer;new MutationObserver(()=>{clearTimeout(noticeTimer);if($('notice').textContent)noticeTimer=setTimeout(()=>{$('notice').textContent='';},6000);}).observe($('notice'),{childList:true});
+
 
 for(const [key,label] of journalColumns){const box=node('label',''),input=node('input','');input.type='checkbox';input.checked=!hiddenColumns.has(key);input.onchange=()=>{if(input.checked)hiddenColumns.delete(key);else hiddenColumns.add(key);if(journalData)journal(journalData);};box.append(input,node('span',label));$('visible-columns').append(box);}
 for(const button of $('journal-filter').children)button.onclick=()=>{logFilter=button.dataset.result;logPage=0;for(const b of $('journal-filter').children)b.setAttribute('aria-pressed',String(b===button));range();};
 
-$('uninstall-app').onclick=async()=>{try{await window.desktop.uninstall();}catch(e){$('notice').textContent=e.message||'Chưa gỡ được ứng dụng.';}};
+$('uninstall-app').onclick=async()=>{try{await window.desktop.uninstall();}catch(e){notify(e.message||'Chưa gỡ được ứng dụng.','error');}};
 $('nav-toggle').addEventListener('keydown',e=>{if(e.key==='ArrowDown'){e.preventDefault();$('nav-toggle').setAttribute('aria-expanded','true');$('tabs').querySelector('a:not([hidden])')?.focus();}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('nav-toggle').getAttribute('aria-expanded')==='true'){$('nav-toggle').setAttribute('aria-expanded','false');$('nav-toggle').focus();}});
 document.addEventListener('pointerdown',e=>{if(!$('tabs').contains(e.target)&&!$('nav-toggle').contains(e.target))$('nav-toggle').setAttribute('aria-expanded','false');});
