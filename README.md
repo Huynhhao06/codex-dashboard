@@ -2,19 +2,26 @@
 
 Kho mã nguồn **công khai** của ứng dụng **Codex Dashboard** (macOS & Windows) cùng giao diện web **Catalog / Nạp Token** (`1B = 10.000 ₫`).
 
-Toàn bộ mã giao diện, bộ đọc thống kê nhật ký Codex cục bộ, logic đọc hạn mức từ tiến trình Codex chính thức trên máy, trình xác minh bản cập nhật ký số Ed25519 và giao thức HTTP trao đổi với máy chủ đều được công khai để người dùng tự kiểm chứng.
+Toàn bộ mã giao diện, bộ đọc thống kê nhật ký Codex cục bộ, logic đọc hạn mức từ tiến trình Codex chính thức trên máy, bộ tự kiểm tra/nối Proxy xác minh SHA-256, trình xác minh bản cập nhật ký số Ed25519 và giao thức HTTP trao đổi với máy chủ đều được công khai để người dùng tự kiểm chứng.
+
+## Tải ứng dụng đã đóng gói (`v0.2.3`)
+
+- **macOS (Apple Silicon `arm64`)**: [Tải từ GitHub Releases](https://github.com/Huynhhao06/codex-dashboard/releases/latest/download/Codex-Dashboard-mac-arm64.zip) · [Tải từ Website](https://codex.huynhhao.site/tai/mac)
+- **Windows (`x64`)**: [Tải từ GitHub Releases](https://github.com/Huynhhao06/codex-dashboard/releases/latest/download/Codex-Dashboard-windows-x64.zip) · [Tải từ Website](https://codex.huynhhao.site/tai/windows)
+- **Manifest & SHA-256**: [release.json](https://github.com/Huynhhao06/codex-dashboard/releases/latest/download/release.json)
 
 ---
 
 ## 1. Cấu trúc thư mục
 
 ```text
-proxy-token-all-in-one/
+codex-dashboard/
 ├── App_cong_khai/                  # Ứng dụng Electron (macOS arm64 & Windows x64)
 │   ├── PROTOCOL.md                 # Bảng dữ liệu gửi/nhận, công thức tính & giới hạn quyền riêng tư
 │   ├── README.md                   # Hướng dẫn chạy, kiểm thử và đóng gói theo allowlist
 │   ├── build.mjs                   # Đóng gói chỉ từ danh sách tệp công khai cho phép
 │   ├── main.cjs / preload.cjs      # Tiến trình chính & cầu IPC giới hạn tên hàm
+│   ├── proxy-connector.cjs         # Tự tải, xác minh SHA-256 & nối Proxy cục bộ + bảo toàn khóa ký
 │   ├── local-logs.cjs              # Bộ đọc chỉ-thống-kê từ nhật ký JSONL Codex tại máy
 │   ├── log-worker.cjs              # Worker đọc log ngoài luồng UI (không giữ nội dung chat)
 │   ├── codex-profile.cjs           # Đọc email/gói/hạn mức qua stdio Codex CLI chính thức

@@ -29,3 +29,7 @@ Bản 0.2.0 thêm `device-signer.cjs`, giữ khóa cũ qua cập nhật và khô
 Chi tiết yêu cầu có Tóm tắt, Dữ liệu, Phản hồi và JSON, đọc theo khoảng log cục bộ; nội dung dài có Xem tiếp và xuất JSON đầy đủ. Thông tin xác thực được che trong phần hiển thị/xuất. Không suy diễn mã trạng thái HTTP từ log cục bộ. Tab nhà phát triển có tìm kiếm, phân trang, số dư chính xác, thiết bị, lần kết nối cuối, cộng token chống trùng và khóa tài khoản. Quyền được kiểm tra bằng API server; không lấy email Codex hay cờ local làm quyền quản trị.
 
 Đọc/ghi Keychain dùng API bất đồng bộ của Electron 45; nếu hệ điều hành chờ xác nhận quyền, Dashboard vẫn phản hồi và không tạo khóa thay thế. Bản Mac ký ad-hoc chưa notarize có thể cần xác nhận Keychain lại sau cập nhật.
+
+## 0.2.3
+
+Thêm `proxy-connector.cjs`: khi mở ứng dụng, tự kiểm tra tiến trình Proxy cục bộ (`127.0.0.1:8787/health`) và `~/.codex/config.toml`; tự tải Node runtime `v22.23.5` và `connector.mjs` được đối chiếu mã băm SHA-256 trước khi chạy, đồng thời sao lưu mã hóa khóa thiết bị (`signing-key-v2`) bằng `safeStorage` hệ điều hành để tắt/bật Proxy hoặc cài lại ứng dụng không làm mất liên kết thiết bị.
