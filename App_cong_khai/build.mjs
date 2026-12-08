@@ -1,3 +1,4 @@
+import {BUNDLE_ID} from './app-identity.cjs';
 import {packager} from '@electron/packager';
 import {mkdtemp,rm,copyFile,mkdir,readFile,writeFile,lstat} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
@@ -5,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {dirname,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 const root=dirname(fileURLToPath(import.meta.url));
-const files=['main.cjs','local-logs.cjs','request-detail.cjs','request-detail-ipc.cjs','log-worker.cjs','preload.cjs','wallet.cjs','device-signer.cjs','proxy-connector.cjs','updates.cjs','codex-profile.cjs','release-config.json','ui/index.html','ui/desktop.css','ui/desktop.js','ui/admin.js','ui/request-details.js','ui/pickers.js','ui/rail.js',
+const files=['app-identity.cjs','assets/app-icon.png','main.cjs','local-logs.cjs','request-detail.cjs','request-detail-ipc.cjs','log-worker.cjs','preload.cjs','wallet.cjs','device-signer.cjs','proxy-connector.cjs','updates.cjs','codex-profile.cjs','release-config.json','ui/index.html','ui/desktop.css','ui/desktop.js','ui/admin.js','ui/request-details.js','ui/pickers.js','ui/rail.js',
  ...['DM-Sans.ttf','DM-Sans-OFL.txt','Manrope-Vietnamese.ttf','Manrope-OFL.txt','classic-portal.css','classic-theme.css','dashboard-style.css','style.css'].map(x=>'ui/assets/'+x)];
 const configs={mac:{platform:'darwin',arch:'arm64'},windows:{platform:'win32',arch:'x64'}};
 const selected=process.argv[2]||({darwin:'mac',win32:'windows'}[process.platform]);
@@ -24,10 +25,11 @@ try{
  const {name,version,productName,main,description,devDependencies}=JSON.parse(await readFile(join(root,'package.json'),'utf8'));
  await writeFile(join(dir,'package.json'),JSON.stringify({name,version,productName,main,description}));
  const locations=await packager({dir,out:join(root,'dist'),name:productName,asar:true,overwrite:true,prune:false,
-   appBundleId:'site.huynhhao.codex.dashboard',electronVersion:devDependencies.electron,...configs[selected]});
+   appBundleId:BUNDLE_ID,win32metadata:{ProductName:productName,FileDescription:productName},icon:join(root,'assets','app-icon'),executableName:selected==='mac'?'Codex Dashboard':productName,electronVersion:devDependencies.electron,...configs[selected]});
  for(const location of locations){
    if(selected==='mac' && process.platform==='darwin'){
      const bundle=join(location,productName+'.app');
+     execFileSync('/usr/libexec/PlistBuddy',['-c','Set :CFBundleDisplayName '+productName,join(bundle,'Contents','Info.plist')]);
      execFileSync('/usr/bin/codesign',['--force','--deep','--sign','-',bundle],{stdio:'inherit'});
      execFileSync('/usr/bin/codesign',['--verify','--deep','--strict',bundle],{stdio:'inherit'});
    }

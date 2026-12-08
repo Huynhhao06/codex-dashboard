@@ -1,4 +1,4 @@
-# Codex Dashboard
+# Quản lí token Codex
 
 Ứng dụng quản lý ví token trên macOS và Windows. Người dùng mở ứng dụng, xem trạng thái Codex và mua token qua trình duyệt. Mã nguồn công khai dự kiến nằm trong thư mục này. [Giao thức và dữ liệu](PROTOCOL.md).
 
@@ -33,3 +33,7 @@ Chi tiết yêu cầu có Tóm tắt, Dữ liệu, Phản hồi và JSON, đọc
 ## 0.2.3
 
 Thêm `proxy-connector.cjs`: khi mở ứng dụng, tự kiểm tra tiến trình Proxy cục bộ (`127.0.0.1:8787/health`) và `~/.codex/config.toml`; tự tải Node runtime `v22.23.5` và `connector.mjs` được đối chiếu mã băm SHA-256 trước khi chạy, đồng thời sao lưu mã hóa khóa thiết bị (`signing-key-v2`) bằng `safeStorage` hệ điều hành để tắt/bật Proxy hoặc cài lại ứng dụng không làm mất liên kết thiết bị.
+
+## 0.2.4
+
+Đổi tên hiển thị thành Quản lí token Codex và dùng ảnh logo do chủ dự án cung cấp. Giữ nguyên bundle ID, tên kho mã hóa và thư mục dữ liệu Codex Dashboard để các khóa ký/liên kết đã có tiếp tục được sử dụng. Ảnh gốc nằm trong assets/logo-original.png; ICNS/ICO được chuyển đổi trực tiếp từ ảnh, không tạo lại nội dung.

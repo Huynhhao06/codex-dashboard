@@ -1,6 +1,9 @@
 'use strict';
-const {app,BrowserWindow,session,ipcMain,shell,dialog,safeStorage,clipboard}=require('electron');
+const {app,BrowserWindow,session,ipcMain,shell,dialog,safeStorage,clipboard,Menu}=require('electron');
 const {join}=require('node:path');
+const {productName}=require('./package.json');
+const {preserveAppIdentity}=require('./app-identity.cjs');
+preserveAppIdentity(app);
 const {pathToFileURL}=require('node:url');
 const fs=require('node:fs/promises');
 const {readProfile}=require('./codex-profile.cjs');
@@ -41,13 +44,18 @@ function inspect(){
   return pending;
 }
 function openWindow(){
-  window=new BrowserWindow({title:'Codex Dashboard',width:1250,height:830,minWidth:610,minHeight:540,
+  window=new BrowserWindow({title:productName,icon:join(__dirname,'assets','app-icon.png'),width:1250,height:830,minWidth:610,minHeight:540,
     webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true,webviewTag:false,preload:join(__dirname,'preload.cjs')}});
   window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   window.webContents.on('will-navigate',e=>e.preventDefault());
   window.removeMenu();window.loadFile(page);
 }
 if(!app.requestSingleInstanceLock()){app.quit();}else app.whenReady().then(()=>{
+  app.setAboutPanelOptions({applicationName:productName,applicationVersion:app.getVersion()});
+  if(process.platform==='darwin')Menu.setApplicationMenu(Menu.buildFromTemplate([
+    {label:productName,submenu:[{role:'about',label:'Giới thiệu '+productName},{type:'separator'},{role:'services'},{type:'separator'},{role:'hide',label:'Ẩn '+productName},{role:'hideOthers'},{role:'unhide'},{type:'separator'},{role:'quit',label:'Thoát '+productName}]},
+    {role:'editMenu'},{role:'viewMenu'},{role:'windowMenu'},
+  ]));
   session.defaultSession.setPermissionRequestHandler((_wc,_perm,done)=>done(false));
   const local=process.env.CODEX_WALLET_DEV_ORIGIN;
   const origin=!app.isPackaged && local && /^http:\/\/127\.0\.0\.1:\d+$/.test(local)?local:release.siteOrigin;

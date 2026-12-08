@@ -1,10 +1,10 @@
-# Codex Dashboard — Ứng dụng Quản lý Ví Token & Giao thức Minh bạch
+# Quản lí token Codex — Ứng dụng Quản lý Ví Token & Giao thức Minh bạch
 
-Kho mã nguồn **công khai** của ứng dụng **Codex Dashboard** (macOS & Windows) cùng giao diện web **Catalog / Nạp Token** (`1B = 10.000 ₫`).
+Kho mã nguồn **công khai** của ứng dụng **Quản lí token Codex** (macOS & Windows) cùng giao diện web **Catalog / Nạp Token** (`1B = 10.000 ₫`).
 
 Toàn bộ mã giao diện, bộ đọc thống kê nhật ký Codex cục bộ, logic đọc hạn mức từ tiến trình Codex chính thức trên máy, bộ tự kiểm tra/nối Proxy xác minh SHA-256, trình xác minh bản cập nhật ký số Ed25519 và giao thức HTTP trao đổi với máy chủ đều được công khai để người dùng tự kiểm chứng.
 
-## Tải ứng dụng đã đóng gói (`v0.2.3`)
+## Tải ứng dụng đã đóng gói (`v0.2.4`)
 
 - **macOS (Apple Silicon `arm64`)**: [Tải từ GitHub Releases](https://github.com/Huynhhao06/codex-dashboard/releases/latest/download/Codex-Dashboard-mac-arm64.zip) · [Tải từ Website](https://codex.huynhhao.site/tai/mac)
 - **Windows (`x64`)**: [Tải từ GitHub Releases](https://github.com/Huynhhao06/codex-dashboard/releases/latest/download/Codex-Dashboard-windows-x64.zip) · [Tải từ Website](https://codex.huynhhao.site/tai/windows)
