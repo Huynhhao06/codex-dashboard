@@ -12,19 +12,52 @@ const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = dirname(SCRIPT_DIR);
 
 const IMPORT_DLL_MAP = {
+  // KERNEL32.dll
   GetProcessHeap: 'KERNEL32.dll',
   HeapAlloc: 'KERNEL32.dll',
+  HeapFree: 'KERNEL32.dll',
   GetModuleFileNameW: 'KERNEL32.dll',
   GetCommandLineW: 'KERNEL32.dll',
+  GetEnvironmentVariableW: 'KERNEL32.dll',
+  SetEnvironmentVariableW: 'KERNEL32.dll',
   GetFileAttributesW: 'KERNEL32.dll',
+  CreateDirectoryW: 'KERNEL32.dll',
+  DeleteFileW: 'KERNEL32.dll',
+  RemoveDirectoryW: 'KERNEL32.dll',
+  MoveFileExW: 'KERNEL32.dll',
   FindFirstFileW: 'KERNEL32.dll',
   FindNextFileW: 'KERNEL32.dll',
   FindClose: 'KERNEL32.dll',
-  SetEnvironmentVariableW: 'KERNEL32.dll',
-  CreateProcessW: 'KERNEL32.dll',
+  CreateFileW: 'KERNEL32.dll',
+  GetFileSizeEx: 'KERNEL32.dll',
+  SetFilePointerEx: 'KERNEL32.dll',
+  ReadFile: 'KERNEL32.dll',
+  WriteFile: 'KERNEL32.dll',
   CloseHandle: 'KERNEL32.dll',
+  CreateMutexW: 'KERNEL32.dll',
+  WaitForSingleObject: 'KERNEL32.dll',
+  ReleaseMutex: 'KERNEL32.dll',
+  GetTickCount: 'KERNEL32.dll',
+  Sleep: 'KERNEL32.dll',
+  MultiByteToWideChar: 'KERNEL32.dll',
+  CreateProcessW: 'KERNEL32.dll',
   ExitProcess: 'KERNEL32.dll',
+  // USER32.dll
   MessageBoxW: 'USER32.dll',
+  CreateWindowExW: 'USER32.dll',
+  DestroyWindow: 'USER32.dll',
+  ShowWindow: 'USER32.dll',
+  UpdateWindow: 'USER32.dll',
+  PeekMessageW: 'USER32.dll',
+  TranslateMessage: 'USER32.dll',
+  DispatchMessageW: 'USER32.dll',
+  GetSystemMetrics: 'USER32.dll',
+  // SHELL32.dll
+  SHGetFolderPathW: 'SHELL32.dll',
+  // OLE32.dll
+  CoInitializeEx: 'OLE32.dll',
+  CoUninitialize: 'OLE32.dll',
+  CoCreateInstance: 'OLE32.dll',
 };
 
 const alignUp = (v, a) => (v + a - 1) & ~(a - 1);

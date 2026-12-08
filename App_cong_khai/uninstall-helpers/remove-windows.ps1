@@ -1,4 +1,4 @@
-$ErrorActionPreference='Stop'
+﻿$ErrorActionPreference='Stop'
 [Console]::OutputEncoding=[Text.Encoding]::UTF8
 Set-Location -LiteralPath ([IO.Path]::GetTempPath())
 $parentId=[int]$env:CODEX_UNINSTALL_PID
@@ -49,6 +49,15 @@ foreach($item in $targets){
  }
 }
 try { Remove-Item -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\CodexDashboard' -Recurse -Force -ErrorAction SilentlyContinue } catch {}
+foreach ($special in @('Desktop','Programs')) {
+ try {
+  $sdir=[Environment]::GetFolderPath($special)
+  if ($sdir) {
+   $lnk=Join-Path $sdir 'Quản lí token Codex.lnk'
+   if (Test-Path -LiteralPath $lnk) { Remove-Item -LiteralPath $lnk -Force -ErrorAction SilentlyContinue }
+  }
+ } catch {}
+}
 
 $helperDir=$env:CODEX_UNINSTALL_HELPER_DIR
 if($helperDir -and (Split-Path $helperDir -Leaf).StartsWith('codex-uninstall-') -and (Split-Path $helperDir -Parent).TrimEnd('\') -eq ([IO.Path]::GetTempPath()).TrimEnd('\')){

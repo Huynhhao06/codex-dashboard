@@ -57,12 +57,22 @@ async function atomicWriteJson(filePath,value){
  const tmp=filePath+'.'+randomUUID();
  await rawFs.writeFile(tmp,JSON.stringify(value,null,2)+'\n',{mode:0o600,flag:'wx'});
  try{
-  await rawFs.rename(tmp,filePath);
- }catch(e){
-  await rawFs.unlink(filePath).catch(()=>{});
-  await rawFs.rename(tmp,filePath);
+  await renameWithRetry(tmp,filePath,{replace:true});
  }finally{
   await rawFs.unlink(tmp).catch(()=>{});
+ }
+}
+
+async function renameWithRetry(from,to,{retries=25,delayMs=250,replace=false}={}){
+ for(let i=0;;i++){
+  try{
+   if(replace)await rawFs.unlink(to).catch(()=>{});
+   await rawFs.rename(from,to);
+   return;
+  }catch(e){
+   if(i>=retries||!['EPERM','EACCES','EBUSY','ENOTEMPTY'].includes(e?.code))throw e;
+   await new Promise(r=>setTimeout(r,delayMs));
+  }
  }
 }
 
@@ -149,8 +159,8 @@ function appInstaller({platform=process.platform,resourcesPath,executablePath,us
    if(path.resolve(targetAppDir)===path.resolve(winLayout.currentAppDir)){
     throw Error('Phiên bản đích trùng với thư mục đang chạy.');
    }
-   await rawFs.rm(targetAppDir,{recursive:true,force:true}).catch(()=>{});
-   await rawFs.rename(stagedPayload,targetAppDir);
+   await rawFs.rm(targetAppDir,{recursive:true,force:true,maxRetries:15,retryDelay:200}).catch(()=>{});
+   await renameWithRetry(stagedPayload,targetAppDir);
 
    // Best-effort refresh of unlocked root Stub Launcher & 300B compat shim when archive is side-by-side
    if(hasNested&&winLayout.sideBySide){
@@ -160,9 +170,8 @@ function appInstaller({platform=process.platform,resourcesPath,executablePath,us
      const rootStub=path.join(destination,winLayout.exeName);
      const tmpStub=rootStub+'.next-'+randomUUID().slice(0,8);
      try{
-      await rawFs.rename(incomingStub,tmpStub);
-      await rawFs.unlink(rootStub).catch(()=>{});
-      await rawFs.rename(tmpStub,rootStub);
+      await renameWithRetry(incomingStub,tmpStub);
+      await renameWithRetry(tmpStub,rootStub,{retries:10,delayMs:200,replace:true});
      }catch{
       await rawFs.unlink(tmpStub).catch(()=>{});
      }
@@ -174,8 +183,7 @@ function appInstaller({platform=process.platform,resourcesPath,executablePath,us
      await rawFs.mkdir(rootResDir,{recursive:true}).catch(()=>{});
      const dstAsar=path.join(rootResDir,'app.asar');
      try{
-      await rawFs.unlink(dstAsar).catch(()=>{});
-      await rawFs.rename(incomingRootAsar,dstAsar);
+      await renameWithRetry(incomingRootAsar,dstAsar,{retries:10,delayMs:200,replace:true});
      }catch{}
     }
    }
@@ -192,7 +200,7 @@ function appInstaller({platform=process.platform,resourcesPath,executablePath,us
    };
    return prepared;
   }finally{
-   await rawFs.rm(stageJob,{recursive:true,force:true}).catch(()=>{});
+   await rawFs.rm(stageJob,{recursive:true,force:true,maxRetries:15,retryDelay:200}).catch(()=>{});
   }
  }
 

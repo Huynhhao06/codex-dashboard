@@ -288,3 +288,106 @@ test('Windows app-icon.ico contains all 9 multi-DPI DIB/PNG frames (16..256) so 
  }
  assert.deepEqual(sizes,[16,20,24,32,40,48,64,128,256]);
 });
+
+test('Single-File Windows EXE (CODEX_SFX_V1) unpacks 100% bit-exact via native C sfx_inflate_stream engine and imports SHELL32/OLE32 for Desktop icon',{skip:process.platform!=='darwin'},async t=>{
+ const root=await temp(t);
+ const stubExe=path.join(root,'stub.exe');
+ const {buildWindowsStubLauncher}=await import('../scripts/build-win-launcher.mjs');
+ await buildWindowsStubLauncher({outFile:stubExe,version:'0.2.24'});
+ const dump=execFileSync('/Library/Developer/CommandLineTools/usr/bin/llvm-objdump',['-p',stubExe],{encoding:'utf8'});
+ assert.match(dump,/DLL Name: SHELL32\.dll/);
+ assert.match(dump,/SHGetFolderPathW/);
+ assert.match(dump,/DLL Name: OLE32\.dll/);
+ assert.match(dump,/CoCreateInstance/);
+
+ // Build a real CODEX_SFX_V1 Single-EXE and unpack it with the compiled C inflate_sfx.h engine!
+ const stubBytes=await fs.readFile(stubExe);
+ const files=[
+  ['current.json',Buffer.from('{"version":"0.2.24"}\n')],
+  ['app-0.2.24/Quản lí token Codex.exe',Buffer.from('electron-binary-payload-'.repeat(4096))],
+  ['app-0.2.24/resources/app.asar',Buffer.from('asar-archive-content-'.repeat(2048))],
+  ['app-0.2.24/empty.dat',Buffer.alloc(0)],
+ ];
+ const payloadChunks=[];
+ for(const [rel,raw] of files){
+  const relBuf=Buffer.from(rel.normalize('NFC'),'utf8');
+  const method=raw.length===0?0:8;
+  const comp=method===8?zlib.deflateRawSync(raw,{level:6}):raw;
+  const crc=raw.length===0?0:(zlib.crc32(raw)>>>0);
+  const hdr=Buffer.alloc(4+relBuf.length+24);
+  hdr.writeUInt32LE(relBuf.length,0);
+  relBuf.copy(hdr,4);
+  const off=4+relBuf.length;
+  hdr.writeUInt32LE(method,off);
+  hdr.writeUInt32LE(crc,off+4);
+  hdr.writeBigUInt64LE(BigInt(comp.length),off+8);
+  hdr.writeBigUInt64LE(BigInt(raw.length),off+16);
+  payloadChunks.push(hdr,comp);
+ }
+ const payloadBuf=Buffer.concat(payloadChunks);
+ const trailer=Buffer.alloc(64,0);
+ trailer.write('CODEX_SFX_V1',0,'ascii');
+ trailer.write('0.2.24',16,'ascii');
+ trailer.writeBigUInt64LE(BigInt(stubBytes.length),32);
+ trailer.writeBigUInt64LE(BigInt(stubBytes.length),40);
+ trailer.writeBigUInt64LE(BigInt(payloadBuf.length),48);
+ trailer.writeUInt32LE(files.length,56);
+ trailer.writeUInt32LE(zlib.crc32(trailer.subarray(0,60))>>>0,60);
+
+ const singleExe=path.join(root,'Quản lí token Codex.exe');
+ await fs.writeFile(singleExe,Buffer.concat([stubBytes,payloadBuf,trailer]));
+
+ // Compile portable C verifier using native/inflate_sfx.h
+ const cSrc=`
+  #include <stdio.h>
+  #include <stdlib.h>
+  #include <string.h>
+  #include "${path.join(__dirname,'../native/inflate_sfx.h').replace(/\\\\/g,'/')}"
+  typedef struct { FILE *f; } rctx_t;
+  static int rcb(void *vp, u8 *dst, u32 want) {
+    rctx_t *r = (rctx_t *)vp;
+    return (int)fread(dst, 1, want, r->f);
+  }
+  typedef struct { u32 *tbl; u32 crc; u64 total; } wctx_t;
+  static int wcb(void *vp, const u8 *data, u32 len) {
+    wctx_t *w = (wctx_t *)vp;
+    w->crc = sfx_crc32_update(w->tbl, w->crc, data, len);
+    w->total += len;
+    return 0;
+  }
+  int main(int argc, char **argv) {
+    if (argc != 2) return 2;
+    u32 tbl[256]; sfx_crc32_init(tbl);
+    FILE *f = fopen(argv[1], "rb");
+    fseek(f, -64, SEEK_END);
+    codex_sfx_trailer tr;
+    if (fread(&tr, 1, 64, f) != 64) return 3;
+    if (memcmp(tr.magic, "CODEX_SFX_V1", 12) != 0) return 4;
+    if (sfx_crc32_update(tbl, 0, (const u8 *)&tr, 60) != tr.trailer_crc32) return 5;
+    fseek(f, (long)tr.payload_offset, SEEK_SET);
+    u8 *inbuf = malloc(SFX_INBUF_SIZE), *dict = malloc(SFX_DICT_SIZE);
+    for (u32 i = 0; i < tr.file_count; i++) {
+      u32 plen = 0; if (fread(&plen, 4, 1, f) != 1) return 6;
+      char pbuf[1024]; if (fread(pbuf, 1, plen, f) != plen) return 7; pbuf[plen] = 0;
+      u32 method = 0, crc = 0; u64 csz = 0, usz = 0;
+      if (fread(&method, 4, 1, f) != 1 || fread(&crc, 4, 1, f) != 1 || fread(&csz, 8, 1, f) != 1 || fread(&usz, 8, 1, f) != 1) return 8;
+      wctx_t wc = { tbl, 0, 0 };
+      if (method == 0) {
+        if (csz != 0 || usz != 0 || crc != 0) return 9;
+      } else {
+        rctx_t rc = { f };
+        if (sfx_inflate_stream(rcb, &rc, csz, usz, inbuf, dict, wcb, &wc) != 0) return 10;
+        if (wc.crc != crc || wc.total != usz) return 11;
+      }
+      printf("OK:%s:%llu\\n", pbuf, (unsigned long long)usz);
+    }
+    return 0;
+  }
+ `;
+ const cPath=path.join(root,'verify_sfx.c'),binPath=path.join(root,'verify_sfx');
+ await fs.writeFile(cPath,cSrc);
+ execFileSync('/usr/bin/clang',['-O2','-Wall','-Wextra','-Werror',cPath,'-o',binPath]);
+ const verifyOut=execFileSync(binPath,[singleExe],{encoding:'utf8'}).trim().split('\n');
+ assert.equal(verifyOut.length,4);
+ assert.equal(verifyOut[1],'OK:app-0.2.24/Quản lí token Codex.exe:'+('electron-binary-payload-'.length*4096));
+});

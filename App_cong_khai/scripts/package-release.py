@@ -4,10 +4,12 @@ import hashlib
 import json
 import os
 import re
+import struct
 import subprocess
 import time
 import unicodedata
 import zipfile
+import zlib
 
 APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIST_DIR = os.path.join(APP_DIR, 'dist')
@@ -54,6 +56,81 @@ def build_windows_utf8_zip(src_dir: str, out_zip: str) -> None:
             assert bool(info.flag_bits & 0x800), f'Missing UTF-8 bit 11 on {info.filename}'
 
 
+def build_windows_single_exe(win_dir: str, stub_exe: str, version: str, out_exe: str) -> None:
+    """Packs the entire Windows Side-by-Side runtime directly into a single standalone .exe (CODEX_SFX_V1 PE overlay)."""
+    stub_bytes = open(stub_exe, 'rb').read()
+    stub_size = len(stub_bytes)
+    assert stub_size >= 16384 and stub_bytes[:2] == b'MZ', 'Invalid Win32 PE32+ stub binary'
+    stub_basename = os.path.basename(stub_exe)
+
+    if os.path.exists(out_exe):
+        os.remove(out_exe)
+
+    file_count = 0
+    payload_size = 0
+    with open(out_exe, 'wb') as out_f:
+        out_f.write(stub_bytes)
+        for root, dirs, files in os.walk(win_dir):
+            dirs[:] = sorted(d for d in dirs if not d.startswith('._') and d != '__MACOSX')
+            files = sorted(f for f in files if not f.startswith('._') and f != '.DS_Store')
+            for fname in files:
+                full_path = os.path.join(root, fname)
+                if os.path.abspath(full_path) == os.path.abspath(stub_exe):
+                    # Stub prefix [0..stub_size) is already the executable header itself!
+                    continue
+                rel_path = unicodedata.normalize('NFC', os.path.relpath(full_path, win_dir).replace(os.sep, '/'))
+                rel_utf8 = rel_path.encode('utf-8')
+                uncomp_size = os.path.getsize(full_path)
+
+                if uncomp_size == 0:
+                    method = 0
+                    crc = 0
+                    comp_chunks = []
+                    comp_size = 0
+                else:
+                    method = 8
+                    crc = 0
+                    compressor = zlib.compressobj(level=6, method=zlib.DEFLATED, wbits=-15)
+                    comp_chunks = []
+                    comp_size = 0
+                    with open(full_path, 'rb') as src_f:
+                        while True:
+                            chunk = src_f.read(1024 * 1024)
+                            if not chunk:
+                                break
+                            crc = zlib.crc32(chunk, crc)
+                            cpart = compressor.compress(chunk)
+                            if cpart:
+                                comp_chunks.append(cpart)
+                                comp_size += len(cpart)
+                    tail = compressor.flush()
+                    if tail:
+                        comp_chunks.append(tail)
+                        comp_size += len(tail)
+                    crc &= 0xFFFFFFFF
+
+                entry_hdr = struct.pack('<I', len(rel_utf8)) + rel_utf8 + struct.pack('<IIQQ', method, crc, comp_size, uncomp_size)
+                out_f.write(entry_hdr)
+                payload_size += len(entry_hdr)
+                for cpart in comp_chunks:
+                    out_f.write(cpart)
+                payload_size += comp_size
+                file_count += 1
+
+        magic = b'CODEX_SFX_V1\x00\x00\x00\x00'
+        ver_bytes = version.encode('ascii')
+        assert len(ver_bytes) < 16
+        ver_padded = ver_bytes.ljust(16, b'\x00')
+        trailer_body = struct.pack('<16s16sQQQI', magic, ver_padded, stub_size, stub_size, payload_size, file_count)
+        assert len(trailer_body) == 60
+        trailer_crc = zlib.crc32(trailer_body) & 0xFFFFFFFF
+        out_f.write(trailer_body + struct.pack('<I', trailer_crc))
+
+    total_written = os.path.getsize(out_exe)
+    assert total_written == stub_size + payload_size + 64, 'Single-EXE trailer size invariant failed'
+    print(f'Built Single-File Windows EXE: {out_exe} ({total_written} bytes, {file_count} embedded files, stub={stub_size}B)')
+
+
 def main() -> None:
     pkg = json.load(open(os.path.join(APP_DIR, 'package.json'), 'r', encoding='utf-8'))
     version = pkg['version']
@@ -83,16 +160,18 @@ def main() -> None:
 
     mac_zip = os.path.join(DIST_DIR, 'Codex-Dashboard-mac-arm64.zip')
     win_zip = os.path.join(DIST_DIR, 'Codex-Dashboard-windows-x64.zip')
+    win_exe = os.path.join(DIST_DIR, 'Codex-Dashboard-windows-x64.exe')
     if os.path.exists(mac_zip):
         os.remove(mac_zip)
 
     subprocess.check_call(['/usr/bin/ditto', '-c', '-k', '--sequesterRsrc', '--keepParent', mac_app, mac_zip])
     build_windows_utf8_zip(win_dir, win_zip)
+    build_windows_single_exe(win_dir, win_stub_exe, version, win_exe)
 
     subprocess.check_call(['node', os.path.join(APP_DIR, 'scripts', 'sign-update.cjs')], cwd=APP_DIR)
 
     files_meta = []
-    for name in ['Codex-Dashboard-mac-arm64.zip', 'Codex-Dashboard-windows-x64.zip']:
+    for name in ['Codex-Dashboard-mac-arm64.zip', 'Codex-Dashboard-windows-x64.zip', 'Codex-Dashboard-windows-x64.exe']:
         p = os.path.join(DIST_DIR, name)
         b = open(p, 'rb').read()
         files_meta.append({
