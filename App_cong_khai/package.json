@@ -1,9 +1,9 @@
 {
-  "name": "codex-device-dashboard",
-  "productName": "Quản lí token Codex",
+  "name": "codex-dashboard-standalone",
+  "productName": "Codex Dashboard Standalone",
   "version": "0.2.11",
   "private": true,
-  "description": "Dashboard thiết bị và hạn mức Codex",
+  "description": "Biểu đồ và nhật ký Codex cục bộ",
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
