@@ -32,7 +32,7 @@ int main(int argc,const char *argv[]){@autoreleasepool{
  if(![[NSFileManager defaultManager]moveItemAtURL:u toURL:destination error:&err])return 10;
  if(!save(destination,state))return 11;
  if([mode isEqual:@"recover"])return 0;
- NSWorkspaceOpenConfiguration *config=[NSWorkspaceOpenConfiguration configuration];config.arguments=@[@"--uninstall"];config.activates=YES;
+ NSWorkspaceOpenConfiguration *config=[NSWorkspaceOpenConfiguration configuration];config.arguments=@[@"--uninstall"];config.activates=YES;config.createsNewApplicationInstance=YES;
  __block BOOL done=NO;__block int result=0;
  [[NSWorkspace sharedWorkspace]openApplicationAtURL:destination configuration:config completionHandler:^(NSRunningApplication *app,NSError *error){result=error?12:0;done=YES;}];
  NSDate *deadline=[NSDate dateWithTimeIntervalSinceNow:15];while(!done&&[deadline timeIntervalSinceNow]>0)[[NSRunLoop currentRunLoop]runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.05]];
