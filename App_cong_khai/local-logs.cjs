@@ -97,16 +97,10 @@ class LocalLogs{
   const recent=this.rows.filter(r=>Date.parse(r.at)>=from&&Date.parse(r.at)<to),totals={},buckets=Array(60).fill(0);
   for(const k of FIELDS){const values=recent.map(r=>r.usage[k]);totals[k]=values.length&&values.every(v=>v!==null)?values.reduce((a,b)=>a+b,0):null;}
   if(to>from)for(const r of recent)buckets[Math.min(59,Math.floor((Date.parse(r.at)-from)*60/(to-from)))]+=r.usage.total_tokens;
-  const term=String(q.search||'').slice(0,160).toLocaleLowerCase('vi');
-  const listing=Number.isFinite(q.selectionFrom)&&Number.isFinite(q.selectionTo)&&q.selectionTo>q.selectionFrom?this.rows.filter(r=>Date.parse(r.at)>=q.selectionFrom&&Date.parse(r.at)<q.selectionTo):this.rows;
-  const searched=listing.filter(r=>[r.id,r.model,r.effort,r.at].join(' ').toLocaleLowerCase('vi').includes(term));
-  const complete=r=>FIELDS.every(k=>r.usage[k]!==null);
-  const filters={all:searched.length,complete:searched.filter(complete).length,partial:searched.filter(r=>!complete(r)).length};
-  const matches=searched.filter(r=>q.filter==='complete'?complete(r):q.filter==='partial'?!complete(r):true);
   const requests=new Map(recent.map(row=>[row.id,{at:Date.parse(row.at),result:'unknown'}]));
   const byResponse=new Map(recent.map(row=>[row.id,row])),byTurn=new Map();
   for(const row of recent){if(!row.turn)continue;const rows=byTurn.get(row.turn)||[];rows.push({row,at:Date.parse(row.at)});byTurn.set(row.turn,rows);}
-  function preceding(turn,at){const rows=byTurn.get(turn)||[];let lo=0,hi=rows.length;while(lo<hi){const mid=(lo+hi)>>>1;if(rows[mid].at>at)lo=mid+1;else hi=mid;}return rows[lo]?.row;}
+  function preceding(turn,at){const rows=byTurn.get(turn)||[];let lo=0,hi=rows.length;while(lo<hi){const mid=(lo+hi)>>>1;if(rows[mid].at>at)lo=mid+1;else hi=mid;}return lo<rows.length && rows[lo].at<=at ? rows[lo].row : null;}
   const terminals=new Map();for(const st of this.files.values())for(const e of st.terminals)terminals.set(e.id,e);
   for(const e of [...terminals.values()].sort((a,b)=>a.at-b.at)){
    if(e.at<from||e.at>=to)continue;
@@ -115,6 +109,23 @@ class LocalLogs{
   }
   const series={success:Array(60).fill(0),error:Array(60).fill(0),unknown:Array(60).fill(0)};
   if(to>from)for(const e of requests.values())series[e.result][Math.min(59,Math.floor((e.at-from)*60/(to-from)))]++;
+  const journalRows = q.journal ? [...requests.entries()].map(([id,event])=>{
+    const row=byResponse.get(id);
+    return {...(row||{id,usage:{},source:'local-event'}),at:new Date(event.at).toISOString(),result:event.result};
+  }).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at)||b.id.localeCompare(a.id)) : this.rows;
+  const dismissed=new Set(q.dismissed||[]);
+  const listing=journalRows.filter(row=>!dismissed.has(row.id) &&
+    (!Number.isFinite(q.selectionFrom) || Date.parse(row.at)>=q.selectionFrom && Date.parse(row.at)<q.selectionTo));
+  const needle=String(q.search||'').toLowerCase();
+  const searched=listing.filter(row=>row.id.toLowerCase().includes(needle));
+  const complete=row=>FIELDS.every(k=>row.usage[k]!=null);
+  const filters={all:searched.length,complete:searched.filter(complete).length,partial:searched.filter(row=>!complete(row)).length,
+    success:searched.filter(row=>row.result==='success').length,error:searched.filter(row=>row.result==='error').length};
+  const matches=searched.filter(row=>{
+    if(q.filter==='complete')return complete(row);
+    if(q.filter==='partial')return !complete(row);
+    return !['success','error'].includes(q.filter)||row.result===q.filter;
+  });
   const allTimeTotal=this.rows.length?this.rows.reduce((n,r)=>n+r.usage.total_tokens,0):null;
   const offset=Number.isSafeInteger(q.offset)&&q.offset>=0?q.offset:0;
   return {totals,buckets,series,requestCount:requests.size,errorBuckets,errorCount:failures.size,filters,allTimeTotal,latest:recent[0]||null,count:recent.length,rows:matches.slice(offset,offset+100),matched:matches.length,total:this.rows.length,files:this.files.size,errors:this.errors,malformed:[...this.files.values()].reduce((n,s)=>n+s.malformed,0),checkedAt:this.lastScan};

@@ -62,3 +62,9 @@ Bộ đọc hồ sơ chỉ chiếu service_tier từ config/read thành tốc đ
 ## 0.2.10
 
 localLogs nhận thêm selectionFrom/selectionTo (mili giây) để lọc nhật ký theo ô biểu đồ được chọn, dùng khoảng nửa mở [từ, đến). Số liệu toàn biểu đồ và tổng token không đổi vì lọc này. Đây là xử lý local, không gửi dữ liệu mới lên máy chủ.
+
+## Nhật ký 0.2.11
+
+Khi có phiên Dashboard của ứng dụng, biểu đồ và bảng đọc cùng API `/api/overview` và cùng nguồn đầu tiên trong `/api/me` như website. Bộ lọc thời gian, kết quả, cụm tìm kiếm và số trang được gửi đến máy chủ Dashboard. Phiên Dashboard chỉ được dùng trong tiến trình chính. App tiếp tục đọc log Codex tại máy cho thống kê token và dùng nhật ký cục bộ khi chưa có phiên Dashboard. Khi máy chủ trả lỗi, app hiển thị lỗi tải dữ liệu.
+
+Dọn nhật ký lưu mã yêu cầu đã xóa khỏi danh sách trong `journal-view.sqlite` của app, theo tài khoản và nguồn. Xóa từng dòng và dọn cả khoảng đều cần xác nhận. Việc dọn không xóa lịch sử hội thoại, mẫu thống kê trên máy chủ hoặc số dư ví. Biểu đồ vẫn phản ánh lịch sử yêu cầu thực tế. Số đếm trên màn hình được rút gọn, có số nguyên đầy đủ khi rê chuột.

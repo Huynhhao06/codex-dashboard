@@ -603,7 +603,26 @@ function proxyConnector({
     return inspect();
   }
 
+  async function journalSession(){
+    const {portalCookie}=await loadVault();
+    if(!portalCookie || !isAllowedOrigin(origin))return null;
+    const get=async(path)=>{
+      const res=await fetcher(new URL(path,origin),{headers:{Cookie:portalCookie},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000)});
+      if(!res.ok)throw Error('Không đọc được nhật ký Dashboard (HTTP '+res.status+').');
+      return res.json();
+    };
+    const member=await get('/api/me');
+    if(!member.account?.id)return null;
+    const source=member.sources?.[0]?.id || 'cloud';
+    return {
+      source,scope:JSON.stringify([member.account.id,source]),
+      overview:params=>get('/api/overview?'+params),
+      response:id=>get('/api/journal/response?'+new URLSearchParams({source,request:id}))
+    };
+  }
+
   return {
+    journalSession,
     inspect,
     connect,
     disconnect,

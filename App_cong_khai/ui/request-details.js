@@ -16,13 +16,38 @@
   }
   group.append(dl);parent.append(group);
  }
- function open(record){
+ function open(record,scope){
   const current=++sequence,drawer=el('log-drawer'),dest=el('journal-details');dest.replaceChildren();
   const section=create('section',null,'request-detail'),hero=create('div',null,'request-hero'),top=create('div',null,'request-hero-top');
   top.append(create('span','Mã yêu cầu'));hero.append(top,create('h3',record.id),create('time',new Date(record.at).toLocaleString('vi-VN')));
   const stats=create('dl',null,'request-metrics');stats.setAttribute('aria-label','Số liệu token');
   for(const [name,key] of [['Tổng token','total_tokens'],['Đầu vào','input_tokens'],['Lưu đệm','cached_input_tokens'],['Đầu ra','output_tokens']]){const item=create('div');item.append(create('dt',name),create('dd',number(record.usage[key])));stats.append(item);}
   section.append(hero,stats);
+  if(record.source==='portal'||record.source==='local-event'){
+   const result={success:'Thành công',error:'Lỗi'};
+   fields(section,'Thông tin xử lý',[
+    ['Kết quả',result[record.result]||'—'],['HTTP',record.http],['Thời gian xử lý',record.duration==null?'—':record.duration+' ms'],
+    ['Mô hình',record.model],['Token suy luận',number(record.usage.reasoning_output_tokens)]
+   ]);
+   if(record.hasPreview){
+    const response=create('details'),label=create('summary','Phản hồi'),content=create('pre','');
+    response.append(label,content);section.append(response);
+    response.ontoggle=async()=>{
+     if(!response.open||content.textContent)return;
+     content.textContent='Đang tải…';
+     try{
+      const text=await window.desktop.journalResponse({id:record.id,scope});
+      if(current===sequence)content.textContent=text||'Phản hồi đã hết hạn.';
+     }catch{if(current===sequence)content.textContent='Chưa tải được phản hồi.';}
+    };
+   }
+   const exportButton=create('button','Xuất JSON','request-export');
+   exportButton.type='button';exportButton.dataset.action='neutral';
+   exportButton.onclick=async()=>{try{await window.desktop.exportPageRow({id:record.id,scope});}catch(e){notify(e.message,'error');}};
+   section.append(exportButton);dest.append(section);if(!drawer.open)drawer.showModal();dest.scrollTop=0;
+   return;
+  }
+
   const tablist=create('div',null,'detail-tabs'),panels=[],buttons=[],loaded=new Set();tablist.setAttribute('role','tablist');tablist.setAttribute('aria-label','Nội dung yêu cầu');
   function select(i){buttons.forEach((b,j)=>{b.setAttribute('aria-selected',String(i===j));b.tabIndex=i===j?0:-1;panels[j].hidden=i!==j;});if(i&&!loaded.has(i)){loaded.add(i);void load(i);}}
   for(const [i,name] of ['Tóm tắt','Dữ liệu','Phản hồi','JSON'].entries()){
@@ -37,7 +62,7 @@
    ['Nguồn số liệu',record.source==='token_usage_record'?'Bản ghi token Codex':'Chênh lệch bộ đếm Codex']]);
   const summary=create('div');panels[0].append(summary);
   const exportButton=create('button','Xuất đầy đủ JSON','request-export');exportButton.type='button';exportButton.dataset.action='neutral';
-  exportButton.onclick=async()=>{exportButton.disabled=true;try{await window.desktop.exportRequest(record.id);}catch{el('notice').textContent='Không xuất được chi tiết yêu cầu.';}finally{exportButton.disabled=false;}};
+  exportButton.onclick=async()=>{exportButton.disabled=true;try{await window.desktop.exportRequest(record.id);}catch{notify('Không xuất được chi tiết yêu cầu.','error');}finally{exportButton.disabled=false;}};
   section.append(exportButton);
   function applySummary(result){
    if(current!==sequence)return;

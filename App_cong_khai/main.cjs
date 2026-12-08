@@ -126,9 +126,78 @@ if(!app.requestSingleInstanceLock()){app.quit();}else app.whenReady().then(async
   bind('disconnectProxy',async()=>{await proxy.disconnect();return inspect();});
   bind('activateProxyKey',async key=>{await proxy.activateKey(key);return inspect();},1);
   bind('openWebDashboard',()=>shell.openExternal(new URL('/Dashboard',origin).href));
-  bind('localLogs',query=>{
-    if(!query||typeof query!=='object'||Array.isArray(query))throw Error('Khoảng thời gian không hợp lệ.');
-    return localLogs({from:Number(query.from),to:Number(query.to),search:String(query.search||'').slice(0,160),offset:Number(query.offset)||0,filter:['complete','partial'].includes(query.filter)?query.filter:'all',selectionFrom:Number.isFinite(query.selectionFrom)?query.selectionFrom:undefined,selectionTo:Number.isFinite(query.selectionTo)?query.selectionTo:undefined});
+  const {journalStore,portalReport}=require('./journal-report.cjs');
+  const journalMasks=journalStore(join(app.getPath('userData'),'journal-view.sqlite'));
+  let lastJournalPage,lastJournalQuery;
+  async function report(input){
+    if(!input || !Number.isFinite(input.from)||!Number.isFinite(input.to))throw Error('Khoảng thời gian không hợp lệ.');
+    const query={
+      from:input.from,to:input.to,pinned:input.pinned===true,mode:['day','hour'].includes(input.mode)?input.mode:'now',
+      offset:Math.min(10000000,Math.max(0,Math.floor((Number(input.offset)||0)/100)*100)),
+      search:String(input.search||'').trim().slice(0,128),filter:['success','error'].includes(input.filter)?input.filter:'all',
+      slot:Number.isInteger(input.slot)&&input.slot>=0&&input.slot<60?input.slot:null,
+      selectionFrom:input.selectionFrom,selectionTo:input.selectionTo,journal:true
+    };
+    const session=query.to>query.from?await proxy.journalSession():null;
+    const localQuery={...query,dismissed:session?[]:journalMasks.list('local',query.from,query.to).map(row=>row.id)};
+    const [local,remote]=await Promise.all([localLogs(localQuery),session?portalReport(session,query,journalMasks):null]);
+    return {...local,scope:'local',from:query.from,to:query.to,...remote};
+  }
+  let reportRevision=0;
+  bind('localLogs',async query=>{
+    const revision=++reportRevision;
+    const data=await report(query);
+    if(revision===reportRevision){lastJournalPage=data;lastJournalQuery={...query};}
+    return data;
+  },1);
+  async function walkJournal(query,first,visit){
+    const base={...query,from:first.from,to:first.to,pinned:true};
+    for(let offset=0;;offset+=100){
+      const page=await report({...base,offset});
+      if(page.scope!==first.scope)throw Error('Tài khoản đã thay đổi.');
+      visit(page.rows);
+      if(offset+page.rows.length>=page.matched||page.rows.length<100)break;
+    }
+  }
+  bind('cleanJournal',async scope=>{
+    const first=lastJournalPage,query=lastJournalQuery;
+    if(!first||scope!==first.scope||!first.matched)return false;
+    const answer=await dialog.showMessageBox(window,{type:'warning',message:'Dọn nhật ký trong khoảng đã chọn?',
+      detail:'Các yêu cầu khớp bộ lọc trên tất cả các trang sẽ được xóa khỏi nhật ký của app trên máy này. Lịch sử Codex và số dư token vẫn được giữ.',
+      buttons:['Huỷ','Dọn nhật ký'],defaultId:0,cancelId:0,noLink:true});
+    if(answer.response!==1)return false;
+    const rows=[];
+    await walkJournal(query,first,batch=>{for(const {id,at,result} of batch)rows.push({id,at,result});});
+    journalMasks.remove(scope,rows);
+    return true;
+  },1);
+  bind('copyRequest',id=>{
+    if(!lastJournalPage?.rows.some(row=>row.id===id))throw Error('Chọn lại yêu cầu.');
+    clipboard.writeText(id);
+  },1);
+  bind('journalResponse',async input=>{
+    const row=lastJournalPage?.scope===input?.scope && lastJournalPage.rows.find(item=>item.id===input.id);
+    if(!row?.hasPreview || row.source!=='portal')return null;
+    const session=await proxy.journalSession();
+    if(!session||session.scope!==input.scope)throw Error('Tài khoản đã thay đổi.');
+    const response=await session.response(row.id);
+    return response.status==='available'?require('./request-detail.cjs').redact(response.content):null;
+  },1);
+  bind('exportPageRow',async input=>{
+    const row=lastJournalPage?.scope===input?.scope && lastJournalPage.rows.find(r=>r.id===input.id);
+    if(!row)throw Error('Chọn lại yêu cầu.');
+    const out=await dialog.showSaveDialog(window,{defaultPath:'Chi_tiet_yeu_cau.json',filters:[{name:'JSON',extensions:['json']}]});
+    if(out.canceled)return false;
+    await fs.writeFile(out.filePath,JSON.stringify(row,null,2),{mode:0o600});return true;
+  },1);
+  bind('dismissLogs',async input=>{
+    if(!Array.isArray(input?.ids)||!input.ids.length||input.ids.length>100||input.scope!==lastJournalPage?.scope)throw Error('Chọn lại các dòng trên trang.');
+    const ids=new Set(input.ids),rows=lastJournalPage.rows.filter(row=>ids.has(row.id));
+    if(rows.length!==ids.size)throw Error('Trang nhật ký đã thay đổi. Vui lòng chọn lại.');
+    const answer=await dialog.showMessageBox(window,{type:'warning',message:'Xóa '+rows.length+' yêu cầu khỏi nhật ký của app trên máy này?',detail:'Lịch sử hội thoại Codex và số dư token vẫn được giữ.',buttons:['Huỷ','Xóa'],defaultId:0,cancelId:0,noLink:true});
+    if(answer.response!==1)return false;
+    journalMasks.remove(input.scope,rows);
+    return true;
   },1);
   registerRequestDetails({bind,localLogs,dialog,getWindow:()=>window});
   bind('login',()=>wallet.login());
@@ -153,7 +222,10 @@ if(!app.requestSingleInstanceLock()){app.quit();}else app.whenReady().then(async
   bind('exportLog',async()=>{
     const out=await dialog.showSaveDialog(window,{defaultPath:'Nhat_ky_Codex_local.json',filters:[{name:'JSON',extensions:['json']}]});
     if(out.canceled)return false;
-    await fs.writeFile(out.filePath,JSON.stringify({source:'Codex local logs',requests:await localLogs({},true),connectionHistory:history},null,2));return true;
+    if(!lastJournalQuery||!lastJournalPage)throw Error('Chưa có dữ liệu nhật ký.');
+    const first=lastJournalPage,requests=[];
+    await walkJournal(lastJournalQuery,first,batch=>requests.push(...batch));
+    await fs.writeFile(out.filePath,JSON.stringify({from:first.from,to:first.to,requests},null,2),{mode:0o600});return true;
   });
   openWindow();
   window.webContents.once('did-finish-load',async()=>{

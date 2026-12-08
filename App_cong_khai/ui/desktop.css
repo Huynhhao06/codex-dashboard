@@ -30,13 +30,14 @@
 @media(prefers-reduced-motion:reduce){.field-popup{animation:none}}
 @media(max-width:640px){#private-settings .account-facts,#log-facts{grid-template-columns:minmax(7rem,1fr) minmax(0,1.5fr)}}
 
-/* Scoped compact navigation trigger: the global button reset must not erase its inset. */
-@media(max-width:700px),(pointer:coarse) and (max-width:1024px) and (max-height:600px){
- .desk-page #nav-toggle{display:inline-flex;min-height:40px;padding:8px 12px;margin:0 4px 4px 0;gap:12px;border:2px solid var(--neo-ink);border-radius:var(--neo-radius);background:var(--neo-paper);color:var(--neo-ink);font:700 .95rem/1.4 var(--neo-sans);box-shadow:4px 4px 0 var(--neo-ink);white-space:nowrap;translate:0 0}
- .desk-page #nav-toggle:active{translate:4px 4px;box-shadow:none}
- .desk-page #nav-toggle:focus-visible{outline:2px solid var(--neo-ink);outline-offset:4px}
- .desk-page #nav-toggle::after{flex:none;margin-inline-start:4px}
-}
+/* Compact navigation inherits the Dashboard trigger and its focus ring. */
+.desk-page #nav-toggle{background:transparent;border:0;box-shadow:none;translate:none}
+.desk-page #desk #nav-toggle:enabled:is(:hover,:active){box-shadow:none;translate:none}
+#usage table{table-layout:auto}
+#usage .request-link{display:block;max-width:clamp(8rem,22vw,24rem);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#usage .history-date{display:inline;margin-inline-start:.2em}
+#row-menu{margin:0}
+#row-menu [data-command="delete"]{color:#951d27}
 .desk-page .journal-legend span{font-size:.8rem;font-weight:500;line-height:1.5}
 .desk-page .uninstall-section{margin-top:20px;padding-top:16px;border-top:1px dashed var(--neo-ink)}
 .desk-page .uninstall-section p{max-width:48rem;font-size:.85rem;color:var(--muted)}
@@ -54,7 +55,7 @@
 .release-notes h3{font-size:1rem;margin:0 0 12px}.release-notes h4{font-size:.85rem;margin:12px 0 4px}.release-notes ul{margin:0;padding-left:20px;font-size:.85rem;line-height:1.65}
 #current-version{font-variant-numeric:tabular-nums}
 
-#release-message{max-width:68ch;font-size:.875rem;line-height:1.65}#release-message p{margin:0 0 .75rem}#release-message p:last-child{margin-bottom:0}
+#release-message{width:100%;font-size:.875rem;line-height:1.6;text-align:start;text-wrap:pretty}#release-message p{margin:0 0 .5rem}#release-message p:last-child{margin-top:.75rem;margin-bottom:0}
 .journal-point-selection{font-size:.8rem;font-variant-numeric:tabular-nums}.journal-actions{flex-wrap:wrap}#activity-chart{cursor:crosshair}
 
 /* Desktop press policy: shared web tokens stay intact; hover never spends the shadow. */
@@ -63,3 +64,5 @@
 .desk-page :is(#desk,#log-drawer,#account-dialog,#required-update,.field-popup) [data-action]:enabled:hover:not(:active){translate:none;transform:none;box-shadow:var(--action-offset) var(--action-offset) 0 var(--action-ink)}
 .desk-page .proxy-layout :is(.journal-export-menu,.journal-row-menu) button:enabled:hover:not(:active),
 .desk-page #usage .journal-request-link:enabled:hover:not(:active){translate:none;transform:none;box-shadow:none}
+
+.desk-page #desk #usage .request-link:is(:enabled,:hover,:active){box-shadow:none;translate:none;background:none}
