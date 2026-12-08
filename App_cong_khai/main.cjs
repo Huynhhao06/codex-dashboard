@@ -39,16 +39,40 @@ app.on('before-quit',event=>{
  }
  logWorker?.terminate();
 });
+function confirmUninstallInApp(owner){
+ const contents=owner.webContents;
+ return new Promise(resolve=>{
+  const cancel=()=>finish(false);
+  function finish(confirmed){
+   owner.removeListener('closed',cancel);
+   contents.removeListener('render-process-gone',cancel);
+   contents.removeListener('did-start-loading',cancel);
+   resolve(confirmed===true);
+  }
+  owner.once('closed',cancel);
+  contents.once('render-process-gone',cancel);
+  const show=()=>{
+   contents.once('did-start-loading',cancel);
+   if(contents.isDestroyed()||contents.getURL().split('#')[0]!==pageURL)return cancel();
+   contents.executeJavaScript('window.confirmAppRemoval()').then(finish,cancel);
+  };
+  if(contents.isLoadingMainFrame())contents.once('did-finish-load',show);
+  else show();
+ });
+}
 async function requestUninstall(){
  if(uninstalling||updateApplying)return {busy:true};
  uninstalling=true;
- const choice=await dialog.showMessageBox(window,{type:'warning',title:'Gỡ Quản lí token Codex',message:'Bạn chắc chắn muốn xoá phần mềm quản lí token codex?',buttons:['Huỷ','Tôi đồng tính'],defaultId:0,cancelId:0,noLink:true});
- if(choice.response!==1){uninstalling=false;return {cancelled:true};}
+ if(!window||window.isDestroyed())openWindow();
+ if(window.isMinimized())window.restore();
+ window.show();window.focus();
+ const confirmed=await confirmUninstallInApp(window);
+ if(!confirmed){uninstalling=false;return {cancelled:true};}
  try{
   await uninstaller.preflight();await proxy.prepareUninstall();
   const plan=await uninstaller.prepare();await uninstaller.launch(plan);
   quitAllowed=true;app.quit();return {started:true};
- }catch(e){uninstalling=false;proxy.cancelUninstall();await dialog.showMessageBox(window,{type:'error',message:'Chưa gỡ được ứng dụng',detail:e.message,buttons:['Đã hiểu']});return {error:true};}
+ }catch(e){uninstalling=false;proxy.cancelUninstall();if(window&&!window.isDestroyed())window.webContents.send('uninstall-error',e.message||'Chưa gỡ được ứng dụng.');return {error:true};}
 }
 const history=[];
 function bind(name,handler,argCount=0){

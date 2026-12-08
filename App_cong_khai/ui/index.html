@@ -34,4 +34,29 @@
 <section data-panel="support" class="proxy-account" hidden><div class="account-heading"><h2>Hỗ trợ</h2></div><div class="support-actions"><button id="support-group" data-action="primary">Tham gia nhóm</button><button id="support-developer" data-action="neutral">Liên hệ nhà phát triển</button></div></section>
 <section data-panel="settings" class="proxy-account" hidden><div class="account-heading"><h2>Cài đặt</h2></div><div id="private-settings"><h2>Tài khoản</h2><dl id="device-facts" class="account-facts"></dl></div>
 <div id="purchase-area"><button id="buy-tokens" data-action="primary">Mua token</button><button id="wallet-login" hidden data-action="neutral">Liên kết tài khoản</button><button id="copy-device" hidden data-action="neutral">Chép mã thiết bị</button></div><output id="wallet-login-status" role="status"></output>
-<section class="release-notes" aria-labelledby="release-heading"><h3 id="release-heading">Phiên bản hiện tại <span id="current-version">…</span></h3><div id="release-message"></div></section><section class="uninstall-section" aria-labelledby="uninstall-heading"><h3 id="uninstall-heading">Gỡ ứng dụng</h3><button id="uninstall-app" type="button" data-action="danger">Gỡ ứng dụng…</button></section></section></div></main><dialog id="log-drawer" aria-labelledby="log-title"><header><h2 id="log-title">Chi tiết yêu cầu</h2><form method="dialog"><button aria-label="Đóng chi tiết" data-action="neutral">Đóng</button></form></header><div id="journal-details" class="drawer-scroll" tabindex="0"><dl id="log-facts" class="account-facts"></dl></div></dialog><div id="row-menu" role="menu" aria-label="Thao tác nhật ký" hidden><button type="button" role="menuitem" data-command="detail">Xem chi tiết</button><button type="button" role="menuitem" data-command="copy">Chép mã yêu cầu</button><button type="button" role="menuitem" data-command="select">Chọn / bỏ chọn</button><button type="button" role="menuitem" data-command="delete">Xóa khỏi nhật ký</button></div><div id="notices" class="notice-stack" role="region" aria-label="Thông báo"></div><dialog id="required-update" aria-labelledby="required-update-title"><h2 id="required-update-title">Cập nhật phần mềm</h2><p id="required-update-message"></p><div class="dialog-actions"><button id="update-cancel" data-action="neutral">Huỷ</button><button id="update-agree" data-action="primary" disabled>Tôi đồng tính</button></div></dialog></body></html>
+<section class="release-notes" aria-labelledby="release-heading"><h3 id="release-heading">Phiên bản hiện tại <span id="current-version">…</span></h3><div id="release-message"></div></section><section class="uninstall-section" aria-labelledby="uninstall-heading"><h3 id="uninstall-heading">Gỡ ứng dụng</h3><button id="uninstall-app" type="button" data-action="danger">Gỡ ứng dụng…</button></section></section></div></main><dialog id="log-drawer" aria-labelledby="log-title"><header><h2 id="log-title">Chi tiết yêu cầu</h2><form method="dialog"><button aria-label="Đóng chi tiết" data-action="neutral">Đóng</button></form></header><div id="journal-details" class="drawer-scroll" tabindex="0"><dl id="log-facts" class="account-facts"></dl></div></dialog><div id="row-menu" role="menu" aria-label="Thao tác nhật ký" hidden><button type="button" role="menuitem" data-command="detail">Xem chi tiết</button><button type="button" role="menuitem" data-command="copy">Chép mã yêu cầu</button><button type="button" role="menuitem" data-command="select">Chọn / bỏ chọn</button><button type="button" role="menuitem" data-command="delete">Xóa khỏi nhật ký</button></div><div id="notices" class="notice-stack" role="region" aria-label="Thông báo"></div><dialog id="uninstall-confirm" role="alertdialog" aria-labelledby="uninstall-title" aria-describedby="uninstall-question">
+  <header class="app-dialog-heading">
+    <img src="../assets/app-icon.png" width="44" height="44" alt="">
+    <div>
+      <h2 id="uninstall-title">Bạn chắc chắn muốn xoá phần mềm Quản lí token Codex?</h2>
+      <p id="uninstall-question">Bạn đồng tính chứ ?</p>
+    </div>
+  </header>
+  <form method="dialog" class="dialog-actions">
+    <button value="cancel" data-action="neutral" autofocus>Huỷ</button>
+    <button value="remove" data-action="danger">Tôi đồng tính</button>
+  </form>
+</dialog><dialog id="required-update" role="alertdialog" aria-labelledby="required-update-title" aria-describedby="required-update-message required-update-question">
+  <header class="app-dialog-heading">
+    <img src="../assets/app-icon.png" width="44" height="44" alt="">
+    <div>
+      <h2 id="required-update-title">Cập nhật phần mềm</h2>
+      <p id="required-update-message" role="status"></p>
+      <p id="required-update-question">Bạn đồng tính chứ ?</p>
+    </div>
+  </header>
+  <div class="dialog-actions">
+    <button id="update-cancel" type="button" data-action="neutral" autofocus>Huỷ</button>
+    <button id="update-agree" type="button" data-action="primary" disabled>Tôi đồng tính</button>
+  </div>
+</dialog></body></html>

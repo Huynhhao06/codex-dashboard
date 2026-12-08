@@ -42,11 +42,10 @@
 .desk-page .uninstall-section{margin-top:20px;padding-top:16px;border-top:1px dashed var(--neo-ink)}
 .desk-page .uninstall-section p{max-width:48rem;font-size:.85rem;color:var(--muted)}
 
-#required-update{width:min(460px,calc(100vw - 32px));box-sizing:border-box;padding:24px;border:2px solid var(--neo-ink);border-radius:var(--neo-radius);background:var(--neo-paper);box-shadow:var(--neo-shadow)}
-#required-update::backdrop{background:oklch(0% 0 0 / .8)}
-#required-update h2{font-size:1.15rem;margin:0 0 16px}
+:is(#required-update,#uninstall-confirm){width:min(460px,calc(100vw - 32px));box-sizing:border-box;padding:24px;border:2px solid var(--neo-ink);border-radius:var(--neo-radius);background:var(--neo-paper);box-shadow:var(--neo-shadow)}
+:is(#required-update,#uninstall-confirm)::backdrop{background:oklch(0% 0 0 / .8)}
 .dialog-actions,.support-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
-@media(prefers-reduced-motion:no-preference){#required-update[open]{animation:dashboard-arrive 240ms ease-out}}
+@media(prefers-reduced-motion:no-preference){:is(#required-update,#uninstall-confirm)[open]{animation:dashboard-arrive 240ms ease-out}}
 
 /* Labels use the UI face; technical values use the monospace face. */
 .desk-page #journal-details .field-section dt{font-family:var(--neo-sans);font-size:.89rem;font-weight:500}
@@ -61,8 +60,55 @@
 /* Desktop press policy: shared web tokens stay intact; hover never spends the shadow. */
 .desk-page .proxy-layout button:enabled:hover:not(:active),
 .desk-page .proxy-layout .journal-table-tools>details>summary:hover:not(:active){translate:none;transform:none;box-shadow:var(--button-x,var(--neo-depth)) var(--button-y,var(--neo-depth)) 0 var(--neo-ink)}
-.desk-page :is(#desk,#log-drawer,#account-dialog,#required-update,.field-popup) [data-action]:enabled:hover:not(:active){translate:none;transform:none;box-shadow:var(--action-offset) var(--action-offset) 0 var(--action-ink)}
+.desk-page :is(#desk,#log-drawer,#account-dialog,#required-update,#uninstall-confirm,.field-popup) [data-action]:enabled:hover:not(:active){translate:none;transform:none;box-shadow:var(--action-offset) var(--action-offset) 0 var(--action-ink)}
 .desk-page .proxy-layout :is(.journal-export-menu,.journal-row-menu) button:enabled:hover:not(:active),
 .desk-page #usage .journal-request-link:enabled:hover:not(:active){translate:none;transform:none;box-shadow:none}
 
 .desk-page #desk #usage .request-link:is(:enabled,:hover,:active){box-shadow:none;translate:none;background:none}
+
+
+:is(#required-update,#uninstall-confirm) {
+  width:min(410px,calc(100vw - 32px));
+  padding:0;
+  color:var(--neo-ink);
+  font-family:var(--neo-sans);
+}
+:is(#required-update,#uninstall-confirm) .app-dialog-heading {
+  background:var(--neo-paper);
+  border:0;
+  display:grid;
+  grid-template-columns:44px minmax(0,1fr);
+  gap:16px;
+  align-items:start;
+  padding:24px;
+}
+:is(#required-update,#uninstall-confirm) .app-dialog-heading img {display:block;object-fit:contain;border-radius:var(--neo-radius)}
+:is(#required-update,#uninstall-confirm) h2 {
+  margin:0;
+  font-size:1.1rem;
+  line-height:1.45;
+  text-wrap:balance;
+}
+:is(#required-update,#uninstall-confirm) p {margin:6px 0 0;color:#4a4d52;font-size:.9rem;line-height:1.5}
+:is(#required-update,#uninstall-confirm) .dialog-actions {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);
+  gap:12px;
+  margin:0;
+  padding:16px 24px 19px;
+  border-top:1px solid #d8dadf;
+  background:#f7f8fa;
+}
+:is(#required-update,#uninstall-confirm) button {
+  width:100%;
+  min-height:44px;
+  margin:0;
+  padding:8px;
+  font:700 .9rem/1.3 var(--neo-sans);
+  --action-offset:3px;
+}
+#uninstall-confirm [data-action=danger]{--surface:#ffaca9}
+@media(max-width:400px) {
+  :is(#required-update,#uninstall-confirm) .app-dialog-heading{padding:20px 16px;gap:12px}
+  :is(#required-update,#uninstall-confirm) .dialog-actions{padding:14px 16px 17px}
+}

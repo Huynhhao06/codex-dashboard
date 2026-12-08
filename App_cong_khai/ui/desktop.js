@@ -326,6 +326,16 @@ document.querySelector('#add-tokens button').dataset.action='primary';document.q
 for(const [key,label] of journalColumns){const box=node('label',''),input=node('input','');input.type='checkbox';input.checked=!hiddenColumns.has(key);input.onchange=()=>{if(input.checked)hiddenColumns.delete(key);else hiddenColumns.add(key);if(journalData)journal(journalData);};box.append(input,node('span',label));$('visible-columns').append(box);}
 for(const button of $('journal-filter').children)button.onclick=()=>{logFilter=button.dataset.result;logPage=0;for(const b of $('journal-filter').children)b.setAttribute('aria-pressed',String(b===button));range();};
 
+window.confirmAppRemoval=()=>{
+  const dialog=$('uninstall-confirm');
+  if(dialog.open)return false;
+  dialog.returnValue='cancel';
+  dialog.showModal();
+  return new Promise(resolve=>{
+    dialog.addEventListener('close',()=>resolve(dialog.returnValue==='remove'),{once:true});
+  });
+};
+window.desktop.onUninstallError?.(message=>notify(message,'error'));
 $('uninstall-app').onclick=async()=>{try{await window.desktop.uninstall();}catch(e){notify(e.message||'Chưa gỡ được ứng dụng.','error');}};
 $('nav-toggle').addEventListener('keydown',e=>{if(e.key==='ArrowDown'){e.preventDefault();$('nav-toggle').setAttribute('aria-expanded','true');$('tabs').querySelector('a:not([hidden])')?.focus();}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('nav-toggle').getAttribute('aria-expanded')==='true'){$('nav-toggle').setAttribute('aria-expanded','false');$('nav-toggle').focus();}});
