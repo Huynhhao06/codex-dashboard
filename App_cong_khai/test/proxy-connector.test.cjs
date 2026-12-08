@@ -166,3 +166,12 @@ test('auto-connect verifies SHA-256, rejects tampered connector, preserves signi
   await fs.symlink(os.tmpdir(),path.join(homeDir,'.bug-codex'));
   await assert.rejects(()=>client.connect({automatic:false}),/liên kết tượng trưng/);
 });
+
+test('server ledger distinguishes unlimited, finite balance, zero and unavailable data without local estimates',async t=>{
+ for(const account of [{quota:null,used:123456,pending:12,available:null},{quota:1000,used:250,pending:50,available:700},{quota:0,used:0,pending:0,available:0},{}]){
+  const root=await fs.mkdtemp(path.join(os.tmpdir(),'server-ledger-'));t.after(()=>fs.rm(root,{recursive:true,force:true}));const stateDir=path.join(root,'data');await fs.mkdir(stateDir);
+  await fs.writeFile(path.join(stateDir,'proxy-vault.enc'),Buffer.from('enc:'+JSON.stringify({portalCookie:'__Host-portal=fixture'})));
+  const client=proxyConnector({origin:'https://codex.huynhhao.site',homeDir:root,stateDir,storage:mockStorage(),fetcher:async u=>String(u).endsWith('/api/me')?jsonRes(200,{account,deviceVerified:true}):jsonRes(503,{})});
+  const s=await client.inspect();assert.equal(s.unlimited,Object.hasOwn(account,'quota')&&account.quota===null);assert.equal(s.balance,account.available??null);assert.equal(s.used,account.used??null);assert.equal(s.reserved,account.pending??null);
+ }
+});

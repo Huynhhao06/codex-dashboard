@@ -82,9 +82,11 @@ function renderSnapshot(s){
   $('wallet-login').disabled=!w.loginReady;
   $('wallet-login-status').textContent='';
   $('install-update').hidden=!s.updateReady;
-  const authBalance=Number.isSafeInteger(w.balance)?w.balance:(Number.isSafeInteger(pr.balance)?pr.balance:null);
+  const serverAccount=Number.isSafeInteger(w.balance)||w.unlimited===true?w:pr;
+  const authBalance=Number.isSafeInteger(serverAccount.balance)?serverAccount.balance:null;
+  const serverUsed=Number.isSafeInteger(serverAccount.used)?serverAccount.used:null;
   const accountLabel=isDev?'Nhà phát triển':(pr.linked?'Đã kích hoạt Proxy':walletState[w.state]);
-  const facts=[['Mã thiết bị',deviceCode||'Chưa xác minh'],['Loại tài khoản',accountLabel],['Token còn lại',(w.unlimited===true||pr.unlimited===true)?'Vô Hạn':authBalance!==null?tokenText(authBalance):'Chưa có dữ liệu từ máy chủ']];
+  const facts=[['Mã thiết bị',deviceCode||'Chưa xác minh'],['Loại tài khoản',accountLabel],['Token đã dùng',serverUsed!==null?tokenText(serverUsed):'Chưa có dữ liệu từ máy chủ'],['Token còn lại',serverAccount.unlimited===true?'Vô Hạn':authBalance!==null?tokenText(authBalance):'Chưa có dữ liệu từ máy chủ']];
   $('device-facts').replaceChildren(...facts.flatMap(([k,v])=>[node('dt',k),node('dd',v)]));
 
 }
