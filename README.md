@@ -4,7 +4,7 @@ Kho mã nguồn **công khai** của ứng dụng **Quản lí token Codex** (ma
 
 Toàn bộ mã giao diện, bộ đọc thống kê nhật ký Codex cục bộ, logic đọc hạn mức từ tiến trình Codex chính thức trên máy, bộ tự kiểm tra/nối Proxy xác minh SHA-256, trình xác minh bản cập nhật ký số Ed25519 và giao thức HTTP trao đổi với máy chủ đều được công khai để người dùng tự kiểm chứng.
 
-## Tải ứng dụng đã đóng gói (`v0.2.4`)
+## Tải ứng dụng đã đóng gói (`v0.2.5`)
 
 - **macOS (Apple Silicon `arm64`)**: [Tải từ GitHub Releases](https://github.com/Huynhhao06/codex-dashboard/releases/latest/download/Codex-Dashboard-mac-arm64.zip) · [Tải từ Website](https://codex.huynhhao.site/tai/mac)
 - **Windows (`x64`)**: [Tải từ GitHub Releases](https://github.com/Huynhhao06/codex-dashboard/releases/latest/download/Codex-Dashboard-windows-x64.zip) · [Tải từ Website](https://codex.huynhhao.site/tai/windows)

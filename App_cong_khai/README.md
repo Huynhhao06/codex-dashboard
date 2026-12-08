@@ -37,3 +37,7 @@ Thêm `proxy-connector.cjs`: khi mở ứng dụng, tự kiểm tra tiến trìn
 ## 0.2.4
 
 Đổi tên hiển thị thành Quản lí token Codex và dùng ảnh logo do chủ dự án cung cấp. Giữ nguyên bundle ID, tên kho mã hóa và thư mục dữ liệu Codex Dashboard để các khóa ký/liên kết đã có tiếp tục được sử dụng. Ảnh gốc nằm trong assets/logo-original.png; ICNS/ICO được chuyển đổi trực tiếp từ ảnh, không tạo lại nội dung.
+
+## 0.2.5
+
+Tinh gọn giao diện theo yêu cầu: bỏ banner mua hàng trên cùng, nhãn trạng thái proxy ở Tổng quan, khối cấu hình/kích hoạt proxy, thông tin Codex lặp lại trong Cài đặt, mục Kết nối và bảo mật, mục Dữ liệu và kết nối. Giữ tự nối nền, xác thực, thông tin tài khoản trên Tổng quan, số dư, mua token trong Cài đặt và cập nhật.
