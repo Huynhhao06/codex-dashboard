@@ -20,8 +20,28 @@ test('offline config restore preserves Codex auth/history and rejects symlink ta
 });
 test('failed daemon shutdown keeps local keys and app intact after restoring direct routing',async t=>{
  const home=await fixture(t),userData=path.join(home,'Library','Application Support','Codex Dashboard'),app=path.join(home,'App.app');await fs.mkdir(app);await fs.mkdir(userData,{recursive:true});await fs.writeFile(path.join(userData,'wallet-v2.enc'),'keep-key');await fs.writeFile(path.join(home,'.codex','config.toml'),active);
- const u=appUninstaller({platform:'darwin',home,userData,resourcesPath:path.join(app,'Contents','Resources'),executablePath:path.join(app,'Contents','MacOS','App'),exec:async(bin,args)=>({stdout:bin.includes('PlistBuddy')?'site.huynhhao.codex.dashboard\n':'still-running'})});
+ const u=appUninstaller({platform:'darwin',home,userData,resourcesPath:path.join(app,'Contents','Resources'),executablePath:path.join(app,'Contents','MacOS','App'),pollMs:2,exec:async(bin,args)=>({stdout:bin.includes('PlistBuddy')?'site.huynhhao.codex.dashboard\n':'still-running'})});
  await assert.rejects(u.prepare(),/Chưa dừng/);assert.equal(await fs.readFile(path.join(userData,'wallet-v2.enc'),'utf8'),'keep-key');await fs.access(app);assert.doesNotMatch(await fs.readFile(path.join(home,'.codex','config.toml'),'utf8'),/bug-codex/);
+});
+test('macOS launchd SIGTERMed async teardown succeeds after brief polling and unlinks LaunchAgent plist',async t=>{
+ const home=await fixture(t),userData=path.join(home,'Library','Application Support','Codex Dashboard'),app=path.join(home,'App.app');
+ const agents=path.join(home,'Library','LaunchAgents'),plist=path.join(agents,'com.bug-codex.connector.plist');
+ await fs.mkdir(app);await fs.mkdir(userData,{recursive:true});await fs.mkdir(agents,{recursive:true});
+ await fs.writeFile(plist,'<plist/>');await fs.writeFile(path.join(home,'.codex','config.toml'),active);
+ let connectorPrints=0;
+ const u=appUninstaller({platform:'darwin',home,userData,resourcesPath:path.join(app,'Contents','Resources'),executablePath:path.join(app,'Contents','MacOS','App'),pollMs:5,exec:async(bin,args)=>{
+  if(bin.includes('PlistBuddy'))return {stdout:'site.huynhhao.codex.dashboard\n'};
+  if(bin==='/bin/launchctl'&&args[0]==='print'){
+   if(String(args[1]).endsWith('/com.bug-codex.connector')&&++connectorPrints<=3)return {stdout:'state = SIGTERMed\n'};
+   throw Object.assign(Error('Could not find service'),{code:113});
+  }
+  return {stdout:''};
+ }});
+ const plan=await u.prepare();
+ try{
+  assert.equal(connectorPrints,4);
+  await assert.rejects(fs.access(plist));
+ }finally{await fs.rm(plan.dir,{recursive:true,force:true});}
 });
 test('macOS final helper removes only app-owned directories after exit; Keychain command is stubbed',{skip:process.platform!=='darwin'},async t=>{
  const home=await fixture(t),app=path.join(home,'App.app'),data=path.join(home,'Library','Application Support','Codex Dashboard'),helperDir=path.join(home,'helper');

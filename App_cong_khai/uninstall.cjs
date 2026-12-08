@@ -36,7 +36,7 @@ async function restoreConfig(home){
  try{await fs.rename(temp,file);}finally{await fs.unlink(temp).catch(()=>{});}
  for(const p of backups)await fs.unlink(p);
 }
-function appUninstaller({platform=process.platform,home=os.homedir(),userData,resourcesPath,executablePath,packaged=true,appData=platform==='darwin'?path.join(home,'Library','Application Support'):(process.env.APPDATA||path.join(home,'AppData','Roaming')),exec=execDefault,spawnProcess=spawn}){
+function appUninstaller({platform=process.platform,home=os.homedir(),userData,resourcesPath,executablePath,packaged=true,appData=platform==='darwin'?path.join(home,'Library','Application Support'):(process.env.APPDATA||path.join(home,'AppData','Roaming')),exec=execDefault,spawnProcess=spawn,pollMs=150}){
  const destination=platform==='darwin'?path.resolve(resourcesPath,'../..'):path.dirname(executablePath);
  const proxyDirs=['.bug-codex','.codex-official-connector'].map(n=>path.join(home,n));
  const ps=path.join(process.env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
@@ -55,12 +55,19 @@ function appUninstaller({platform=process.platform,home=os.homedir(),userData,re
  }
  async function stopBackground(){
   if(platform==='darwin'){
+   const uid=String(process.getuid());
    for(const label of ['site.huynhhao.codex.trash-monitor','com.bug-codex.connector','com.codex.share-connector']){
-    const service='gui/'+process.getuid()+'/'+label;
+    const service='gui/'+uid+'/'+label,plist=path.join(home,'Library','LaunchAgents',label+'.plist');
     await exec('/bin/launchctl',['bootout',service],{timeout:5000}).catch(()=>{});
-    let active=false;try{await exec('/bin/launchctl',['print',service],{timeout:5000});active=true;}catch(e){if(!Number.isInteger(e.code))throw e;}
+    let active=true;
+    for(let n=0;n<40;n++){
+     try{await exec('/bin/launchctl',['print',service],{timeout:5000});}
+     catch(e){if(!Number.isInteger(e.code))throw e;active=false;break;}
+     if(n===3&&await safe(plist))await exec('/bin/launchctl',['bootout','gui/'+uid,plist],{timeout:5000}).catch(()=>{});
+     await new Promise(r=>setTimeout(r,n<4?Math.min(50,pollMs):pollMs));
+    }
     if(active)throw Error('Chưa dừng được tiến trình proxy.');
-    const plist=path.join(home,'Library','LaunchAgents',label+'.plist');if(await safe(plist))await fs.unlink(plist);
+    if(await safe(plist))await fs.unlink(plist);
    }
    for(const dir of proxyDirs){
     const pidFile=path.join(dir,'daemon.pid');if(!await safe(pidFile,{max:64}))continue;

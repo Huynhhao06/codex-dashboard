@@ -8,10 +8,9 @@ if kill -0 "$parent" 2>/dev/null; then exit 3; fi
 [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$target_app/Contents/Info.plist")" = site.huynhhao.codex.dashboard ]
 for item in "$target_app" "$app_data" "$user_home/.bug-codex" "$user_home/.codex-official-connector"; do [[ ! -L "$item" ]] || exit 4; done
 # Delete only this app's Safe Storage item. Never touch the user's Keychain or Codex credentials.
-set +e
-/usr/bin/security delete-generic-password -s 'Codex Dashboard Safe Storage' -a 'Codex Dashboard' >/dev/null 2>&1
-status=$?
-set -e
-[[ "$status" = 0 || "$status" = 44 ]] || exit "$status"
+sec=/usr/bin/security
+for acct in 'Codex Dashboard Key' 'Codex Dashboard'; do
+ "$sec" delete-generic-password -s 'Codex Dashboard Safe Storage' -a "$acct" >/dev/null 2>&1 || true
+done
 /bin/rm -rf -- "$app_data" "$user_home/.bug-codex" "$user_home/.codex-official-connector" "$target_app"
 /bin/rm -rf -- "$(dirname "$0")"
