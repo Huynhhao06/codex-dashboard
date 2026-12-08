@@ -352,17 +352,12 @@ document.addEventListener('pointerdown',e=>{if(!$('tabs').contains(e.target)&&!$
 
 $('support-group').onclick=()=>window.desktop.support('group');
 $('support-developer').onclick=()=>window.desktop.support('developer');
-function showRequiredUpdate(value){
+function showRequiredUpdate(){
+ // Silent background updates (Chrome / Discord Side-by-Side model): never show blocking update popups.
  const d=$('required-update');
- if(!value?.required){
-  if(d.open)d.close();
-  $('desk').inert=false;delete document.body.dataset.updateRequired;
-  return;
- }
- $('desk').inert=true;document.body.dataset.updateRequired='true';
- $('required-update-message').textContent=value.failed?value.status:(value.ready?'Bản '+value.version+' đã sẵn sàng. Ứng dụng sẽ tự cập nhật và khởi động lại.':'Phiên bản này cần được cập nhật. '+value.status);
- $('update-cancel').textContent=value.failed?'Tạm đóng':'Huỷ';
- $('update-agree').disabled=!value.ready;if(!d.open)d.showModal();
+ if(d?.open)d.close();
+ $('desk').inert=false;
+ delete document.body.dataset.updateRequired;
 }
 $('required-update').addEventListener('cancel',e=>e.preventDefault());
 $('update-cancel').onclick=async()=>{

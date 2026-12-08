@@ -16,7 +16,9 @@ if($parentId -gt 0 -and (Get-Process -Id $parentId -ErrorAction SilentlyContinue
 }
 $targets=@($target,$data,(Join-Path $base '.bug-codex'),(Join-Path $base '.codex-official-connector'))
 foreach($item in $targets){if((Test-Path -LiteralPath $item) -and ((Get-Item -LiteralPath $item -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)){exit 4}}
-if(!(Test-Path -LiteralPath (Join-Path $target 'resources\app.asar'))){exit 3}
+$hasRootAsar=Test-Path -LiteralPath (Join-Path $target 'resources\app.asar')
+$hasVersionedAsar=@(Get-ChildItem -LiteralPath $target -Filter 'app-*' -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'resources\app.asar') }).Count -gt 0
+if(!$hasRootAsar -and !$hasVersionedAsar){exit 3}
 $killRoots=@($target,(Join-Path $base '.bug-codex'),(Join-Path $base '.codex-official-connector'))
 Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
  $exePath=$_.ExecutablePath; $cmd=$_.CommandLine; $hit=$false

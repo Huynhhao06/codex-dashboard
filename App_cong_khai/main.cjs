@@ -2,8 +2,9 @@
 const {app,BrowserWindow,session,ipcMain,shell,dialog,safeStorage,clipboard,Menu,powerMonitor}=require('electron');
 const {join}=require('node:path');
 const {productName}=require('./package.json');
-const {preserveAppIdentity}=require('./app-identity.cjs');
+const {preserveAppIdentity,BUNDLE_ID}=require('./app-identity.cjs');
 preserveAppIdentity(app);
+if(process.platform==='win32')app.setAppUserModelId?.(BUNDLE_ID);
 const {pathToFileURL}=require('node:url');
 const fs=require('node:fs/promises');
 const {readProfile}=require('./codex-profile.cjs');
@@ -13,12 +14,12 @@ const {walletClient}=require('./wallet.cjs');
 const {proxyConnector}=require('./proxy-connector.cjs');
 const {updateClient,compare}=require('./updates.cjs');
 const {subscribeUpdates}=require('./update-events.cjs');
-const {appInstaller}=require('./update-installer.cjs');
+const {appInstaller,resolveWindowsLayout,APP_VER_DIR}=require('./update-installer.cjs');
 const {appUninstaller}=require('./uninstall.cjs');
 const {registerTrashMonitor}=require('./trash-monitor.cjs');
 const release=require('./release-config.json');
 const releaseNotes=require('./release-notes.json');
-let window,pending,snapshot,wallet,proxy,updates,journalMasks,quitAllowed=false,quitPreparing=false,uninstaller,uninstalling=false,updateApplying=false,updateTimer,updateRetry,stopUpdateEvents;
+let window,pending,snapshot,wallet,proxy,updates,journalMasks,quitAllowed=false,quitPreparing=false,uninstaller,uninstalling=false,updateApplying=false,updateTimer,updateRetry,updatePoll,stopUpdateEvents;
 const {Worker}=require('node:worker_threads');
 let logWorker,sequence=0;
 const logCalls=new Map();
@@ -31,7 +32,7 @@ function localLogs(query={},exportAll=false,detail=false){
  }
  return new Promise((resolve,reject)=>{const id=++sequence;logCalls.set(id,{resolve,reject});logWorker.postMessage({id,query,exportAll,detail});});
 }
-app.on('will-quit',()=>{stopUpdateEvents?.();clearTimeout(updateTimer);clearTimeout(updateRetry);});
+app.on('will-quit',()=>{stopUpdateEvents?.();clearTimeout(updateTimer);clearTimeout(updateRetry);if(typeof clearInterval==='function')clearInterval(updatePoll);});
 app.on('before-quit',event=>{
  if(!quitAllowed&&!uninstalling&&updates?.ready&&!updates?.failed&&!updates?.dismissed){
   event.preventDefault();if(quitPreparing)return;quitPreparing=true;updateApplying=true;
@@ -85,7 +86,6 @@ const history=[];
 function bind(name,handler,argCount=0){
   ipcMain.handle(name,(event,...args)=>{
     if(args.length!==argCount || event.sender!==window?.webContents || event.senderFrame!==event.sender.mainFrame || event.senderFrame.url.split('#')[0]!==pageURL)throw Error('Nguồn yêu cầu không hợp lệ.');
-    if(updates?.required&&!['inspect','updates','installUpdate','quitForUpdate','uninstall','support'].includes(name))throw Error('Vui lòng cập nhật ứng dụng để tiếp tục.');
     return handler(...args);
   });
 }
@@ -99,9 +99,9 @@ function inspect(){
   return pending;
 }
 async function checkForUpdates(){
- if(uninstalling)return;await updates.check();notifyUpdate();clearTimeout(updateRetry);if(updates.required&&!updates.ready&&!updates.failed){updateRetry=setTimeout(checkForUpdates,15000);updateRetry.unref?.();}
+ if(uninstalling)return;await updates.check();notifyUpdate();clearTimeout(updateRetry);
 }
-function updateState(){return {required:updates?.required||false,ready:updates?.ready||false,failed:updates?.failed||false,error:updates?.lastError||'',version:updates?.requiredVersion||updates?.version,status:updates?.status||''};}
+function updateState(){return {silent:true,required:false,available:updates?.available||false,ready:updates?.ready||false,failed:updates?.failed||false,error:updates?.lastError||'',version:updates?.requiredVersion||updates?.version,status:updates?.status||''};}
 function notifyUpdate(){if(window&&!window.isDestroyed())window.webContents.send('update-state',updateState());}
 async function applyUpdate(){
  if(uninstalling||updateApplying)return;updateApplying=true;clearTimeout(updateTimer);
@@ -116,11 +116,47 @@ async function applyUpdate(){
 function openWindow(){
   window=new BrowserWindow({title:productName,icon:join(__dirname,'assets','app-icon.png'),width:1250,height:830,minWidth:610,minHeight:540,
     webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true,webviewTag:false,preload:join(__dirname,'preload.cjs')}});
+  if(process.platform==='win32'&&app.isPackaged){
+   try{
+    const winLayout=resolveWindowsLayout(app.getPath('exe'),process.env);
+    if(winLayout.sideBySide){
+     window.setAppDetails?.({appId:BUNDLE_ID,relaunchCommand:'"'+winLayout.launcherExe+'"',relaunchDisplayName:productName});
+    }
+   }catch{}
+  }
   window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   window.webContents.on('will-navigate',e=>e.preventDefault());
   window.removeMenu();window.loadFile(page);
 }
-if(!app.requestSingleInstanceLock()){app.quit();}else app.whenReady().then(async()=>{
+function handoffToNewerSideBySideIfPresent(){
+ if(process.platform!=='win32'||!app.isPackaged||process.argv?.includes('--no-sbs-handoff'))return false;
+ try{
+  const fsSync=require('node:fs'),pathMod=require('node:path'),{spawn}=require('node:child_process');
+  const exePath=app.getPath('exe'),layout=resolveWindowsLayout(exePath,process.env);
+  const curVer=app.getVersion();
+  let bestVer=curVer,bestExe=null;
+  for(const entry of fsSync.readdirSync(layout.installRoot,{withFileTypes:true})){
+   if(!entry.isDirectory()||entry.isSymbolicLink?.())continue;
+   const m=APP_VER_DIR.exec(entry.name);
+   if(!m||compare(m[1],bestVer)<=0)continue;
+   const candExe=pathMod.join(layout.installRoot,entry.name,layout.exeName);
+   const candAsar=pathMod.join(layout.installRoot,entry.name,'resources','app.asar');
+   if(fsSync.existsSync(candExe)&&fsSync.existsSync(candAsar)){bestVer=m[1];bestExe=candExe;}
+  }
+  if(!bestExe)return false;
+  const hasRootStub=layout.sideBySide&&fsSync.existsSync(layout.launcherExe)&&pathMod.resolve(layout.launcherExe)!==pathMod.resolve(exePath);
+  const target=hasRootStub?layout.launcherExe:bestExe;
+  const childArgs=(process.argv||[]).slice(1);
+  if(!hasRootStub)childArgs.push('--no-sbs-handoff');
+  spawn(target,childArgs,{
+   cwd:hasRootStub?layout.installRoot:pathMod.dirname(bestExe),
+   detached:true,stdio:'ignore',windowsHide:false,
+   env:{...process.env,CODEX_INSTALL_ROOT:layout.installRoot,CODEX_LAUNCHER_PATH:layout.launcherExe},
+  }).unref?.();
+  return true;
+ }catch{return false;}
+}
+if(handoffToNewerSideBySideIfPresent()){app.quit();}else if(!app.requestSingleInstanceLock()){app.quit();}else app.whenReady().then(async()=>{
   app.setAboutPanelOptions({applicationName:productName,applicationVersion:app.getVersion()});
   if(process.platform==='darwin')Menu.setApplicationMenu(Menu.buildFromTemplate([
     {label:productName,submenu:[{role:'about',label:'Giới thiệu '+productName},{type:'separator'},{role:'services'},{type:'separator'},{role:'hide',label:'Ẩn '+productName},{role:'hideOthers'},{role:'unhide'},{type:'separator'},{label:'Gỡ ứng dụng…',click:()=>requestUninstall()},{type:'separator'},{role:'quit',label:'Thoát '+productName}]},
@@ -151,10 +187,8 @@ if(!app.requestSingleInstanceLock()){app.quit();}else app.whenReady().then(async
       notifyUpdate();
     },
     onReady:async()=>{
+      // Silent Side-by-Side model: never interrupt user work or drop active Proxy X100 connections.
       notifyUpdate();
-      if(updates?.failed)return;
-      const visible=window&&!window.isDestroyed()&&window.isVisible?.()!==false&&window.isMinimized?.()!==true;
-      if(visible&&!updateTimer)updateTimer=setTimeout(()=>{updateTimer=null;void applyUpdate();},7000);
     }
   });
   uninstaller=appUninstaller({resourcesPath:process.resourcesPath,executablePath:app.getPath('exe'),userData:app.getPath('userData'),packaged:app.isPackaged});
@@ -164,12 +198,9 @@ if(!app.requestSingleInstanceLock()){app.quit();}else app.whenReady().then(async
   bind('support',target=>{const urls={group:'https://zalo.me/g/zshjzh025',developer:'https://zalo.me/0862356353'};if(!Object.hasOwn(urls,target))throw Error('Liên kết không hợp lệ.');return shell.openExternal(urls[target]);},1);
   bind('quitForUpdate',async()=>{
     clearTimeout(updateTimer);updateTimer=null;
-    if(updates?.failed&&await updates.dismiss?.()){
-      notifyUpdate();
-      return {dismissed:true};
-    }
-    quitAllowed=true;app.quit();
-    return {quitting:true};
+    await updates?.dismiss?.();
+    notifyUpdate();
+    return {dismissed:true};
   });
   powerMonitor.on('resume',()=>{if(!uninstalling)void checkForUpdates();});
   bind('inspect',inspect);
@@ -303,6 +334,7 @@ if(!app.requestSingleInstanceLock()){app.quit();}else app.whenReady().then(async
       await proxy.connect({automatic:true}).catch(()=>{});
     }
     await checkForUpdates();
+    if(typeof setInterval==='function'){updatePoll=setInterval(()=>{if(!uninstalling)void checkForUpdates();},15*60*1000);updatePoll.unref?.();}
     stopUpdateEvents=subscribeUpdates({origin,onRevision:async()=>{if(!uninstalling)await checkForUpdates();}});
   });
   app.on('second-instance',(_event,args)=>{

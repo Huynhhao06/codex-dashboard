@@ -39,7 +39,10 @@ async function restoreConfig(home){
  for(const p of backups)await fs.unlink(p);
 }
 function appUninstaller({platform=process.platform,home=os.homedir(),userData,resourcesPath,executablePath,packaged=true,appData=platform==='darwin'?path.join(home,'Library','Application Support'):(process.env.APPDATA||path.join(home,'AppData','Roaming')),exec=execDefault,spawnProcess=spawn,pollMs=150}){
- const destination=platform==='darwin'?path.resolve(resourcesPath,'../..'):path.dirname(executablePath);
+ const exeDir=executablePath?path.dirname(executablePath):'';
+ const isSideBySideWin=platform==='win32'&&/^app-(?:0|[1-9]\d{0,7})\.(?:0|[1-9]\d{0,7})\.(?:0|[1-9]\d{0,7})$/.test(path.basename(exeDir));
+ const destination=platform==='darwin'?path.resolve(resourcesPath,'../..'):(isSideBySideWin?path.dirname(exeDir):exeDir);
+ const registeredExe=platform==='win32'&&isSideBySideWin?path.join(destination,path.basename(executablePath)):executablePath;
  const proxyDirs=['.bug-codex','.codex-official-connector'].map(n=>path.join(home,n));
  const ps=path.join(process.env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
  const reg=path.join(process.env.SystemRoot||'C:\\Windows','System32','reg.exe');
@@ -55,7 +58,11 @@ function appUninstaller({platform=process.platform,home=os.homedir(),userData,re
   if(platform==='darwin'){
    const id=(await exec('/usr/libexec/PlistBuddy',['-c','Print :CFBundleIdentifier',path.join(destination,'Contents','Info.plist')])).stdout.trim();
    if(id!==BUNDLE_ID)throw Error('Ứng dụng cần gỡ không khớp.');
-  }else await safe(path.join(destination,'resources','app.asar'),{optional:false,max:Infinity});
+  }else{
+   const rootAsar=await safe(path.join(destination,'resources','app.asar'),{optional:true,max:Infinity});
+   const activeAsar=isSideBySideWin?await safe(path.join(exeDir,'resources','app.asar'),{optional:true,max:Infinity}):null;
+   if(!rootAsar&&!activeAsar)throw Error('Không tìm thấy tệp định danh ứng dụng cần gỡ.');
+  }
   return {destination,userData,proxyDirs};
  }
  async function stopBackground(){
@@ -119,7 +126,8 @@ function appUninstaller({platform=process.platform,home=os.homedir(),userData,re
  }
  async function register(){
   if(platform!=='win32'||!packaged)return;
-  const values={DisplayName:'Quản lí token Codex',Publisher:'Huynh Hào',UninstallString:'"'+executablePath+'" --uninstall',DisplayIcon:executablePath,InstallLocation:destination};
+  const targetExe=await safe(registeredExe,{optional:true,max:Infinity})?registeredExe:executablePath;
+  const values={DisplayName:'Quản lí token Codex',Publisher:'Huynh Hào',UninstallString:'"'+targetExe+'" --uninstall',DisplayIcon:targetExe,InstallLocation:destination};
   for(const [name,value] of Object.entries(values))await exec(reg,['add',REGISTRY,'/v',name,'/t','REG_SZ','/d',value,'/f'],{windowsHide:true});
   for(const name of ['NoModify','NoRepair'])await exec(reg,['add',REGISTRY,'/v',name,'/t','REG_DWORD','/d','1','/f'],{windowsHide:true});
  }

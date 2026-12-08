@@ -130,3 +130,32 @@ test('Windows prepare and launch stage UTF-8 BOM PowerShell helpers with -File, 
   assert.deepEqual(spawnCalls[0].args,['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',plan.helper]);
  }finally{await fs.rm(plan.dir,{recursive:true,force:true});}
 });
+
+test('Windows Side-by-Side uninstaller targets root install directory and registers root Stub Launcher',async t=>{
+ const home=await fixture(t);
+ const appData=path.join(home,'AppData','Roaming');
+ const userData=path.join(appData,'Codex Dashboard');
+ const installRoot=path.join(home,'Apps','Quản lí token Codex-win32-x64');
+ const verDir=path.join(installRoot,'app-0.2.22');
+ const stubExe=path.join(installRoot,'Quản lí token Codex.exe');
+ const innerExe=path.join(verDir,'Quản lí token Codex.exe');
+ await fs.mkdir(path.join(verDir,'resources'),{recursive:true});
+ await fs.mkdir(userData,{recursive:true});
+ await fs.writeFile(stubExe,'stub-exe');
+ await fs.writeFile(innerExe,'inner-exe');
+ await fs.writeFile(path.join(verDir,'resources','app.asar'),'asar-bytes');
+ const regCalls=[];
+ const u=appUninstaller({
+  platform:'win32',home,appData,userData,
+  resourcesPath:path.join(verDir,'resources'),
+  executablePath:innerExe,
+  exec:async(_bin,args)=>{regCalls.push(args);return {stdout:''};},
+ });
+ const pre=await u.preflight();
+ assert.equal(pre.destination,installRoot,'uninstall must remove entire side-by-side root folder');
+ await u.register();
+ const installLocArg=regCalls.find(a=>a.includes('InstallLocation'));
+ const iconArg=regCalls.find(a=>a.includes('DisplayIcon'));
+ assert.equal(installLocArg[installLocArg.indexOf('/d')+1],installRoot);
+ assert.equal(iconArg[iconArg.indexOf('/d')+1],stubExe);
+});

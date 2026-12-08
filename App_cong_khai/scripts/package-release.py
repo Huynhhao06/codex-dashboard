@@ -63,9 +63,17 @@ def main() -> None:
     win_dir = next(os.path.join(DIST_DIR, e) for e in entries if e.endswith('-win32-x64'))
     mac_app = next(os.path.join(mac_dir, e) for e in os.listdir(mac_dir) if e.endswith('.app'))
 
+    win_app_dir = os.path.join(win_dir, f'app-{version}')
+    assert os.path.isdir(win_app_dir), f'Missing Windows side-by-side folder: {win_app_dir}'
+    win_stub_exe = os.path.join(win_dir, f'{pkg["productName"]}.exe')
+    assert os.path.isfile(win_stub_exe) and os.path.getsize(win_stub_exe) < 512 * 1024, f'Expected lightweight Win32 Stub Launcher at {win_stub_exe}'
+    win_cur = json.load(open(os.path.join(win_dir, 'current.json'), 'r', encoding='utf-8'))
+    assert win_cur.get('version') == version, f'Expected current.json version {version}, got {win_cur}'
+
     for asar in [
         os.path.join(mac_app, 'Contents', 'Resources', 'app.asar'),
         os.path.join(win_dir, 'resources', 'app.asar'),
+        os.path.join(win_app_dir, 'resources', 'app.asar'),
     ]:
         data = open(asar, 'rb').read()
         pattern = rb'"version"\s*:\s*"' + re.escape(version.encode('utf-8')) + rb'"'
