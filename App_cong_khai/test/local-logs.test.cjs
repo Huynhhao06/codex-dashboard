@@ -51,3 +51,8 @@ test('chart error markers count explicit local failures, dedupe copies and never
  const q=query(reader);assert.equal(q.errorCount,1);assert.equal(q.errorBuckets.reduce((a,b)=>a+b,0),1);assert.equal(q.totals.total_tokens,120);assert(!JSON.stringify(q).includes('private-error-content'));
  assert.equal(reader.query({from:Date.parse(at)+1,to:Date.parse(at)+1000}).errorCount,0);
 });
+
+test('web-shaped request chart separates confirmed success, failure and unknown without changing token accounting',async t=>{
+ const {path,reader}=await fixture(t);await fs.writeFile(path,json([...meta,modern('confirmed'),event('event_msg',{type:'task_complete',turn_id:'turn'}),event('turn_context',{turn_id:'unknown-turn'}),modern('unknown'),event('event_msg',{type:'error',response_id:'failed-response',turn_id:'failed-turn'})]));await reader.scan(true);const q=query(reader);
+ assert.equal(q.series.success.reduce((a,b)=>a+b),1);assert.equal(q.series.error.reduce((a,b)=>a+b),1);assert.equal(q.series.unknown.reduce((a,b)=>a+b),1);assert.equal(q.requestCount,3);assert.equal(q.totals.total_tokens,240);
+});

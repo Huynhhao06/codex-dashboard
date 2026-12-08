@@ -38,3 +38,11 @@ test('archive path traversal, absolute paths and multiple roots are rejected',()
  assert.equal(validateArchiveEntries(['App.app/Contents/Info.plist','App.app/Contents/MacOS/App']), 'App.app');
  for(const names of [['../outside'],['/tmp/a'],['C:\\bad'],['App.app/../../bad'],['One/a','Two/b'],[]])assert.throws(()=>validateArchiveEntries(names));
 });
+
+test('mandatory update locks only on verified release; requirement survives offline restart and calls ready after verification',async t=>{
+ const f=fixture(),directory=await temp(t),events=[];
+ const u=updateClient({...f,origin:'https://updates.example',directory,onAvailable:async()=>events.push('required'),prepareInstaller:async()=>events.push('prepared'),onReady:async()=>events.push('ready'),fetcher:async url=>url.includes('/api/')?Response.json(f.result):new Response(f.bytes),openInstaller:async()=>{}});
+ await u.check();assert.equal(u.required,true);assert.deepEqual(events,['required','prepared','ready']);
+ const offline=updateClient({...f,origin:'https://updates.example',directory,fetcher:async()=>{throw Error('offline');},openInstaller:async()=>{}});await offline.check();assert.equal(offline.required,true);assert.equal(offline.requiredVersion,'0.2.7');
+ const tampered=fixture();tampered.result.manifest.version='9.0.0';const fresh=updateClient({...tampered,origin:'https://updates.example',directory:await temp(t),fetcher:async()=>Response.json(tampered.result)});await fresh.check();assert.equal(fresh.required,false);
+});

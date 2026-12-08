@@ -330,6 +330,7 @@ function proxyConnector({
       const summary={
         deviceCode:data.account.deviceCode||null,
         available:Number.isSafeInteger(data.account.available)?data.account.available:null,
+        unlimited:data.account.quota===null&&Object.hasOwn(data.account,'quota'),
         state:data.account.state||'active',
         role:data.account.role||'licensed',
         days:data.account.days??null,
@@ -454,6 +455,7 @@ function proxyConnector({
       port,
       deviceCode:health?.deviceCode || serverAccount?.deviceCode || null,
       balance:serverAccount?.available ?? null,
+      unlimited:serverAccount?.unlimited===true,
       accountRole:serverAccount?.role || null,
       accountState:serverAccount?.state || null,
       remainingSeconds:serverAccount?.remainingSeconds ?? null,

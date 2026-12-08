@@ -5,7 +5,7 @@ const date=t=>new Date(t).toLocaleString('vi-VN');
 let deviceCode=null,mode='now',checking=false,logPage=0,logSequence=0,chartData=null,chartFrame=0,logFilter='all';
 const usageFields=['input_tokens','output_tokens','reasoning_output_tokens','total_tokens'];
 function node(tag,text,className){const n=document.createElement(tag);n.textContent=text;if(className)n.className=className;return n;}
-const tabs={overview:'Tổng quan',journal:'Nhật ký',users:'Quản trị',settings:'Cài đặt',devices:'Thiết bị'};
+const tabs={overview:'Tổng quan',journal:'Nhật ký',users:'Quản trị',settings:'Cài đặt',support:'Hỗ trợ'};
 for(const [name,title] of Object.entries(tabs)){const a=node('a',title);a.href='#'+name;if(name==='users')a.hidden=true;$('tabs').append(a);}
 function choose(){
   const requested=location.hash.slice(1),name=Object.hasOwn(tabs,requested) && (requested!=='users' || !$('tabs').querySelector('[href="#users"]').hidden)?requested:'overview';
@@ -65,6 +65,7 @@ const proxyLabels={
   disconnected:'Đã tắt (Kết nối trực tiếp OpenAI)',
 };
 function renderSnapshot(s){
+  showRequiredUpdate(s.update);
   const p=s.profile,pr=s.proxy||{},w=s.wallet||{},status=labels[p.status]||labels.unavailable;
   const isDev=Boolean(w.admin || pr.accountRole==='developer');
   $('account-source').textContent=p.email||status;$('codex-plan').hidden=!p.plan;$('codex-plan').textContent=p.plan?'ChatGPT '+p.plan.charAt(0).toUpperCase()+p.plan.slice(1):'';
@@ -81,21 +82,9 @@ function renderSnapshot(s){
   $('wallet-login').disabled=!w.loginReady;
   $('wallet-login-status').textContent='';
   $('install-update').hidden=!s.updateReady;
-  const list=$('account-devices');list.replaceChildren();
-  if(w.devices?.length){
-    const table=node('table','');table.createTHead().insertRow().append(node('th','Mã thiết bị'),node('th','Trạng thái'),node('th','Lần kết nối gần nhất'));
-    const body=table.createTBody();
-    for(const dev of w.devices)body.insertRow().append(node('td',dev.deviceCode+(dev.deviceCode===deviceCode?' · Máy này':'')),node('td',dev.status==='active'?'Đang liên kết':'Đã thu hồi'),node('td',dev.lastSeenAt?date(dev.lastSeenAt):'—'));
-    list.append(table);
-  }else if(pr.deviceCode){
-    const table=node('table','');table.createTHead().insertRow().append(node('th','Mã thiết bị'),node('th','Trạng thái'),node('th','Chế độ'));
-    const body=table.createTBody();
-    body.insertRow().append(node('td',pr.deviceCode+' · Máy này'),node('td',pr.linked?'Đã liên kết':'Chờ kích hoạt'),node('td',proxyLabels[pr.state]||'—'));
-    list.append(table);
-  }else list.append(node('p',walletState[w.state]||'Chưa có thiết bị.'));
   const authBalance=Number.isSafeInteger(w.balance)?w.balance:(Number.isSafeInteger(pr.balance)?pr.balance:null);
   const accountLabel=isDev?'Nhà phát triển':(pr.linked?'Đã kích hoạt Proxy':walletState[w.state]);
-  const facts=[['Mã thiết bị',deviceCode||'Chưa xác minh'],['Loại tài khoản',accountLabel],['Token còn lại',authBalance!==null?tokenText(authBalance):'Chưa có dữ liệu từ máy chủ']];
+  const facts=[['Mã thiết bị',deviceCode||'Chưa xác minh'],['Loại tài khoản',accountLabel],['Token còn lại',(w.unlimited===true||pr.unlimited===true)?'Vô Hạn':authBalance!==null?tokenText(authBalance):'Chưa có dữ liệu từ máy chủ']];
   $('device-facts').replaceChildren(...facts.flatMap(([k,v])=>[node('dt',k),node('dd',v)]));
 
 }
@@ -110,29 +99,25 @@ async function refresh(){
   }catch{$('notice').textContent='Không đọc được trạng thái. App sẽ tự kiểm tra lại.';}
   finally{checking=false;}
 }
-function drawChart(animate=false){
- if(!chartData)return;
- cancelAnimationFrame(chartFrame);
- const canvas=$('activity-chart'),ctx=canvas.getContext('2d'),box=canvas.getBoundingClientRect(),ratio=window.devicePixelRatio||1;
- if(!box.width||!box.height)return;
- canvas.width=Math.round(box.width*ratio);canvas.height=Math.round(box.height*ratio);ctx.scale(ratio,ratio);
- const {buckets}=chartData,peak=Math.max(1,...buckets),w=box.width,h=box.height,started=performance.now();
+function drawChart(animate=true){
+ if(!chartData?.series)return;cancelAnimationFrame(chartFrame);
+ const canvas=$('activity-chart'),ctx=canvas.getContext('2d'),box=canvas.getBoundingClientRect(),ratio=devicePixelRatio||1;
+ if(!box.width||!box.height)return;canvas.width=Math.round(box.width*ratio);canvas.height=Math.round(box.height*ratio);ctx.scale(ratio,ratio);
+ const {series}=chartData,n=series.success.length,w=box.width,h=box.height,baseline=h-3,top=10,step=w/n;
+ const total=series.success.map((v,i)=>v+series.error[i]+series.unknown[i]),peak=Math.max(1,...total),y=v=>baseline-(baseline-top)*v/peak,started=performance.now();
  function paint(now){
   const progress=!animate||matchMedia('(prefers-reduced-motion: reduce)').matches?1:Math.min(1,(now-started)/840);
   ctx.clearRect(0,0,w,h);ctx.strokeStyle='#d0d1d3';ctx.lineWidth=1;
-  for(let i=0;i<5;i++){const y=10+(h-13)*i/4;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
+  for(let i=0;i<5;i++){const row=top+(baseline-top)*i/4;ctx.beginPath();ctx.moveTo(0,row);ctx.lineTo(w,row);ctx.stroke();}
   ctx.save();ctx.beginPath();ctx.rect(0,0,w*(1-(1-progress)**3),h);ctx.clip();
-  const points=buckets.map((v,i)=>[i*w/59,h-3-v/peak*(h-8)]);
-  ctx.beginPath();ctx.moveTo(...points[0]);
-  for(let i=1;i<points.length;i++){const [x,y]=points[i],[px,py]=points[i-1],m=(x+px)/2;ctx.bezierCurveTo(m,py,m,y,x,y);}
-  ctx.lineTo(w,h-3);ctx.lineTo(0,h-3);ctx.closePath();ctx.fillStyle=getComputedStyle(document.body).getPropertyValue('--chart-token').trim()||'#5294ff';ctx.fill();ctx.strokeStyle='#151515';ctx.lineWidth=2;ctx.stroke();
-  // Error events use baseline diamonds, never the token axis.
-  ctx.fillStyle=getComputedStyle(document.body).getPropertyValue('--chart-error').trim()||'#f59e0b';
-  for(let i=0;i<60;i++)if(chartData.errorBuckets?.[i]>0){const x=Math.max(5,Math.min(w-5,i*w/59)),y=h-7;ctx.beginPath();ctx.moveTo(x,y-4);ctx.lineTo(x+4,y);ctx.lineTo(x,y+4);ctx.lineTo(x-4,y);ctx.closePath();ctx.fill();ctx.stroke();}
-  ctx.restore();
+  function fillWave(values,color){
+   if(!values.some(v=>v>0))return;ctx.beginPath();ctx.moveTo(0,baseline);ctx.lineTo(0,y(values[0]));let lastX=0,lastY=y(values[0]);
+   values.forEach((v,i)=>{const x=(i+.5)*step,nextY=y(v),mid=(lastX+x)/2;ctx.bezierCurveTo(mid,lastY,mid,nextY,x,nextY);lastX=x;lastY=nextY;});
+   ctx.lineTo(w,lastY);ctx.lineTo(w,baseline);ctx.closePath();ctx.fillStyle=color;ctx.fill();ctx.strokeStyle='#151515';ctx.lineWidth=2;ctx.stroke();
+  }
+  fillWave(total,'#5294ff');fillWave(series.error.map((v,i)=>v+series.unknown[i]),'#facc00');fillWave(series.unknown,'#b7bac4');ctx.restore();
   if(progress<1)chartFrame=requestAnimationFrame(paint);
- }
- chartFrame=requestAnimationFrame(paint);
+ }chartFrame=requestAnimationFrame(paint);
 }
 async function range(){
  const now=Date.now(),offset=7*3600000,stamp=t=>new Date(t+offset).toISOString().slice(0,16);
@@ -154,9 +139,9 @@ async function range(){
   $('total-tokens').textContent=compactTokens(data.allTimeTotal);$('total-tokens').title=tokenText(data.allTimeTotal)+' token từ nhật ký trên máy';
   $('chart-help').textContent=`${data.total.toLocaleString('vi-VN')} yêu cầu từ nhật ký trên máy · UTC+7 · Không dùng để tính phí`+(data.errors?' · Một số tệp chưa đọc được.':'');
   $('chart-help').title='Số liệu theo nhật ký cục bộ, chỉ phục vụ theo dõi cá nhân, tuyệt đối không dùng để tính số dư ví. Token suy luận nằm trong đầu ra, token lưu đệm nằm trong đầu vào; không cộng lại vào tổng.';
-  $('plot-empty').hidden=valid&&(data.count>0||data.errorCount>0);$('plot-empty').textContent=valid?'Chưa có dữ liệu yêu cầu trong khoảng này.':'Chọn thời gian kết thúc sau thời gian bắt đầu.';
-  const changed=JSON.stringify([chartData?.buckets,chartData?.errorBuckets])!==JSON.stringify([data.buckets,data.errorBuckets]);chartData={...data,from:a,to:b};drawChart(changed);journal(data);
-  $('activity-chart').setAttribute('aria-label','Token trong khoảng: '+tokenText(data.totals.total_tokens)+'; '+(data.errorCount||0)+' sự kiện lỗi');
+  $('plot-empty').hidden=valid&&data.requestCount>0;$('plot-empty').textContent=valid?'Chưa có dữ liệu yêu cầu trong khoảng này.':'Chọn thời gian kết thúc sau thời gian bắt đầu.';
+  const changed=JSON.stringify(chartData?.series)!==JSON.stringify(data.series);chartData={...data,from:a,to:b};drawChart(changed);journal(data);
+  $('unknown-key').hidden=!data.series.unknown.some(Boolean);$('activity-chart').setAttribute('aria-label',(data.requestCount||0)+' yêu cầu trong khoảng');
  }catch{if(id===logSequence)$('chart-help').textContent='Không đọc được nhật ký Codex trên máy. Thử kiểm tra lại.';}
 }
 for(const b of $('modes').children)b.onclick=()=>{mode=b.dataset.mode;for(const x of $('modes').children)x.setAttribute('aria-pressed',String(x===b));range();};
@@ -184,7 +169,7 @@ $('install-update').onclick=async()=>{try{await window.desktop.installUpdate();}
 function chartTip(index){
  if(!chartData)return;index=Math.max(0,Math.min(59,index));
  const time=new Date(chartData.from+(chartData.to-chartData.from)*index/60).toLocaleTimeString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit'});
- $('chart-tip').textContent=time+' · '+tokenText(chartData.buckets[index])+' token · '+(chartData.errorBuckets?.[index]||0)+' sự kiện lỗi';$('chart-tip').hidden=false;
+ const v=chartData.series;$('chart-tip').textContent=time+' · '+v.success[index]+' thành công · '+v.error[index]+' lỗi'+(v.unknown[index]?' · '+v.unknown[index]+' chưa rõ':'');$('chart-tip').hidden=false;
 }
 let chartIndex=0;$('activity-chart').onpointermove=e=>{const r=e.currentTarget.getBoundingClientRect();chartTip(Math.floor((e.clientX-r.left)/r.width*60));};
 $('activity-chart').onpointerleave=()=>{$('chart-tip').hidden=true;};
@@ -203,3 +188,15 @@ $('uninstall-app').onclick=async()=>{try{await window.desktop.uninstall();}catch
 $('nav-toggle').addEventListener('keydown',e=>{if(e.key==='ArrowDown'){e.preventDefault();$('nav-toggle').setAttribute('aria-expanded','true');$('tabs').querySelector('a:not([hidden])')?.focus();}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('nav-toggle').getAttribute('aria-expanded')==='true'){$('nav-toggle').setAttribute('aria-expanded','false');$('nav-toggle').focus();}});
 document.addEventListener('pointerdown',e=>{if(!$('tabs').contains(e.target)&&!$('nav-toggle').contains(e.target))$('nav-toggle').setAttribute('aria-expanded','false');});
+
+$('support-group').onclick=()=>window.desktop.support('group');
+$('support-developer').onclick=()=>window.desktop.support('developer');
+function showRequiredUpdate(value){
+ const d=$('required-update');if(!value?.required)return;
+ $('required-update-message').textContent=value.ready?'Bản '+value.version+' đã sẵn sàng. Ứng dụng sẽ tự cập nhật và khởi động lại.':'Phiên bản này cần được cập nhật. '+value.status;
+ $('update-agree').disabled=!value.ready;if(!d.open)d.showModal();
+}
+$('required-update').addEventListener('cancel',e=>e.preventDefault());
+$('update-cancel').onclick=()=>window.desktop.quitForUpdate();
+$('update-agree').onclick=()=>window.desktop.installUpdate();
+window.desktop.onUpdateState?.(showRequiredUpdate);

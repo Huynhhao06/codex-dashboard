@@ -38,9 +38,12 @@
  .desk-page #nav-toggle:focus-visible{outline:2px solid var(--neo-ink);outline-offset:4px}
  .desk-page #nav-toggle::after{flex:none;margin-inline-start:4px}
 }
-.desk-page{--chart-token:#5294ff;--chart-error:#f59e0b}
-.desk-page .journal-legend [data-series=tokens]::before{background:var(--chart-token)}
-.desk-page .journal-legend [data-series=errors]::before{background:var(--chart-error);rotate:45deg;border-radius:1px}
 .desk-page .journal-legend span{font-size:.8rem;font-weight:500;line-height:1.5}
 .desk-page .uninstall-section{margin-top:20px;padding-top:16px;border-top:1px dashed var(--neo-ink)}
 .desk-page .uninstall-section p{max-width:48rem;font-size:.85rem;color:var(--muted)}
+
+#required-update{width:min(460px,calc(100vw - 32px));box-sizing:border-box;padding:24px;border:2px solid var(--neo-ink);border-radius:var(--neo-radius);background:var(--neo-paper);box-shadow:var(--neo-shadow)}
+#required-update::backdrop{background:oklch(0% 0 0 / .8)}
+#required-update h2{font-size:1.15rem;margin:0 0 16px}
+.dialog-actions,.support-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
+@media(prefers-reduced-motion:no-preference){#required-update[open]{animation:dashboard-arrive 240ms ease-out}}

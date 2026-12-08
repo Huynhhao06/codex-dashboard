@@ -49,3 +49,8 @@ Tổng quan hiển thị tổng token từ log trên máy theo vị trí tương
 ## Gỡ ứng dụng (0.2.7)
 
 IPC `uninstall()` chỉ chấp nhận từ cửa sổ app chính, luôn có hộp xác nhận gỡ/xóa khóa. Khôi phục cấu hình trước khi dừng proxy; nếu dừng tiến trình thất bại thì giữ ứng dụng và khóa để thử lại. Helper tĩnh đã đóng gói đợi app thoát trước khi xóa các đường dẫn riêng đã kiểm tra. Không gửi log hoặc khóa lên mạng khi gỡ, không sửa số dư server, không xóa auth.json/nhật ký Codex và không xóa DPAPI master key của Windows. Nhấp Gỡ ứng dụng trong app/menu macOS hoặc Windows Installed apps mới kích hoạt luồng này; kéo thẳng vào Thùng rác không có hook dọn dẹp.
+
+
+## 0.2.8
+
+SSE `/api/v2/updates/events` chỉ truyền revision công khai. Mỗi thông báo dẫn tới xác minh manifest hiện có; không có lệnh shell trong dữ liệu server. Sau thông báo bản mới hợp lệ, IPC nghiệp vụ bị chặn cho đến khi cập nhật; người dùng vẫn được thoát hoặc gỡ app. Kho yêu cầu cập nhật giữ manifest có chữ ký, không chứa token tài khoản. File update-reconnect.json chỉ lưu version và lựa chọn tự nối trước đó. Helper macOS dùng bookmark riêng của app; chỉ phục hồi bundle từ Thùng rác để hỏi Huỷ/Tôi đồng tính, không tự xóa khi chưa xác nhận. Mã helper và giao thức đều công khai.

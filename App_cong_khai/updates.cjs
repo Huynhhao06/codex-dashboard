@@ -29,12 +29,21 @@ async function jsonResponse(response){
  for await(const c of response.body){bytes+=c.length;if(bytes>65536)throw Error('Manifest quá lớn.');chunks.push(c);}
  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
-function updateClient({origin,feed,directory,target,openInstaller,prepareInstaller,fetcher=fetch}){
- let job,staged,status=feed?'Tự cập nhật đang bật.':'Chưa phát hành kênh cập nhật đã ký.',restored=false,installing=false;
- const pendingPath=join(directory,'pending.json');
+function updateClient({origin,feed,directory,target,openInstaller,prepareInstaller,onAvailable=async()=>{},onReady=async()=>{},fetcher=fetch}){
+ let job,staged,status=feed?'Tự cập nhật đang bật.':'Chưa phát hành kênh cập nhật đã ký.',restored=false,installing=false,requirement=null,requiredPrepared=false,prepared=false;
+ const pendingPath=join(directory,'pending.json'),requiredPath=join(directory,'required.json');
+ async function requireUpdate(result){
+  verifyManifest(result,feed,target);
+  if(requirement?.manifest.version===result.manifest.version&&requiredPrepared)return;
+  requirement=result;const tmp=requiredPath+'.'+randomUUID();await fs.writeFile(tmp,JSON.stringify(result),{mode:0o600,flag:'wx'});await fs.rename(tmp,requiredPath);
+  await onAvailable(result.manifest);requiredPrepared=true;
+ }
  async function savePending(value){const tmp=pendingPath+'.'+randomUUID();await fs.writeFile(tmp,JSON.stringify(value),{mode:0o600,flag:'wx'});await fs.rename(tmp,pendingPath);}
  async function restore(){
   if(restored)return;restored=true;
+  try{
+   const rs=await fs.lstat(requiredPath);if(rs.isFile()&&!rs.isSymbolicLink()&&rs.size<=65536){const cached=JSON.parse(await fs.readFile(requiredPath,'utf8'));if(compare(cached.manifest.version,target.version)>0)await requireUpdate(cached);else await fs.unlink(requiredPath);}
+  }catch{}
   try{
    const stat=await fs.lstat(pendingPath);if(!stat.isFile()||stat.isSymbolicLink()||stat.size>65536)return;
    const saved=JSON.parse(await fs.readFile(pendingPath,'utf8'));
@@ -43,7 +52,7 @@ function updateClient({origin,feed,directory,target,openInstaller,prepareInstall
     await fs.unlink(join(directory,saved.name)).catch(()=>{});
     await fs.unlink(pendingPath).catch(()=>{});return;
    }
-   verifyManifest(saved.result,feed,target);
+   verifyManifest(saved.result,feed,target);await requireUpdate(saved.result);
    const file=join(directory,saved.name),st=await fs.lstat(file);
    if(!st.isFile()||st.isSymbolicLink()||st.size!==saved.result.manifest.sizeBytes||await digest(file)!==saved.result.manifest.sha256)return;
    staged={file,result:saved.result};status='Bản '+saved.result.manifest.version+' đã sẵn sàng; sẽ cài khi thoát app.';
@@ -55,16 +64,16 @@ function updateClient({origin,feed,directory,target,openInstaller,prepareInstall
   job=(async()=>{
    await fs.mkdir(directory,{recursive:true,mode:0o700});
    if((await fs.lstat(directory)).isSymbolicLink())throw Error('Thư mục cập nhật không hợp lệ.');
-   await restore();if(staged)return status;
+   await restore();if(staged){try{if(prepareInstaller)await prepareInstaller(staged.file,staged.result.manifest);prepared=true;await onReady(staged.result.manifest);}catch(e){status=e.message;}return status;}
    let file;
    try{
     status='Đang kiểm tra bản cập nhật…';
     const query=new URLSearchParams({platform:target.platform,arch:target.arch,currentVersion:target.version,channel:'stable'});
     const r=await fetcher(origin+'/api/v2/updates/latest?'+query,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(15000)});
     if(!r.ok)throw Error();const result=await jsonResponse(r);
-    if(result.updateAvailable===false)return status=result.paused?'Kênh cập nhật đang tạm dừng.':'Đã dùng phiên bản mới nhất · Tự kiểm tra mỗi 15 phút.';
+    if(result.updateAvailable===false)return status=result.paused?'Kênh cập nhật đang tạm dừng.':'Đã dùng phiên bản mới nhất.';
     if(result.updateAvailable!==true)throw Error('Phản hồi cập nhật không hợp lệ.');
-    const ext=verifyManifest(result,feed,target),m=result.manifest;
+    const ext=verifyManifest(result,feed,target),m=result.manifest;await requireUpdate(result);
     status='Đang tự tải bản '+m.version+'…';
     const artifact=await fetcher(m.artifactUrl,{redirect:'error',signal:AbortSignal.timeout(300000)});
     if(!artifact.ok||!artifact.body)throw Error();
@@ -74,14 +83,14 @@ function updateClient({origin,feed,directory,target,openInstaller,prepareInstall
     if(bytes!==m.sizeBytes||hash.digest('hex')!==m.sha256)throw Error('Tệp cập nhật sai mã kiểm tra.');
     await savePending({name:basename(file),result});staged={file,result};
     if(prepareInstaller)await prepareInstaller(file,m);
-    return status='Đã tải và xác minh bản '+m.version+'. Sẽ tự cài khi thoát app.';
+    prepared=true;status='Đã xác minh bản '+m.version+'. Đang chuẩn bị khởi động lại.';await onReady(m);return status;
    }catch(e){
     if(file&&!staged)await fs.unlink(file).catch(()=>{});
     return status=staged?'Đã tải bản mới. '+(e.message||'Chưa chuẩn bị được bộ cài.'):'Chưa kiểm tra được cập nhật. App sẽ tự thử lại.';
    }
   })().catch(()=>status='Chưa truy cập được thư mục cập nhật.').finally(()=>{job=null;});return job;
  }
- return {check,get status(){return status;},get ready(){return Boolean(staged);},get version(){return staged?.result.manifest.version||null;},async install(options={}){
+ return {check,get required(){return Boolean(requirement);},get requiredVersion(){return requirement?.manifest.version||null;},get status(){return status;},get ready(){return Boolean(staged)&&prepared;},get version(){return staged?.result.manifest.version||null;},async install(options={}){
   if(installing)return false;if(!staged)throw Error('Chưa có bản đã xác minh.');installing=true;
   try{
    verifyManifest(staged.result,feed,target);

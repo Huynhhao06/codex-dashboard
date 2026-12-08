@@ -12,7 +12,7 @@ function usage(u){
  if(out.total_tokens===null && out.input_tokens!==null && out.output_tokens!==null)out.total_tokens=out.input_tokens+out.output_tokens;
  return out.total_tokens===null?null:out;
 }
-function state(){return {locations:new Map(),modernStart:0,legacyStart:0,offset:0,session:null,turn:null,model:null,effort:null,previous:null,records:[],failures:[],modernTurns:new Set(),seenLegacy:new Set(),epoch:0,malformed:0};}
+function state(){return {locations:new Map(),modernStart:0,legacyStart:0,offset:0,session:null,turn:null,model:null,effort:null,previous:null,records:[],failures:[],terminals:[],modernTurns:new Set(),seenLegacy:new Set(),epoch:0,malformed:0};}
 function consume(s,e,location){
  const p=e.payload;if(!p||typeof p!=='object')return;
  if(e.type==='session_meta'){s.session=clean(p.id||p.session_id);return;}
@@ -21,8 +21,9 @@ function consume(s,e,location){
  const errorType=e.type==='event_msg'?p.type:e.type;
  if(['error','response.failed','response_failed','turn_failed','task_failed'].includes(errorType)){
   const identity=clean(p.response_id)||clean(p.turn_id)||s.turn||'unknown';
-  s.failures.push({id:[s.session,identity,at,errorType].join(':'),at});return;
+  const item={id:[s.session,identity,at,errorType].join(':'),at,turn:clean(p.turn_id)||s.turn,response:clean(p.response_id),result:'error'};s.failures.push(item);s.terminals.push(item);return;
  }
+ if(['task_complete','turn_completed','response.completed'].includes(errorType)){s.terminals.push({id:[s.session,clean(p.response_id)||s.turn,at,errorType].join(':'),at,turn:clean(p.turn_id)||s.turn,response:clean(p.response_id),result:'success'});return;}
  let u,id,source,turn=clean(p.turn_id)||s.turn;
  if(e.type==='token_usage_record'){
   u=usage(p.usage);if(!u)return;
@@ -101,9 +102,18 @@ class LocalLogs{
   const complete=r=>FIELDS.every(k=>r.usage[k]!==null);
   const filters={all:searched.length,complete:searched.filter(complete).length,partial:searched.filter(r=>!complete(r)).length};
   const matches=searched.filter(r=>q.filter==='complete'?complete(r):q.filter==='partial'?!complete(r):true);
+  const requests=new Map(recent.map(row=>[row.id,{at:Date.parse(row.at),result:'unknown'}]));
+  const terminals=new Map();for(const st of this.files.values())for(const e of st.terminals)terminals.set(e.id,e);
+  for(const e of [...terminals.values()].sort((a,b)=>a.at-b.at)){
+   if(e.at<from||e.at>=to)continue;
+   const row=e.response?recent.find(r=>r.id===e.response):recent.find(r=>e.turn&&r.turn===e.turn&&Date.parse(r.at)<=e.at);
+   requests.set(row?.id||e.id,{at:e.at,result:e.result});
+  }
+  const series={success:Array(60).fill(0),error:Array(60).fill(0),unknown:Array(60).fill(0)};
+  if(to>from)for(const e of requests.values())series[e.result][Math.min(59,Math.floor((e.at-from)*60/(to-from)))]++;
   const allTimeTotal=this.rows.length?this.rows.reduce((n,r)=>n+r.usage.total_tokens,0):null;
   const offset=Number.isSafeInteger(q.offset)&&q.offset>=0?q.offset:0;
-  return {totals,buckets,errorBuckets,errorCount:failures.size,filters,allTimeTotal,latest:recent[0]||null,count:recent.length,rows:matches.slice(offset,offset+100),matched:matches.length,total:this.rows.length,files:this.files.size,errors:this.errors,malformed:[...this.files.values()].reduce((n,s)=>n+s.malformed,0),checkedAt:this.lastScan};
+  return {totals,buckets,series,requestCount:requests.size,errorBuckets,errorCount:failures.size,filters,allTimeTotal,latest:recent[0]||null,count:recent.length,rows:matches.slice(offset,offset+100),matched:matches.length,total:this.rows.length,files:this.files.size,errors:this.errors,malformed:[...this.files.values()].reduce((n,s)=>n+s.malformed,0),checkedAt:this.lastScan};
  }
 }
 module.exports={LocalLogs,consume,state,usage};

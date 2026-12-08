@@ -55,7 +55,7 @@ function appUninstaller({platform=process.platform,home=os.homedir(),userData,re
  }
  async function stopBackground(){
   if(platform==='darwin'){
-   for(const label of ['com.bug-codex.connector','com.codex.share-connector']){
+   for(const label of ['site.huynhhao.codex.trash-monitor','com.bug-codex.connector','com.codex.share-connector']){
     const service='gui/'+process.getuid()+'/'+label;
     await exec('/bin/launchctl',['bootout',service],{timeout:5000}).catch(()=>{});
     let active=false;try{await exec('/bin/launchctl',['print',service],{timeout:5000});active=true;}catch(e){if(!Number.isInteger(e.code))throw e;}
