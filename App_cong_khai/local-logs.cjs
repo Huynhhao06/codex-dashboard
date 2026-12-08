@@ -103,10 +103,13 @@ class LocalLogs{
   const filters={all:searched.length,complete:searched.filter(complete).length,partial:searched.filter(r=>!complete(r)).length};
   const matches=searched.filter(r=>q.filter==='complete'?complete(r):q.filter==='partial'?!complete(r):true);
   const requests=new Map(recent.map(row=>[row.id,{at:Date.parse(row.at),result:'unknown'}]));
+  const byResponse=new Map(recent.map(row=>[row.id,row])),byTurn=new Map();
+  for(const row of recent){if(!row.turn)continue;const rows=byTurn.get(row.turn)||[];rows.push({row,at:Date.parse(row.at)});byTurn.set(row.turn,rows);}
+  function preceding(turn,at){const rows=byTurn.get(turn)||[];let lo=0,hi=rows.length;while(lo<hi){const mid=(lo+hi)>>>1;if(rows[mid].at>at)lo=mid+1;else hi=mid;}return rows[lo]?.row;}
   const terminals=new Map();for(const st of this.files.values())for(const e of st.terminals)terminals.set(e.id,e);
   for(const e of [...terminals.values()].sort((a,b)=>a.at-b.at)){
    if(e.at<from||e.at>=to)continue;
-   const row=e.response?recent.find(r=>r.id===e.response):recent.find(r=>e.turn&&r.turn===e.turn&&Date.parse(r.at)<=e.at);
+   const row=e.response?byResponse.get(e.response):preceding(e.turn,e.at);
    requests.set(row?.id||e.id,{at:e.at,result:e.result});
   }
   const series={success:Array(60).fill(0),error:Array(60).fill(0),unknown:Array(60).fill(0)};
