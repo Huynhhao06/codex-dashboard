@@ -129,14 +129,18 @@ if(!app.requestSingleInstanceLock()){app.quit();}else app.whenReady().then(async
   updates=updateClient({origin,feed:release.updateFeed,directory:join(app.getPath('userData'),'updates'),
     target:{version:app.getVersion(),platform:process.platform,arch:process.arch},prepareInstaller:installer.prepare,openInstaller:installer.launch,
     onAvailable:async manifest=>{
-      notifyUpdate();window?.show();window?.focus();
+      notifyUpdate();
       const file=join(app.getPath('userData'),'update-reconnect.json');let saved;
       try{saved=JSON.parse(await fs.readFile(file,'utf8'));}catch{}
       const autoConnect=saved?.autoConnect??(await proxy.inspect()).autoConnect;
       await fs.mkdir(app.getPath('userData'),{recursive:true});await fs.writeFile(file,JSON.stringify({version:manifest.version,autoConnect}),{mode:0o600});
-      await proxy.disconnect();notifyUpdate();
+      notifyUpdate();
     },
-    onReady:async()=>{notifyUpdate();if(!updateTimer)updateTimer=setTimeout(()=>{updateTimer=null;void applyUpdate();},7000);}
+    onReady:async()=>{
+      notifyUpdate();
+      const visible=window&&!window.isDestroyed()&&window.isVisible?.()!==false&&window.isMinimized?.()!==true;
+      if(visible&&!updateTimer)updateTimer=setTimeout(()=>{updateTimer=null;void applyUpdate();},7000);
+    }
   });
   uninstaller=appUninstaller({resourcesPath:process.resourcesPath,executablePath:app.getPath('exe'),userData:app.getPath('userData'),packaged:app.isPackaged});
   await uninstaller.register().catch(()=>{});
@@ -254,13 +258,15 @@ if(!app.requestSingleInstanceLock()){app.quit();}else app.whenReady().then(async
   openWindow();
   window.webContents.once('did-finish-load',async()=>{
     if(process.argv.includes('--uninstall'))return;
-    await checkForUpdates();
-    if(!updates.required){
-      const file=join(app.getPath('userData'),'update-reconnect.json');let resume;
-      try{resume=JSON.parse(await fs.readFile(file,'utf8'));}catch{}
-      if(resume?.autoConnect===true&&compare(app.getVersion(),resume.version)>=0){await proxy.connect({automatic:false});await fs.unlink(file).catch(()=>{});}
-      else await proxy.connect({automatic:true});
+    const file=join(app.getPath('userData'),'update-reconnect.json');let resume;
+    try{resume=JSON.parse(await fs.readFile(file,'utf8'));}catch{}
+    if(resume?.autoConnect===true){
+      await proxy.connect({automatic:false}).catch(()=>{});
+      if(compare(app.getVersion(),resume.version)>=0)await fs.unlink(file).catch(()=>{});
+    }else{
+      await proxy.connect({automatic:true}).catch(()=>{});
     }
+    await checkForUpdates();
     stopUpdateEvents=subscribeUpdates({origin,onRevision:async()=>{if(!uninstalling)await checkForUpdates();}});
   });
   app.on('second-instance',(_event,args)=>{if(args.includes('--uninstall'))void requestUninstall();else{window?.show();window?.focus();}});

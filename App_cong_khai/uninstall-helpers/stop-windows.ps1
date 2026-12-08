@@ -8,6 +8,6 @@ foreach($name in @('bug-codex-daemon.cmd','BugCodexConnector.vbs','CodexShareCon
 }
 Get-CimInstance Win32_Process | Where-Object {
  $command=$_.CommandLine; $owned=$false
- foreach($root in $roots){if($command -and $command.Contains((Join-Path $root 'connector.mjs'))){$owned=$true}}
+ foreach($root in $roots){if($command -and $command.IndexOf((Join-Path $root 'connector.mjs'),[StringComparison]::OrdinalIgnoreCase) -ge 0){$owned=$true}}
  $owned -and $_.ProcessId -ne $PID
 } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force; Wait-Process -Id $_.ProcessId -Timeout 10 -ErrorAction SilentlyContinue }

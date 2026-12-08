@@ -3,6 +3,7 @@ const fs=require('node:fs/promises');
 const {constants}=require('node:fs');
 let rawFs=fs;
 try{const orig=require('original-fs');if(orig?.promises?.rm)rawFs=orig.promises;}catch{}
+const os=require('node:os');
 const path=require('node:path');
 const {execFile,spawn}=require('node:child_process');
 const {promisify}=require('node:util');
@@ -95,7 +96,7 @@ function appInstaller({platform=process.platform,resourcesPath,executablePath,us
    args=['-NoProfile','-NonInteractive','-Command',prefix+source.slice(source.indexOf('\n')+1)];
   }
   // The helper only installs this verified archive after the parent exits; no server commands.
-  const child=spawn(bin,args,{detached:true,stdio:'ignore',windowsHide:true,env});
+  const child=spawn(bin,args,{cwd:os.tmpdir(),detached:true,stdio:'ignore',windowsHide:true,env});
   await new Promise((resolve,reject)=>{child.once('spawn',resolve);child.once('error',reject);});child.unref();return p;
  }
  async function cleanup(version){

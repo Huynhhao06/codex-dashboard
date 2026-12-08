@@ -54,3 +54,42 @@ test('macOS final helper removes only app-owned directories after exit; Keychain
  for(const p of [app,data,path.join(home,'.bug-codex'),path.join(home,'.codex-official-connector'),helperDir])await assert.rejects(fs.access(p));
  assert.equal(await fs.readFile(path.join(home,'.codex','auth.json'),'utf8'),'preserve');assert.equal(await fs.readFile(path.join(home,'.codex','config.toml'),'utf8'),original);
 });
+
+test('Windows preflight validates resources/app.asar via original-fs even when Electron virtualizes app.asar as a directory',async t=>{
+ const home=await fixture(t);
+ const appData=path.join(home,'AppData','Roaming');
+ const userData=path.join(appData,'Codex Dashboard');
+ const appDir=path.join(home,'Apps','Quản lí token Codex-win32-x64');
+ const asarFile=path.join(appDir,'resources','app.asar');
+ await fs.mkdir(path.dirname(asarFile),{recursive:true});
+ await fs.mkdir(userData,{recursive:true});
+ await fs.writeFile(asarFile,'asar-archive-bytes');
+
+ const vm=require('node:vm');
+ const src=await fs.readFile(path.join(__dirname,'../uninstall.cjs'),'utf8');
+ // Simulate Electron: node:fs/promises treats .asar as a directory, while original-fs sees the real file
+ const electronPatchedFs={
+  ...fs,
+  lstat:async p=>{
+   const st=await fs.lstat(p);
+   if(String(p).endsWith('.asar'))return {...st,isSymbolicLink:()=>false,isDirectory:()=>true,isFile:()=>false};
+   return st;
+  },
+ };
+ const mod={exports:{}};
+ const customReq=id=>{
+  if(id==='node:fs/promises')return electronPatchedFs;
+  if(id==='original-fs')return {promises:fs};
+  if(id.startsWith('./'))return require(path.join(__dirname,'..',id));
+  return require(id);
+ };
+ vm.runInNewContext(src,{require:customReq,module:mod,exports:mod.exports,__dirname:path.join(__dirname,'..'),process,Buffer,setTimeout});
+ const u=mod.exports.appUninstaller({
+  platform:'win32',home,appData,userData,
+  resourcesPath:path.join(appDir,'resources'),
+  executablePath:path.join(appDir,'Quản lí token Codex.exe'),
+  exec:async()=>({stdout:''}),
+ });
+ const plan=await u.preflight();
+ assert.equal(plan.destination,appDir);
+});

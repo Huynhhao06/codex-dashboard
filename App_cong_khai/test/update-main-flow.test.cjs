@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path'),vm=require('node:vm'),{EventEmitter}=require('node:events');
 const {pathToFileURL}=require('node:url');
-test('main blocks business IPC after update notice, pauses proxy, preserves resume preference and restarts on ready',async t=>{
+test('main blocks business IPC after update notice, keeps proxy running uninterrupted, preserves resume preference and restarts on ready',async t=>{
  const root=await fs.mkdtemp(path.join(os.tmpdir(),'update-main-'));t.after(()=>fs.rm(root,{recursive:true,force:true}));
  const dir=path.resolve(__dirname,'..'),handlers=new Map(),timers=[],sent=[],calls=[];let window,options;
  const app=new EventEmitter();Object.assign(app,{isPackaged:true,setName(){},setPath(){},setAboutPanelOptions(){},requestSingleInstanceLock:()=>true,whenReady:()=>Promise.resolve(),getPath:k=>k==='exe'?path.join(root,'App.app/Contents/MacOS/App'):root,getVersion:()=> '0.2.8',quit:()=>calls.push('quit')});
@@ -16,7 +16,7 @@ test('main blocks business IPC after update notice, pauses proxy, preserves resu
  const customRequire=id=>Object.hasOwn(mocks,id)?mocks[id]:id.startsWith('.')?require(path.join(dir,id)):require(id);
  const context={require:customRequire,__dirname:dir,process:{platform:'darwin',arch:'arm64',resourcesPath:path.join(root,'App.app/Contents/Resources'),argv:[],env:{}},console,setTimeout:(fn,ms)=>{const timer={fn,ms,unref(){}};timers.push(timer);return timer;},clearTimeout(){},setImmediate,Buffer,URL};
  vm.runInNewContext(await fs.readFile(path.join(dir,'main.cjs'),'utf8'),context);for(let i=0;i<8;i++)await new Promise(r=>setImmediate(r));
- assert(calls.includes('connect'));state.required=true;await options.onAvailable({version:'0.2.9'});assert(calls.includes('disconnect'));
+ assert(calls.includes('connect'));state.required=true;await options.onAvailable({version:'0.2.9'});assert(!calls.includes('disconnect'));
  const saved=JSON.parse(await fs.readFile(path.join(root,'update-reconnect.json'),'utf8'));assert.deepEqual(saved,{version:'0.2.9',autoConnect:true});
  const frame={url:pathToFileURL(path.join(dir,'ui/index.html')).href};window.webContents.mainFrame=frame;const event={sender:window.webContents,senderFrame:frame};
  assert.throws(()=>handlers.get('localLogs')(event,{}),/cập nhật/);assert.throws(()=>handlers.get('checkout')(event),/cập nhật/);assert.equal((await handlers.get('inspect')(event)).update.required,true);

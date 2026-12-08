@@ -1,6 +1,8 @@
 'use strict';
 // Public, offline uninstall: restore only settings owned by this app. Never delete Codex history/account.
 const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os');
+let rawFs=fs;
+try{const orig=require('original-fs');if(orig?.promises?.lstat)rawFs=orig.promises;}catch{}
 const {execFile,spawn}=require('node:child_process'),{promisify}=require('node:util');
 const {randomUUID}=require('node:crypto');
 const {BUNDLE_ID,STORAGE_NAME}=require('./app-identity.cjs');
@@ -22,7 +24,7 @@ function restoreText(current,backup=''){
  return restored?restored+(current.includes('\r\n')?'\r\n':'\n'):'';
 }
 async function safe(file,{directory=false,optional=true,max=2*1024*1024}={}){
- try{const st=await fs.lstat(file);if(st.isSymbolicLink()||(directory?!st.isDirectory():!st.isFile())||(!directory&&st.size>max))throw Error('Đường dẫn gỡ cài đặt không an toàn: '+path.basename(file));return st;}catch(e){if(optional&&e.code==='ENOENT')return null;throw e;}
+ try{const st=await rawFs.lstat(file);if(st.isSymbolicLink()||(directory?!st.isDirectory():!st.isFile())||(!directory&&st.size>max))throw Error('Đường dẫn gỡ cài đặt không an toàn: '+path.basename(file));return st;}catch(e){if(optional&&e.code==='ENOENT')return null;throw e;}
 }
 async function restoreConfig(home){
  const dir=path.join(home,'.codex');if(!await safe(dir,{directory:true}))return;
@@ -98,7 +100,7 @@ function appUninstaller({platform=process.platform,home=os.homedir(),userData,re
   let command,args;
   if(platform==='darwin'){command='/bin/bash';args=[plan.helper,String(process.pid),home,destination,userData];}
   else{command=ps;args=['-NoProfile','-NonInteractive','-Command',await fs.readFile(plan.helper,'utf8')];}
-  const child=spawnProcess(command,args,{env,detached:true,stdio:'ignore',windowsHide:true});
+  const child=spawnProcess(command,args,{cwd:os.tmpdir(),env,detached:true,stdio:'ignore',windowsHide:true});
   await new Promise((resolve,reject)=>{child.once('spawn',resolve);child.once('error',reject);});child.unref();
  }
  async function register(){

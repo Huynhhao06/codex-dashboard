@@ -1,4 +1,5 @@
 $ErrorActionPreference='Stop'
+Set-Location -LiteralPath ([IO.Path]::GetTempPath())
 $parentId=[int]$env:CODEX_UNINSTALL_PID
 $target=$env:CODEX_UNINSTALL_APP
 $data=$env:CODEX_UNINSTALL_DATA
@@ -14,7 +15,13 @@ $provider=[Security.Cryptography.CngProvider]::new('Microsoft Platform Crypto Pr
 $exists=$false
 try{$exists=[Security.Cryptography.CngKey]::Exists($name,$provider)}catch{}
 if($exists){$key=[Security.Cryptography.CngKey]::Open($name,$provider);$key.Delete();$key.Dispose()}
-foreach($item in $targets){if(Test-Path -LiteralPath $item){Remove-Item -LiteralPath $item -Recurse -Force}}
+foreach($item in $targets){
+ for($try=0; $try -lt 15; $try++){
+  if(!(Test-Path -LiteralPath $item)){break}
+  try{Remove-Item -LiteralPath $item -Recurse -Force -ErrorAction Stop; break}
+  catch{if($try -eq 14){throw}; Start-Sleep -Milliseconds 400}
+ }
+}
 Remove-Item -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\CodexDashboard' -Recurse -Force -ErrorAction SilentlyContinue
 
 $helperDir=$env:CODEX_UNINSTALL_HELPER_DIR
