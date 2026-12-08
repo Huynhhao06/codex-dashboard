@@ -5,7 +5,7 @@ const {createHash,generateKeyPairSync}=require('node:crypto');
 const fs=require('node:fs/promises');
 const path=require('node:path');
 const os=require('node:os');
-const {proxyConnector}=require('../proxy-connector.cjs');
+const {proxyConnector,deriveDeviceCodeFromUuid}=require('../proxy-connector.cjs');
 
 const sha256=v=>createHash('sha256').update(v).digest('hex');
 
@@ -257,4 +257,33 @@ test('device status sync defaults to free (0 token) and auto-activates Proxy X10
  assert.equal(stDev.developerVerified,false);
  assert.equal(stDev.unlimited,false);
  assert.equal(stDev.balance,null);
+});
+
+test('Windows deviceCode stays 100% invariant across daemon offline startup and full app uninstall/reinstall cycles',async t=>{
+ const winGuid='{D1A2B3C4-E5F6-4789-ABCD-0123456789AB}';
+ const expectedHardware=sha256('codex-official:win32:d1a2b3c4-e5f6-4789-abcd-0123456789ab');
+ const expectedCode='TB-'+sha256('portal-device-display/v1:'+expectedHardware).slice(0,24).toUpperCase();
+ assert.equal(deriveDeviceCodeFromUuid('win32',winGuid),expectedCode);
+
+ const seenCodes=[];
+ for(let cycle=0;cycle<3;cycle++){
+  const root=await fs.mkdtemp(path.join(os.tmpdir(),`win-reinstall-${cycle}-`));
+  t.after(()=>fs.rm(root,{recursive:true,force:true}));
+  const client=proxyConnector({
+   origin:'https://codex.huynhhao.site',
+   stateDir:path.join(root,'appdata'),
+   storage:mockStorage(),
+   homeDir:path.join(root,'userprofile'),
+   fetcher:async()=>{throw Error('ECONNREFUSED');},
+   platform:'win32',
+   arch:'x64',
+   port:18789,
+   readMachineUuid:async()=>winGuid,
+  });
+  const snap=await client.inspect();
+  assert.equal(snap.daemonHealthy,false);
+  assert.equal(snap.deviceCode,expectedCode);
+  seenCodes.push(snap.deviceCode);
+ }
+ assert.deepEqual(seenCodes,[expectedCode,expectedCode,expectedCode]);
 });

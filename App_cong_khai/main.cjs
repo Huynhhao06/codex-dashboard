@@ -226,7 +226,7 @@ if(!app.requestSingleInstanceLock()){app.quit();}else app.whenReady().then(async
   registerRequestDetails({bind,localLogs,dialog,getWindow:()=>window});
   bind('login',()=>wallet.login());
   bind('loginCode',()=>wallet.loginCode);
-  bind('copyDevice',()=>{const code=snapshot?.proxy?.deviceCode||snapshot?.wallet?.deviceCode;if(code)clipboard.writeText(code);return Boolean(code);});
+  bind('copyDevice',()=>{const code=snapshot?.proxy?.deviceCode||(snapshot?.wallet?.loginReady?snapshot?.wallet?.deviceCode:null);if(code)clipboard.writeText(code);return Boolean(code);});
   bind('admin',async(action,payload)=>{
     if(!snapshot?.wallet?.admin || !payload || typeof payload!=='object')throw Error('Cần quyền nhà phát triển.');
     if(action==='ban' || action==='credit'){
@@ -238,7 +238,7 @@ if(!app.requestSingleInstanceLock()){app.quit();}else app.whenReady().then(async
   },2);
   bind('installUpdate',applyUpdate);
   bind('checkout',()=>{
-    const activeCode=snapshot?.proxy?.deviceCode||snapshot?.wallet?.deviceCode;
+    const activeCode=snapshot?.proxy?.deviceCode||(snapshot?.wallet?.loginReady?snapshot?.wallet?.deviceCode:null);
     const url=new URL('/',origin);if(activeCode)url.searchParams.set('device',activeCode);url.hash='mua-ngay';
     return shell.openExternal(url.href);
   });

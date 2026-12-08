@@ -197,7 +197,7 @@ function renderSnapshot(s){
   }
   const adminTab=$('tabs').querySelector('[href="#users"]');
   if(adminTab.hidden===Boolean(w.admin)){adminTab.hidden=!w.admin;choose();if(!w.admin)window.dispatchEvent(new Event('wallet-signout'));}
-  deviceCode=pr.deviceCode||w.deviceCode||null;
+  deviceCode=pr.deviceCode||(w.loginReady?w.deviceCode:null)||null;
   $('copy-device').hidden=!deviceCode;$('wallet-login').hidden=w.state!=='unlinked' || !w.loginReady;
   $('wallet-login').disabled=!w.loginReady;
   $('wallet-login-status').textContent='';

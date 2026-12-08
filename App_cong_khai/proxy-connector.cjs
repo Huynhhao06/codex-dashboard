@@ -20,6 +20,13 @@ const KEY_PATTERN=/^(?:(?:ck|pk|lk)_[0-9a-f]{64}|[A-Za-z0-9._-]{8,160})$/;
 const DEVELOPER_DISPLAY_CODE_DIGEST='c2767f5f65ce158db89ab13e3e22b7a891268bca391c385b66c1667ca12ead61';
 const sha256=buf=>createHash('sha256').update(buf).digest('hex');
 
+function deriveDeviceCodeFromUuid(platformName,rawUuid){
+  const uuid=typeof rawUuid==='string'?rawUuid.trim().replace(/^\{|\}$/g,'').toLowerCase():'';
+  if(!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(uuid))return null;
+  const hardware=sha256(`codex-official:${platformName}:${uuid}`);
+  return 'TB-'+sha256(`portal-device-display/v1:${hardware}`).slice(0,24).toUpperCase();
+}
+
 function isAllowedOrigin(origin){
   try{
     const u=new URL(origin);
@@ -117,6 +124,7 @@ function proxyConnector({
   arch=process.arch,
   port=8787,
   nodeBinOverride=null,
+  readMachineUuid=null,
 }){
   const proxyRoot=path.join(homeDir,'.bug-codex');
   const codexRoot=path.join(homeDir,'.codex');
@@ -133,7 +141,54 @@ function proxyConnector({
   let connectPromise=null,settingUp=false,lastError='',retiring=false;
   let accountCache={at:0,data:null};
   let deviceStatusCache={at:0,data:null,syncedLicenseId:null};
+  let cachedHardwareDeviceCode=null;
   let vaultChain=Promise.resolve();
+
+  async function readHardwareDeviceCode(){
+    if(cachedHardwareDeviceCode)return cachedHardwareDeviceCode;
+    try{
+      if(typeof readMachineUuid==='function'){
+        const code=deriveDeviceCodeFromUuid(platform,await readMachineUuid());
+        if(code)cachedHardwareDeviceCode=code;
+        return cachedHardwareDeviceCode;
+      }
+      if(platform==='win32'){
+        const sysRoot=process.env.SystemRoot||'C:\\Windows';
+        const regExe=path.join(sysRoot,'System32','reg.exe');
+        try{
+          const {stdout}=await execFileAsync(regExe,['query','HKLM\\SOFTWARE\\Microsoft\\Cryptography','/v','MachineGuid','/reg:64'],{timeout:4000,windowsHide:true});
+          const m=(stdout||'').match(/MachineGuid\s+REG_SZ\s+\{?([0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})\}?/i);
+          const code=deriveDeviceCodeFromUuid('win32',m?.[1]);
+          if(code)return cachedHardwareDeviceCode=code;
+        }catch{}
+        const psExe=path.join(sysRoot,'System32','WindowsPowerShell','v1.0','powershell.exe');
+        const {stdout}=await execFileAsync(psExe,['-NoProfile','-NonInteractive','-Command',"(Get-ItemProperty -LiteralPath 'HKLM:\\SOFTWARE\\Microsoft\\Cryptography' -Name MachineGuid).MachineGuid"],{timeout:6000,windowsHide:true});
+        const code=deriveDeviceCodeFromUuid('win32',stdout);
+        if(code)cachedHardwareDeviceCode=code;
+        return cachedHardwareDeviceCode;
+      }
+      if(platform==='darwin'){
+        const {stdout}=await execFileAsync('/usr/sbin/ioreg',['-rd1','-c','IOPlatformExpertDevice'],{timeout:4000});
+        const uuid=(stdout||'').match(/"IOPlatformUUID"\s*=\s*"([^"]+)"/)?.[1];
+        const code=deriveDeviceCodeFromUuid('darwin',uuid);
+        if(code)cachedHardwareDeviceCode=code;
+        return cachedHardwareDeviceCode;
+      }
+      if(platform==='linux'){
+        for(const p of ['/etc/machine-id','/var/lib/dbus/machine-id']){
+          try{
+            const raw=(await fs.readFile(p,'utf8')).trim().toLowerCase().replace(/-/g,'');
+            if(/^[a-f0-9]{32}$/.test(raw)){
+              const uuid=`${raw.slice(0,8)}-${raw.slice(8,12)}-${raw.slice(12,16)}-${raw.slice(16,20)}-${raw.slice(20,32)}`;
+              const code=deriveDeviceCodeFromUuid('linux',uuid);
+              if(code)return cachedHardwareDeviceCode=code;
+            }
+          }catch{}
+        }
+      }
+    }catch{}
+    return null;
+  }
 
   async function loadVault(){
     try{
@@ -574,6 +629,7 @@ function proxyConnector({
     const developerVerified=pinnedDevVerified===true;
     const sourceRole=hasDs?ds.role:serverAccount?.role;
     const legacyDeveloper=sourceRole==='developer';
+    const resolvedDeviceCode=health?.deviceCode || ds?.deviceCode || serverAccount?.deviceCode || await readHardwareDeviceCode();
 
     return {
       state,
@@ -584,7 +640,7 @@ function proxyConnector({
       linked:Boolean(health?.linked || (hasDs?ds.registered:serverAccount?.deviceVerified)),
       configSynced,
       port,
-      deviceCode:health?.deviceCode || ds?.deviceCode || serverAccount?.deviceCode || null,
+      deviceCode:resolvedDeviceCode,
       balance:developerVerified?null:(hasDs?(ds.unlimited?null:(Number.isSafeInteger(ds.available)?ds.available:0)):(serverAccount?.available ?? null)),
       developerVerified,
       unlimited:developerVerified || (!legacyDeveloper && (hasDs?ds.unlimited===true:serverAccount?.unlimited===true)),
@@ -762,4 +818,4 @@ function proxyConnector({
   };
 }
 
-module.exports={proxyConnector,isConfigRoutedToLocalProxy,readDeveloperDisplay};
+module.exports={proxyConnector,isConfigRoutedToLocalProxy,readDeveloperDisplay,deriveDeviceCodeFromUuid};
