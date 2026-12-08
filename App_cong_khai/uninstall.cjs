@@ -1,0 +1,105 @@
+'use strict';
+// Public, offline uninstall: restore only settings owned by this app. Never delete Codex history/account.
+const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os');
+const {execFile,spawn}=require('node:child_process'),{promisify}=require('node:util');
+const {randomUUID}=require('node:crypto');
+const {BUNDLE_ID,STORAGE_NAME}=require('./app-identity.cjs');
+const execDefault=promisify(execFile),REGISTRY='HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\CodexDashboard';
+const rootPart=s=>s.slice(0,s.search(/^[ \t]*\[/m)<0?s.length:s.search(/^[ \t]*\[/m));
+const providerBlock=/^[ \t]*\[model_providers\.(?:bug-codex|local-proxy)\][^\n]*(?:\r?\n(?![ \t]*\[)[^\n]*)*(?:\r?\n)?/gm;
+function restoreText(current,backup=''){
+ const root=rootPart(current),owned=/^[ \t]*model_provider[ \t]*=[ \t]*["'](?:bug-codex|local-proxy)["']/m.test(root);
+ if(!owned)return current;
+ if(backup&&/^[ \t]*model_provider[ \t]*=[ \t]*["'](?:bug-codex|local-proxy)["']/m.test(rootPart(backup)))throw Error('Bản sao cấu hình vẫn trỏ vào proxy; cần kiểm tra trước khi gỡ.');
+ const fields=/^[ \t]*(model_provider|openai_base_url|chatgpt_base_url)[ \t]*=[^\r\n]*(?:\r?\n|$)/gm,prior=rootPart(backup);
+ const prefix=root.replace(fields,(line,name)=>{
+  if(name!=='model_provider'&&!/127\.0\.0\.1:\d+\/backend-api\/codex|https?:\/\/[^"]+\/backend-api\/?["']/.test(line))return line;
+  return [...prior.matchAll(fields)].find(m=>m[1]===name)?.[0]||'';
+ });
+ let once=false;const originalBlock=backup.match(providerBlock)?.[0]||'';
+ const restored=(prefix+current.slice(root.length)).replace(providerBlock,()=>{if(once)return '';once=true;return originalBlock;}).trim();
+ if(backup&&restored===backup.trim())return backup;
+ return restored?restored+(current.includes('\r\n')?'\r\n':'\n'):'';
+}
+async function safe(file,{directory=false,optional=true,max=2*1024*1024}={}){
+ try{const st=await fs.lstat(file);if(st.isSymbolicLink()||(directory?!st.isDirectory():!st.isFile())||(!directory&&st.size>max))throw Error('Đường dẫn gỡ cài đặt không an toàn: '+path.basename(file));return st;}catch(e){if(optional&&e.code==='ENOENT')return null;throw e;}
+}
+async function restoreConfig(home){
+ const dir=path.join(home,'.codex');if(!await safe(dir,{directory:true}))return;
+ const file=path.join(dir,'config.toml');if(!await safe(file))return;
+ const backupNames=['config.toml.bug-codex.bak','config.toml.chrelay.bak'];
+ let backup='';const backups=[];
+ for(const name of backupNames){const p=path.join(dir,name);if(await safe(p)){backups.push(p);if(!backup)backup=await fs.readFile(p,'utf8');}}
+ const current=await fs.readFile(file,'utf8'),restored=restoreText(current,backup);
+ if(restored===current)return;
+ const temp=file+'.restore-'+randomUUID();await fs.writeFile(temp,restored,{mode:0o600,flag:'wx'});
+ try{await fs.rename(temp,file);}finally{await fs.unlink(temp).catch(()=>{});}
+ for(const p of backups)await fs.unlink(p);
+}
+function appUninstaller({platform=process.platform,home=os.homedir(),userData,resourcesPath,executablePath,packaged=true,appData=platform==='darwin'?path.join(home,'Library','Application Support'):(process.env.APPDATA||path.join(home,'AppData','Roaming')),exec=execDefault,spawnProcess=spawn}){
+ const destination=platform==='darwin'?path.resolve(resourcesPath,'../..'):path.dirname(executablePath);
+ const proxyDirs=['.bug-codex','.codex-official-connector'].map(n=>path.join(home,n));
+ const ps=path.join(process.env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
+ async function preflight(){
+  if(!packaged||!['darwin','win32'].includes(platform))throw Error('Chỉ gỡ ứng dụng từ bản đã cài đặt.');
+  if(path.basename(userData)!==STORAGE_NAME||userData!==path.join(appData,STORAGE_NAME))throw Error('Không xác định được kho dữ liệu riêng của ứng dụng.');
+  if(platform==='darwin'&&(!destination.endsWith('.app')||destination.includes('/AppTranslocation/')))throw Error('Hãy chuyển ứng dụng vào Applications trước khi gỡ sạch.');
+  if([home,path.dirname(userData),path.parse(destination).root,...['Desktop','Downloads','Applications'].map(x=>path.join(home,x))].includes(destination))throw Error('Không thể xóa thư mục dùng chung.');
+  for(const p of [destination,userData,...proxyDirs])await safe(p,{directory:true});
+  await fs.access(destination);await fs.access(path.dirname(destination),2);
+  if(platform==='darwin'){
+   const id=(await exec('/usr/libexec/PlistBuddy',['-c','Print :CFBundleIdentifier',path.join(destination,'Contents','Info.plist')])).stdout.trim();
+   if(id!==BUNDLE_ID)throw Error('Ứng dụng cần gỡ không khớp.');
+  }else await safe(path.join(destination,'resources','app.asar'),{optional:false,max:Infinity});
+  return {destination,userData,proxyDirs};
+ }
+ async function stopBackground(){
+  if(platform==='darwin'){
+   for(const label of ['com.bug-codex.connector','com.codex.share-connector']){
+    const service='gui/'+process.getuid()+'/'+label;
+    await exec('/bin/launchctl',['bootout',service],{timeout:5000}).catch(()=>{});
+    let active=false;try{await exec('/bin/launchctl',['print',service],{timeout:5000});active=true;}catch(e){if(!Number.isInteger(e.code))throw e;}
+    if(active)throw Error('Chưa dừng được tiến trình proxy.');
+    const plist=path.join(home,'Library','LaunchAgents',label+'.plist');if(await safe(plist))await fs.unlink(plist);
+   }
+   for(const dir of proxyDirs){
+    const pidFile=path.join(dir,'daemon.pid');if(!await safe(pidFile,{max:64}))continue;
+    const pid=Number((await fs.readFile(pidFile,'utf8')).trim());if(!Number.isSafeInteger(pid)||pid<=1||pid===process.pid)continue;
+    const owned=async()=>{try{return (await exec('/bin/ps',['-p',String(pid),'-o','command='],{timeout:3000})).stdout.includes(path.join(dir,'connector.mjs'));}catch(e){if(e.code===1)return false;throw e;}};
+    if(await owned()){
+     await exec('/bin/kill',['-TERM',String(pid)]);
+     for(let n=0;n<20&&await owned();n++)await new Promise(r=>setTimeout(r,200));
+     if(await owned())throw Error('Proxy chưa dừng; giữ nguyên khóa để có thể thử gỡ lại.');
+    }
+   }
+  }else{
+   const source=await fs.readFile(path.join(__dirname,'uninstall-helpers','stop-windows.ps1'),'utf8');
+   await exec(ps,['-NoProfile','-NonInteractive','-Command',source],{env:{...process.env,CODEX_UNINSTALL_HOME:home},timeout:20000,windowsHide:true});
+  }
+ }
+ async function prepare(){
+  const plan=await preflight();
+  // Restore routing before stopping the listener, so Codex never points at a dead proxy.
+  await restoreConfig(home);await stopBackground();
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'codex-uninstall-'));await fs.chmod(dir,0o700);
+  const helper=path.join(dir,platform==='darwin'?'remove.sh':'remove.ps1');
+  await fs.copyFile(path.join(__dirname,'uninstall-helpers',platform==='darwin'?'remove-mac.sh':'remove-windows.ps1'),helper);await fs.chmod(helper,0o700);
+  return {...plan,helper,dir};
+ }
+ async function launch(plan){
+  const env={...process.env,CODEX_UNINSTALL_PID:String(process.pid),CODEX_UNINSTALL_HOME:home,CODEX_UNINSTALL_APP:destination,CODEX_UNINSTALL_DATA:userData,CODEX_UNINSTALL_EXE:path.basename(executablePath),CODEX_UNINSTALL_HELPER_DIR:plan.dir,CODEX_UNINSTALL_APPDATA:appData};
+  let command,args;
+  if(platform==='darwin'){command='/bin/bash';args=[plan.helper,String(process.pid),home,destination,userData];}
+  else{command=ps;args=['-NoProfile','-NonInteractive','-Command',await fs.readFile(plan.helper,'utf8')];}
+  const child=spawnProcess(command,args,{env,detached:true,stdio:'ignore',windowsHide:true});
+  await new Promise((resolve,reject)=>{child.once('spawn',resolve);child.once('error',reject);});child.unref();
+ }
+ async function register(){
+  if(platform!=='win32'||!packaged)return;
+  const values={DisplayName:'Quản lí token Codex',Publisher:'Huynh Hào',UninstallString:'"'+executablePath+'" --uninstall',DisplayIcon:executablePath,InstallLocation:destination};
+  for(const [name,value] of Object.entries(values))await exec('reg.exe',['add',REGISTRY,'/v',name,'/t','REG_SZ','/d',value,'/f'],{windowsHide:true});
+  for(const name of ['NoModify','NoRepair'])await exec('reg.exe',['add',REGISTRY,'/v',name,'/t','REG_DWORD','/d','1','/f'],{windowsHide:true});
+ }
+ return {prepare,launch,register,preflight};
+}
+module.exports={restoreText,restoreConfig,appUninstaller};

@@ -30,3 +30,17 @@
 @media(prefers-reduced-motion:no-preference){.field-popup,#notice:not(:empty){animation:dashboard-arrive 180ms ease-out}}
 @media(prefers-reduced-motion:reduce){.field-popup,#notice{animation:none}}
 @media(max-width:640px){#private-settings .account-facts,#log-facts{grid-template-columns:minmax(7rem,1fr) minmax(0,1.5fr)}}
+
+/* Scoped compact navigation trigger: the global button reset must not erase its inset. */
+@media(max-width:700px),(pointer:coarse) and (max-width:1024px) and (max-height:600px){
+ .desk-page #nav-toggle{display:inline-flex;min-height:40px;padding:8px 12px;margin:0 4px 4px 0;gap:12px;border:2px solid var(--neo-ink);border-radius:var(--neo-radius);background:var(--neo-paper);color:var(--neo-ink);font:700 .95rem/1.4 var(--neo-sans);box-shadow:4px 4px 0 var(--neo-ink);white-space:nowrap;translate:0 0}
+ .desk-page #nav-toggle:hover,.desk-page #nav-toggle:active,.desk-page #nav-toggle[aria-expanded=true]{translate:4px 4px;box-shadow:none}
+ .desk-page #nav-toggle:focus-visible{outline:2px solid var(--neo-ink);outline-offset:4px}
+ .desk-page #nav-toggle::after{flex:none;margin-inline-start:4px}
+}
+.desk-page{--chart-token:#5294ff;--chart-error:#f59e0b}
+.desk-page .journal-legend [data-series=tokens]::before{background:var(--chart-token)}
+.desk-page .journal-legend [data-series=errors]::before{background:var(--chart-error);rotate:45deg;border-radius:1px}
+.desk-page .journal-legend span{font-size:.8rem;font-weight:500;line-height:1.5}
+.desk-page .uninstall-section{margin-top:20px;padding-top:16px;border-top:1px dashed var(--neo-ink)}
+.desk-page .uninstall-section p{max-width:48rem;font-size:.85rem;color:var(--muted)}

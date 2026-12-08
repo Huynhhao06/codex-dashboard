@@ -44,3 +44,8 @@ Tổng quan hiển thị tổng token từ log trên máy theo vị trí tương
 - Khi chế độ tự nối đang bật, ứng dụng tải metadata SHA-256 từ `/api/download/bootstrap`, xác minh mã băm SHA-256 của runtime Node `v22.23.5` chính thức và `connector.mjs` trước khi lưu vào `~/.bug-codex`, đồng thời sao lưu cấu hình `~/.codex/config.toml` gốc.
 - Khi chưa liên kết mã dịch vụ hoặc chưa đăng nhập Dashboard web, tiến trình cục bộ tự động chuyển tiếp trực tiếp tới ChatGPT/OpenAI để Codex không bao giờ đứt mạng. Người dùng có thể nhập mã dịch vụ trực tiếp trong mục Cài đặt hoặc bấm **Liên kết trên Web** để kích hoạt X100.
 - Khóa ký thiết bị (`signing-key-v2`) và trạng thái phiên được sao lưu mã hóa trong `proxy-vault.enc` qua Electron `safeStorage` (macOS Keychain / Windows DPAPI). Khi bấm **Tắt Proxy** hoặc cài đặt lại ứng dụng, `config.toml` gốc được khôi phục nguyên vẹn và khóa thiết bị vẫn được giữ lại để không mất liên kết tài khoản trên máy chủ.
+
+
+## Gỡ ứng dụng (0.2.7)
+
+IPC `uninstall()` chỉ chấp nhận từ cửa sổ app chính, luôn có hộp xác nhận gỡ/xóa khóa. Khôi phục cấu hình trước khi dừng proxy; nếu dừng tiến trình thất bại thì giữ ứng dụng và khóa để thử lại. Helper tĩnh đã đóng gói đợi app thoát trước khi xóa các đường dẫn riêng đã kiểm tra. Không gửi log hoặc khóa lên mạng khi gỡ, không sửa số dư server, không xóa auth.json/nhật ký Codex và không xóa DPAPI master key của Windows. Nhấp Gỡ ứng dụng trong app/menu macOS hoặc Windows Installed apps mới kích hoạt luồng này; kéo thẳng vào Thùng rác không có hook dọn dẹp.

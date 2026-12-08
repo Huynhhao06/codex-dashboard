@@ -125,7 +125,11 @@ function drawChart(animate=false){
   const points=buckets.map((v,i)=>[i*w/59,h-3-v/peak*(h-8)]);
   ctx.beginPath();ctx.moveTo(...points[0]);
   for(let i=1;i<points.length;i++){const [x,y]=points[i],[px,py]=points[i-1],m=(x+px)/2;ctx.bezierCurveTo(m,py,m,y,x,y);}
-  ctx.lineTo(w,h-3);ctx.lineTo(0,h-3);ctx.closePath();ctx.fillStyle='#5294ff';ctx.fill();ctx.strokeStyle='#151515';ctx.lineWidth=2;ctx.stroke();ctx.restore();
+  ctx.lineTo(w,h-3);ctx.lineTo(0,h-3);ctx.closePath();ctx.fillStyle=getComputedStyle(document.body).getPropertyValue('--chart-token').trim()||'#5294ff';ctx.fill();ctx.strokeStyle='#151515';ctx.lineWidth=2;ctx.stroke();
+  // Error events use baseline diamonds, never the token axis.
+  ctx.fillStyle=getComputedStyle(document.body).getPropertyValue('--chart-error').trim()||'#f59e0b';
+  for(let i=0;i<60;i++)if(chartData.errorBuckets?.[i]>0){const x=Math.max(5,Math.min(w-5,i*w/59)),y=h-7;ctx.beginPath();ctx.moveTo(x,y-4);ctx.lineTo(x+4,y);ctx.lineTo(x,y+4);ctx.lineTo(x-4,y);ctx.closePath();ctx.fill();ctx.stroke();}
+  ctx.restore();
   if(progress<1)chartFrame=requestAnimationFrame(paint);
  }
  chartFrame=requestAnimationFrame(paint);
@@ -150,9 +154,9 @@ async function range(){
   $('total-tokens').textContent=compactTokens(data.allTimeTotal);$('total-tokens').title=tokenText(data.allTimeTotal)+' token từ nhật ký trên máy';
   $('chart-help').textContent=`${data.total.toLocaleString('vi-VN')} yêu cầu từ nhật ký trên máy · UTC+7 · Không dùng để tính phí`+(data.errors?' · Một số tệp chưa đọc được.':'');
   $('chart-help').title='Số liệu theo nhật ký cục bộ, chỉ phục vụ theo dõi cá nhân, tuyệt đối không dùng để tính số dư ví. Token suy luận nằm trong đầu ra, token lưu đệm nằm trong đầu vào; không cộng lại vào tổng.';
-  $('plot-empty').hidden=valid&&data.count>0;$('plot-empty').textContent=valid?'Chưa có dữ liệu yêu cầu trong khoảng này.':'Chọn thời gian kết thúc sau thời gian bắt đầu.';
-  const changed=JSON.stringify(chartData?.buckets)!==JSON.stringify(data.buckets);chartData={...data,from:a,to:b};drawChart(changed);journal(data);
-  $('activity-chart').setAttribute('aria-label','Token trong khoảng: '+tokenText(data.totals.total_tokens));
+  $('plot-empty').hidden=valid&&(data.count>0||data.errorCount>0);$('plot-empty').textContent=valid?'Chưa có dữ liệu yêu cầu trong khoảng này.':'Chọn thời gian kết thúc sau thời gian bắt đầu.';
+  const changed=JSON.stringify([chartData?.buckets,chartData?.errorBuckets])!==JSON.stringify([data.buckets,data.errorBuckets]);chartData={...data,from:a,to:b};drawChart(changed);journal(data);
+  $('activity-chart').setAttribute('aria-label','Token trong khoảng: '+tokenText(data.totals.total_tokens)+'; '+(data.errorCount||0)+' sự kiện lỗi');
  }catch{if(id===logSequence)$('chart-help').textContent='Không đọc được nhật ký Codex trên máy. Thử kiểm tra lại.';}
 }
 for(const b of $('modes').children)b.onclick=()=>{mode=b.dataset.mode;for(const x of $('modes').children)x.setAttribute('aria-pressed',String(x===b));range();};
@@ -180,7 +184,7 @@ $('install-update').onclick=async()=>{try{await window.desktop.installUpdate();}
 function chartTip(index){
  if(!chartData)return;index=Math.max(0,Math.min(59,index));
  const time=new Date(chartData.from+(chartData.to-chartData.from)*index/60).toLocaleTimeString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit'});
- $('chart-tip').textContent=time+' · '+tokenText(chartData.buckets[index])+' token';$('chart-tip').hidden=false;
+ $('chart-tip').textContent=time+' · '+tokenText(chartData.buckets[index])+' token · '+(chartData.errorBuckets?.[index]||0)+' sự kiện lỗi';$('chart-tip').hidden=false;
 }
 let chartIndex=0;$('activity-chart').onpointermove=e=>{const r=e.currentTarget.getBoundingClientRect();chartTip(Math.floor((e.clientX-r.left)/r.width*60));};
 $('activity-chart').onpointerleave=()=>{$('chart-tip').hidden=true;};
@@ -194,3 +198,8 @@ let noticeTimer;new MutationObserver(()=>{clearTimeout(noticeTimer);if($('notice
 
 for(const [key,label] of journalColumns){const box=node('label',''),input=node('input','');input.type='checkbox';input.checked=!hiddenColumns.has(key);input.onchange=()=>{if(input.checked)hiddenColumns.delete(key);else hiddenColumns.add(key);if(journalData)journal(journalData);};box.append(input,node('span',label));$('visible-columns').append(box);}
 for(const button of $('journal-filter').children)button.onclick=()=>{logFilter=button.dataset.result;logPage=0;for(const b of $('journal-filter').children)b.setAttribute('aria-pressed',String(b===button));range();};
+
+$('uninstall-app').onclick=async()=>{try{await window.desktop.uninstall();}catch(e){$('notice').textContent=e.message||'Chưa gỡ được ứng dụng.';}};
+$('nav-toggle').addEventListener('keydown',e=>{if(e.key==='ArrowDown'){e.preventDefault();$('nav-toggle').setAttribute('aria-expanded','true');$('tabs').querySelector('a:not([hidden])')?.focus();}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('nav-toggle').getAttribute('aria-expanded')==='true'){$('nav-toggle').setAttribute('aria-expanded','false');$('nav-toggle').focus();}});
+document.addEventListener('pointerdown',e=>{if(!$('tabs').contains(e.target)&&!$('nav-toggle').contains(e.target))$('nav-toggle').setAttribute('aria-expanded','false');});

@@ -12,12 +12,17 @@ function usage(u){
  if(out.total_tokens===null && out.input_tokens!==null && out.output_tokens!==null)out.total_tokens=out.input_tokens+out.output_tokens;
  return out.total_tokens===null?null:out;
 }
-function state(){return {locations:new Map(),modernStart:0,legacyStart:0,offset:0,session:null,turn:null,model:null,effort:null,previous:null,records:[],modernTurns:new Set(),seenLegacy:new Set(),epoch:0,malformed:0};}
+function state(){return {locations:new Map(),modernStart:0,legacyStart:0,offset:0,session:null,turn:null,model:null,effort:null,previous:null,records:[],failures:[],modernTurns:new Set(),seenLegacy:new Set(),epoch:0,malformed:0};}
 function consume(s,e,location){
  const p=e.payload;if(!p||typeof p!=='object')return;
  if(e.type==='session_meta'){s.session=clean(p.id||p.session_id);return;}
  if(e.type==='turn_context'){if(location){s.modernStart=location.start;s.legacyStart=location.start;}s.turn=clean(p.turn_id);s.model=clean(p.model);s.effort=clean(p.effort);return;}
  const at=Date.parse(e.timestamp);if(!Number.isFinite(at))return;
+ const errorType=e.type==='event_msg'?p.type:e.type;
+ if(['error','response.failed','response_failed','turn_failed','task_failed'].includes(errorType)){
+  const identity=clean(p.response_id)||clean(p.turn_id)||s.turn||'unknown';
+  s.failures.push({id:[s.session,identity,at,errorType].join(':'),at});return;
+ }
  let u,id,source,turn=clean(p.turn_id)||s.turn;
  if(e.type==='token_usage_record'){
   u=usage(p.usage);if(!u)return;
@@ -85,6 +90,9 @@ class LocalLogs{
  }
  query(q={}){
   const now=Date.now(),from=Number.isFinite(q.from)?q.from:now-3600000,to=Number.isFinite(q.to)?q.to:now;
+  const errorBuckets=Array(60).fill(0),failures=new Map();
+  for(const s of this.files.values())for(const e of s.failures)if(e.at>=from&&e.at<to)failures.set(e.id,e);
+  if(to>from)for(const e of failures.values())errorBuckets[Math.min(59,Math.floor((e.at-from)*60/(to-from)))]++;
   const recent=this.rows.filter(r=>Date.parse(r.at)>=from&&Date.parse(r.at)<to),totals={},buckets=Array(60).fill(0);
   for(const k of FIELDS){const values=recent.map(r=>r.usage[k]);totals[k]=values.length&&values.every(v=>v!==null)?values.reduce((a,b)=>a+b,0):null;}
   if(to>from)for(const r of recent)buckets[Math.min(59,Math.floor((Date.parse(r.at)-from)*60/(to-from)))]+=r.usage.total_tokens;
@@ -95,7 +103,7 @@ class LocalLogs{
   const matches=searched.filter(r=>q.filter==='complete'?complete(r):q.filter==='partial'?!complete(r):true);
   const allTimeTotal=this.rows.length?this.rows.reduce((n,r)=>n+r.usage.total_tokens,0):null;
   const offset=Number.isSafeInteger(q.offset)&&q.offset>=0?q.offset:0;
-  return {totals,buckets,filters,allTimeTotal,latest:recent[0]||null,count:recent.length,rows:matches.slice(offset,offset+100),matched:matches.length,total:this.rows.length,files:this.files.size,errors:this.errors,malformed:[...this.files.values()].reduce((n,s)=>n+s.malformed,0),checkedAt:this.lastScan};
+  return {totals,buckets,errorBuckets,errorCount:failures.size,filters,allTimeTotal,latest:recent[0]||null,count:recent.length,rows:matches.slice(offset,offset+100),matched:matches.length,total:this.rows.length,files:this.files.size,errors:this.errors,malformed:[...this.files.values()].reduce((n,s)=>n+s.malformed,0),checkedAt:this.lastScan};
  }
 }
 module.exports={LocalLogs,consume,state,usage};

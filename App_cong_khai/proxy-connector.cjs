@@ -102,7 +102,7 @@ function proxyConnector({
   const nodeFileName=isWin?`node-${NODE_VERSION}-${arch}.exe`:`node-${NODE_VERSION}-${arch}`;
   const bundledNodeFile=path.join(proxyRoot,nodeFileName);
 
-  let connectPromise=null,settingUp=false,lastError='';
+  let connectPromise=null,settingUp=false,lastError='',retiring=false;
   let accountCache={at:0,data:null};
   let vaultChain=Promise.resolve();
 
@@ -120,6 +120,7 @@ function proxyConnector({
 
   function saveVault(patch){
     const run=async()=>{
+      if(retiring)return;
       if(!await storage.isEncryptionAvailable())return;
       const current=await loadVault();
       const next={...current,...patch};
@@ -134,6 +135,7 @@ function proxyConnector({
   }
 
   async function backupDiskStateToVault(extraPatch={}){
+    if(retiring)return;
     await assertNotSymlink(proxyRoot);
     const patch={...extraPatch};
     try{
@@ -460,6 +462,7 @@ function proxyConnector({
   }
 
   async function connect({automatic=false}={}){
+    if(retiring)throw Error('Đang gỡ ứng dụng.');
     if(connectPromise)return connectPromise;
     connectPromise=(async()=>{
       const vault=await loadVault();
@@ -597,6 +600,8 @@ function proxyConnector({
     connect,
     disconnect,
     activateKey,
+    async prepareUninstall(){retiring=true;if(connectPromise)await connectPromise.catch(()=>{});await vaultChain;},
+    cancelUninstall(){retiring=false;},
   };
 }
 

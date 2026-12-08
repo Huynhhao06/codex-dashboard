@@ -13,8 +13,9 @@ const {walletClient}=require('./wallet.cjs');
 const {proxyConnector}=require('./proxy-connector.cjs');
 const {updateClient}=require('./updates.cjs');
 const {appInstaller}=require('./update-installer.cjs');
+const {appUninstaller}=require('./uninstall.cjs');
 const release=require('./release-config.json');
-let window,pending,snapshot,wallet,proxy,updates,quitAllowed=false,quitPreparing=false;
+let window,pending,snapshot,wallet,proxy,updates,quitAllowed=false,quitPreparing=false,uninstaller,uninstalling=false,updateApplying=false;
 const {Worker}=require('node:worker_threads');
 let logWorker,sequence=0;
 const logCalls=new Map();
@@ -28,12 +29,23 @@ function localLogs(query={},exportAll=false,detail=false){
  return new Promise((resolve,reject)=>{const id=++sequence;logCalls.set(id,{resolve,reject});logWorker.postMessage({id,query,exportAll,detail});});
 }
 app.on('before-quit',event=>{
- if(!quitAllowed&&updates?.ready){
-  event.preventDefault();if(quitPreparing)return;quitPreparing=true;
+ if(!quitAllowed&&!uninstalling&&updates?.ready){
+  event.preventDefault();if(quitPreparing)return;quitPreparing=true;updateApplying=true;
   updates.install({restart:false}).catch(()=>{}).finally(()=>{quitAllowed=true;app.quit();});return;
  }
  logWorker?.terminate();
 });
+async function requestUninstall(){
+ if(uninstalling||updateApplying)return {busy:true};
+ uninstalling=true;
+ const choice=await dialog.showMessageBox(window,{type:'warning',title:'Gỡ Quản lí token Codex',message:'Gỡ ứng dụng và khóa bảo mật trên máy?',detail:'Cấu hình Codex sẽ được khôi phục và proxy được dừng. Ứng dụng, khóa ký, phiên đăng nhập và dữ liệu riêng của app sẽ bị xóa. Nhật ký và tài khoản Codex, số dư trên server được giữ nguyên. Bạn có thể cần xác thực lại thiết bị sau khi cài lại.',buttons:['Hủy','Gỡ ứng dụng'],defaultId:0,cancelId:0,noLink:true});
+ if(choice.response!==1){uninstalling=false;return {cancelled:true};}
+ try{
+  await uninstaller.preflight();await proxy.prepareUninstall();
+  const plan=await uninstaller.prepare();await uninstaller.launch(plan);
+  quitAllowed=true;app.quit();return {started:true};
+ }catch(e){uninstalling=false;proxy.cancelUninstall();await dialog.showMessageBox(window,{type:'error',message:'Chưa gỡ được ứng dụng',detail:e.message,buttons:['Đã hiểu']});return {error:true};}
+}
 const history=[];
 function bind(name,handler,argCount=0){
   ipcMain.handle(name,(event,...args)=>{
@@ -57,10 +69,10 @@ function openWindow(){
   window.webContents.on('will-navigate',e=>e.preventDefault());
   window.removeMenu();window.loadFile(page);
 }
-if(!app.requestSingleInstanceLock()){app.quit();}else app.whenReady().then(()=>{
+if(!app.requestSingleInstanceLock()){app.quit();}else app.whenReady().then(async()=>{
   app.setAboutPanelOptions({applicationName:productName,applicationVersion:app.getVersion()});
   if(process.platform==='darwin')Menu.setApplicationMenu(Menu.buildFromTemplate([
-    {label:productName,submenu:[{role:'about',label:'Giới thiệu '+productName},{type:'separator'},{role:'services'},{type:'separator'},{role:'hide',label:'Ẩn '+productName},{role:'hideOthers'},{role:'unhide'},{type:'separator'},{role:'quit',label:'Thoát '+productName}]},
+    {label:productName,submenu:[{role:'about',label:'Giới thiệu '+productName},{type:'separator'},{role:'services'},{type:'separator'},{role:'hide',label:'Ẩn '+productName},{role:'hideOthers'},{role:'unhide'},{type:'separator'},{label:'Gỡ ứng dụng…',click:()=>requestUninstall()},{type:'separator'},{role:'quit',label:'Thoát '+productName}]},
     {role:'editMenu'},{role:'viewMenu'},{role:'windowMenu'},
   ]));
   session.defaultSession.setPermissionRequestHandler((_wc,_perm,done)=>done(false));
@@ -77,10 +89,13 @@ if(!app.requestSingleInstanceLock()){app.quit();}else app.whenReady().then(()=>{
   void installer.cleanup(app.getVersion()).catch(()=>{});
   updates=updateClient({origin,feed:release.updateFeed,directory:join(app.getPath('userData'),'updates'),
     target:{version:app.getVersion(),platform:process.platform,arch:process.arch},prepareInstaller:installer.prepare,openInstaller:installer.launch});
-  setTimeout(()=>updates.check(),3000).unref();
-  setInterval(()=>updates.check(),15*60000+Math.floor(Math.random()*60000)).unref();
-  powerMonitor.on('resume',()=>updates.check());
-  void proxy.connect({automatic:true}).catch(()=>{});
+  uninstaller=appUninstaller({resourcesPath:process.resourcesPath,executablePath:app.getPath('exe'),userData:app.getPath('userData'),packaged:app.isPackaged});
+  await uninstaller.register().catch(()=>{});
+  bind('uninstall',requestUninstall);
+  setTimeout(()=>{if(!uninstalling)updates.check();},3000).unref();
+  setInterval(()=>{if(!uninstalling)updates.check();},15*60000+Math.floor(Math.random()*60000)).unref();
+  powerMonitor.on('resume',()=>{if(!uninstalling)updates.check();});
+  if(!process.argv.includes('--uninstall'))void proxy.connect({automatic:true}).catch(()=>{});
   bind('inspect',inspect);
   bind('connectProxy',async()=>{await proxy.connect({automatic:false});return inspect();});
   bind('disconnectProxy',async()=>{await proxy.disconnect();return inspect();});
@@ -103,7 +118,7 @@ if(!app.requestSingleInstanceLock()){app.quit();}else app.whenReady().then(()=>{
     }
     return wallet.adminRequest(action,payload);
   },2);
-  bind('installUpdate',async()=>{await updates.install({restart:true});quitAllowed=true;app.quit();});
+  bind('installUpdate',async()=>{if(uninstalling||updateApplying)return;updateApplying=true;try{await updates.install({restart:true});quitAllowed=true;app.quit();}catch(e){updateApplying=false;throw e;}});
   bind('checkout',()=>{
     const activeCode=snapshot?.proxy?.deviceCode||snapshot?.wallet?.deviceCode;
     const url=new URL('/mua-token',origin);if(activeCode)url.searchParams.set('device',activeCode);
@@ -115,7 +130,10 @@ if(!app.requestSingleInstanceLock()){app.quit();}else app.whenReady().then(()=>{
     if(out.canceled)return false;
     await fs.writeFile(out.filePath,JSON.stringify({source:'Codex local logs',requests:await localLogs({},true),connectionHistory:history},null,2));return true;
   });
-  openWindow();app.on('activate',()=>{if(!BrowserWindow.getAllWindows().length)openWindow();});
+  openWindow();
+  app.on('second-instance',(_event,args)=>{if(args.includes('--uninstall'))void requestUninstall();else{window?.show();window?.focus();}});
+  if(process.argv.includes('--uninstall'))window.webContents.once('did-finish-load',()=>requestUninstall());
+  app.on('activate',()=>{if(!BrowserWindow.getAllWindows().length)openWindow();});
 });
 app.on('window-all-closed',()=>{if(process.platform!=='darwin')app.quit();});
 

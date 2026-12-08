@@ -10,5 +10,6 @@ contextBridge.exposeInMainWorld('desktop',Object.freeze({
   openWebDashboard:()=>ipcRenderer.invoke('openWebDashboard'),
   admin:(action,payload)=>ipcRenderer.invoke('admin',action,payload),
   login:()=>ipcRenderer.invoke('login'), loginCode:()=>ipcRenderer.invoke('loginCode'), copyDevice:()=>ipcRenderer.invoke('copyDevice'),
+  uninstall:()=>ipcRenderer.invoke('uninstall'),
   installUpdate:()=>ipcRenderer.invoke('installUpdate'), updates:()=>ipcRenderer.invoke('updates'), exportLog:()=>ipcRenderer.invoke('exportLog')
 }));

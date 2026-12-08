@@ -43,3 +43,11 @@ test('public journal completeness filters and all-time total preserve the range 
  const {path,reader}=await fixture(t);await fs.writeFile(path,json([modern('full'),event('token_usage_record',{response_id:'partial',usage:{total_tokens:9}})]));await reader.scan(true);
  const q=reader.query({from:0,to:Date.parse('2027-01-01'),filter:'partial'});assert.equal(q.matched,1);assert.equal(q.rows[0].id,'partial');assert.equal(q.allTimeTotal,129);assert.equal(q.filters.complete,1);assert.equal(q.totals.total_tokens,129);
 });
+
+test('chart error markers count explicit local failures, dedupe copies and never alter token totals',async t=>{
+ const {home,path,reader}=await fixture(t);
+ const records=[...meta,modern('ok'),event('event_msg',{type:'error',message:'private-error-content'}),event('event_msg',{type:'turn_aborted'}),event('response_item',{type:'function_call_output',output:'error in tool'})];
+ await fs.writeFile(path,json(records));await fs.mkdir(join(home,'archived_sessions'));await fs.writeFile(join(home,'archived_sessions','copy.jsonl'),json(records));await reader.scan(true);
+ const q=query(reader);assert.equal(q.errorCount,1);assert.equal(q.errorBuckets.reduce((a,b)=>a+b,0),1);assert.equal(q.totals.total_tokens,120);assert(!JSON.stringify(q).includes('private-error-content'));
+ assert.equal(reader.query({from:Date.parse(at)+1,to:Date.parse(at)+1000}).errorCount,0);
+});
