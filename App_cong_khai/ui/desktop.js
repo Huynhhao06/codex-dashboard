@@ -353,13 +353,25 @@ document.addEventListener('pointerdown',e=>{if(!$('tabs').contains(e.target)&&!$
 $('support-group').onclick=()=>window.desktop.support('group');
 $('support-developer').onclick=()=>window.desktop.support('developer');
 function showRequiredUpdate(value){
- const d=$('required-update');if(!value?.required)return;
+ const d=$('required-update');
+ if(!value?.required){
+  if(d.open)d.close();
+  $('desk').inert=false;delete document.body.dataset.updateRequired;
+  return;
+ }
  $('desk').inert=true;document.body.dataset.updateRequired='true';
- $('required-update-message').textContent=value.ready?'Bản '+value.version+' đã sẵn sàng. Ứng dụng sẽ tự cập nhật và khởi động lại.':'Phiên bản này cần được cập nhật. '+value.status;
+ $('required-update-message').textContent=value.failed?value.status:(value.ready?'Bản '+value.version+' đã sẵn sàng. Ứng dụng sẽ tự cập nhật và khởi động lại.':'Phiên bản này cần được cập nhật. '+value.status);
+ $('update-cancel').textContent=value.failed?'Tạm đóng':'Huỷ';
  $('update-agree').disabled=!value.ready;if(!d.open)d.showModal();
 }
 $('required-update').addEventListener('cancel',e=>e.preventDefault());
-$('update-cancel').onclick=()=>window.desktop.quitForUpdate();
+$('update-cancel').onclick=async()=>{
+ const r=await window.desktop.quitForUpdate();
+ if(r?.dismissed){
+  showRequiredUpdate({required:false});
+  void refresh();void range();
+ }
+};
 $('update-agree').onclick=async()=>{
  $('update-agree').disabled=true;
  $('required-update-message').textContent='Đang áp dụng bản cập nhật và khởi động lại…';

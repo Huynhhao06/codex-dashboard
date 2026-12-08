@@ -76,7 +76,8 @@ test('failed prepareInstaller does not poison pending.json and self-heals when a
  assert.equal(u.version,'0.2.15');
 });
 
-test('Windows appInstaller writes UTF-8 BOM apply.ps1, launches with -File, and apply-windows.ps1 avoids Electron PE ProductVersion mismatch',async t=>{
+test('Windows appInstaller stages, reuses prepared dir across restarts, falls back to userData when parent is unwritable, and uses EncodedCommand + in-place swap',async t=>{
+ const {EventEmitter}=require('node:events');
  const {appInstaller}=require('../update-installer.cjs');
  const root=await temp(t);
  const parentDir=path.join(root,'Codex-Dashboard-windows-x64');
@@ -91,15 +92,135 @@ test('Windows appInstaller writes UTF-8 BOM apply.ps1, launches with -File, and 
  const helperSource=await fs.readFile(path.join(__dirname,'../update-helpers/apply-windows.ps1'),'utf8');
  assert.doesNotMatch(helperSource,/ProductVersion\s*-ne\s*\$Version/,'apply-windows.ps1 must not compare Electron PE ProductVersion against app version');
  assert.match(helperSource,/resources\\app\.asar/);
- assert.match(helperSource,/Start-Process -FilePath \$launchExe -WorkingDirectory \$Destination/);
+ assert.match(helperSource,/Start-Process -FilePath \$launchExe -WorkingDirectory \$Destination -WindowStyle Normal/);
+ assert.match(helperSource,/\.Name -notlike '\.codex-update-\*'/,'in-place swap must skip staging dirs');
+ assert.match(helperSource,/Copy-Item -LiteralPath \$From -Destination \$To -Recurse -Force/,'must support cross-volume copy fallback');
 
- const installer=appInstaller({
+ let extractCalls=0;
+ const execMock=async(_bin,args,opts)=>{
+  const cmd=args[args.length-1];
+  if(cmd.includes('OpenRead')){
+   return {stdout:'\uFEFFQuản lí token Codex-win32-x64/Quản lí token Codex.exe\r\nQuản lí token Codex-win32-x64/resources/app.asar\r\n'};
+  }
+  extractCalls++;
+  const stageOut=path.join(opts.env.CODEX_UPDATE_STAGE,'Quản lí token Codex-win32-x64');
+  await fs.mkdir(path.join(stageOut,'resources'),{recursive:true});
+  await fs.writeFile(path.join(stageOut,'Quản lí token Codex.exe'),'new-exe');
+  await fs.writeFile(path.join(stageOut,'resources','app.asar'),'new-asar');
+  return {stdout:''};
+ };
+ let spawned=null;
+ const spawnMock=(bin,args,opts)=>{
+  spawned={bin,args,opts};
+  const child=new EventEmitter();
+  child.unref=()=>{};
+  setImmediate(()=>child.emit('spawn'));
+  return child;
+ };
+
+ const manifest={version:'0.2.20',sha256:'a'.repeat(64)};
+ const installer1=appInstaller({
   platform:'win32',
   resourcesPath:path.join(appDir,'resources'),
   executablePath:path.join(appDir,'Quản lí token Codex.exe'),
   userData,
   packaged:true,
+  execImpl:execMock,
+  spawnImpl:spawnMock,
  });
- assert.equal(typeof installer.prepare,'function');
- assert.equal(typeof installer.launch,'function');
+ const p1=await installer1.prepare(zipFile,manifest);
+ assert.equal(extractCalls,1);
+ assert.ok((await fs.readFile(p1.helper,'utf8')).startsWith('\uFEFF'));
+
+ // Second instance after restart reuses the existing verified staging directory without re-extracting 250MB
+ const installer2=appInstaller({
+  platform:'win32',
+  resourcesPath:path.join(appDir,'resources'),
+  executablePath:path.join(appDir,'Quản lí token Codex.exe'),
+  userData,
+  packaged:true,
+  execImpl:execMock,
+  spawnImpl:spawnMock,
+ });
+ const p2=await installer2.launch(zipFile,manifest,{restart:true});
+ assert.equal(extractCalls,1,'must reuse verified prepared directory across app restarts');
+ assert.equal(p2.job,p1.job);
+ assert.ok(spawned.args.includes('-EncodedCommand'));
+ const b64=spawned.args[spawned.args.indexOf('-EncodedCommand')+1];
+ assert.ok(b64.length<4096);
+ assert.match(Buffer.from(b64,'base64').toString('utf16le'),/CODEX_UPDATE_Helper/);
+ assert.equal(spawned.opts.env.CODEX_UPDATE_Helper,p2.helper);
+ assert.equal(spawned.opts.env.CODEX_UPDATE_Restart,'1');
+ await installer2.cleanup('0.2.20');
+ await assert.rejects(()=>fs.access(p1.job));
+
+ // Unwritable parent directory falls back to userData/update-stage
+ if(process.platform!=='win32'){
+  await fs.chmod(parentDir,0o500);
+  try{
+   const installerFallback=appInstaller({
+    platform:'win32',
+    resourcesPath:path.join(appDir,'resources'),
+    executablePath:path.join(appDir,'Quản lí token Codex.exe'),
+    userData,
+    packaged:true,
+    execImpl:execMock,
+    spawnImpl:spawnMock,
+   });
+   const pFallback=await installerFallback.prepare(zipFile,{version:'0.2.21',sha256:'b'.repeat(64)});
+   assert.ok(pFallback.job.startsWith(path.join(userData,'update-stage')));
+   await installerFallback.cleanup('0.2.21');
+   await assert.rejects(()=>fs.access(pFallback.job));
+  }finally{
+   await fs.chmod(parentDir,0o700).catch(()=>{});
+  }
+ }
+});
+
+test('updateClient reads failed update-result.json, replaces misleading default status, and lets user dismiss loop safely',async t=>{
+ const f=fixture({platform:'win32',arch:'x64',artifactUrl:'https://updates.example/tai/releases/0.2.7/windows.zip'});
+ f.target={version:'0.2.6',platform:'win32',arch:'x64'};
+ const base=await temp(t);
+ const directory=path.join(base,'updates');
+ const resultPath=path.join(base,'update-result.json');
+ const seenStatuses=[];
+
+ // First run downloads and stages 0.2.7; status while required must never stay 'Tự cập nhật đang bật.'
+ const run1=updateClient({
+  ...f,origin:'https://updates.example',directory,resultPath,
+  onAvailable:async()=>{seenStatuses.push(run1.status);},
+  fetcher:async url=>url.includes('/api/')?Response.json(f.result):new Response(f.bytes),
+  openInstaller:async()=>{},
+ });
+ await run1.check();
+ assert.notEqual(seenStatuses[0],'Tự cập nhật đang bật.');
+ assert.equal(run1.failed,false);
+
+ // Simulate Windows helper failing while app is still 0.2.6
+ await fs.writeFile(resultPath,JSON.stringify({status:'failed',version:'0.2.7',error:'Access to the path is denied.'}));
+ const run2=updateClient({
+  ...f,origin:'https://updates.example',directory,resultPath,
+  fetcher:async()=>{throw Error('offline');},
+  openInstaller:async()=>{},
+ });
+ await run2.check();
+ assert.equal(run2.required,true);
+ assert.equal(run2.ready,true);
+ assert.equal(run2.failed,true);
+ assert.match(run2.status,/chưa hoàn tất/);
+ assert.equal(await run2.dismiss(),true);
+ assert.equal(run2.required,false);
+ assert.equal(run2.dismissed,true);
+
+ // Once binary updates to 0.2.7, update-result.json and required.json are cleaned up
+ const run3=updateClient({
+  ...f,target:{version:'0.2.7',platform:'win32',arch:'x64'},origin:'https://updates.example',directory,resultPath,
+  fetcher:async()=>Response.json({updateAvailable:false}),
+  openInstaller:async()=>{},
+ });
+ await run3.check();
+ assert.equal(run3.required,false);
+ assert.equal(run3.failed,false);
+ await assert.rejects(()=>fs.access(resultPath));
+ await assert.rejects(()=>fs.access(path.join(directory,'required.json')));
 });

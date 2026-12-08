@@ -33,9 +33,14 @@ function localLogs(query={},exportAll=false,detail=false){
 }
 app.on('will-quit',()=>{stopUpdateEvents?.();clearTimeout(updateTimer);clearTimeout(updateRetry);});
 app.on('before-quit',event=>{
- if(!quitAllowed&&!uninstalling&&updates?.ready){
+ if(!quitAllowed&&!uninstalling&&updates?.ready&&!updates?.failed&&!updates?.dismissed){
   event.preventDefault();if(quitPreparing)return;quitPreparing=true;updateApplying=true;
-  updates.install({restart:false}).catch(()=>{}).finally(()=>{quitAllowed=true;app.quit();});return;
+  logWorker?.terminate();journalMasks?.close?.();
+  updates.install({restart:false}).catch(()=>{}).finally(()=>{
+   quitAllowed=true;
+   setTimeout(()=>app.exit?.(0),2500).unref?.();
+   app.quit();
+  });return;
  }
  logWorker?.terminate();journalMasks?.close?.();
 });
@@ -94,9 +99,9 @@ function inspect(){
   return pending;
 }
 async function checkForUpdates(){
- if(uninstalling)return;await updates.check();notifyUpdate();clearTimeout(updateRetry);if(updates.required&&!updates.ready){updateRetry=setTimeout(checkForUpdates,15000);updateRetry.unref?.();}
+ if(uninstalling)return;await updates.check();notifyUpdate();clearTimeout(updateRetry);if(updates.required&&!updates.ready&&!updates.failed){updateRetry=setTimeout(checkForUpdates,15000);updateRetry.unref?.();}
 }
-function updateState(){return {required:updates?.required||false,ready:updates?.ready||false,version:updates?.requiredVersion||updates?.version,status:updates?.status||''};}
+function updateState(){return {required:updates?.required||false,ready:updates?.ready||false,failed:updates?.failed||false,error:updates?.lastError||'',version:updates?.requiredVersion||updates?.version,status:updates?.status||''};}
 function notifyUpdate(){if(window&&!window.isDestroyed())window.webContents.send('update-state',updateState());}
 async function applyUpdate(){
  if(uninstalling||updateApplying)return;updateApplying=true;clearTimeout(updateTimer);
@@ -134,7 +139,9 @@ if(!app.requestSingleInstanceLock()){app.quit();}else app.whenReady().then(async
   const installer=appInstaller({resourcesPath:process.resourcesPath,executablePath:app.getPath('exe'),userData:app.getPath('userData'),packaged:app.isPackaged});
   void installer.cleanup(app.getVersion()).catch(()=>{});
   updates=updateClient({origin,feed:release.updateFeed,directory:join(app.getPath('userData'),'updates'),
+    resultPath:join(app.getPath('userData'),'update-result.json'),
     target:{version:app.getVersion(),platform:process.platform,arch:process.arch},prepareInstaller:installer.prepare,openInstaller:installer.launch,
+    onStatus:()=>notifyUpdate(),
     onAvailable:async manifest=>{
       notifyUpdate();
       const file=join(app.getPath('userData'),'update-reconnect.json');let saved;
@@ -145,6 +152,7 @@ if(!app.requestSingleInstanceLock()){app.quit();}else app.whenReady().then(async
     },
     onReady:async()=>{
       notifyUpdate();
+      if(updates?.failed)return;
       const visible=window&&!window.isDestroyed()&&window.isVisible?.()!==false&&window.isMinimized?.()!==true;
       if(visible&&!updateTimer)updateTimer=setTimeout(()=>{updateTimer=null;void applyUpdate();},7000);
     }
@@ -154,7 +162,15 @@ if(!app.requestSingleInstanceLock()){app.quit();}else app.whenReady().then(async
   await registerTrashMonitor({resourcesPath:process.resourcesPath,userData:app.getPath('userData'),packaged:app.isPackaged}).catch(error=>{console.error('Trash monitor:',error.message);});
   bind('uninstall',requestUninstall);
   bind('support',target=>{const urls={group:'https://zalo.me/g/zshjzh025',developer:'https://zalo.me/0862356353'};if(!Object.hasOwn(urls,target))throw Error('Liên kết không hợp lệ.');return shell.openExternal(urls[target]);},1);
-  bind('quitForUpdate',()=>{quitAllowed=true;app.quit();});
+  bind('quitForUpdate',async()=>{
+    clearTimeout(updateTimer);updateTimer=null;
+    if(updates?.failed&&await updates.dismiss?.()){
+      notifyUpdate();
+      return {dismissed:true};
+    }
+    quitAllowed=true;app.quit();
+    return {quitting:true};
+  });
   powerMonitor.on('resume',()=>{if(!uninstalling)void checkForUpdates();});
   bind('inspect',inspect);
   bind('connectProxy',async()=>{await proxy.connect({automatic:false});return inspect();});
@@ -276,6 +292,7 @@ if(!app.requestSingleInstanceLock()){app.quit();}else app.whenReady().then(async
   });
   openWindow();
   window.webContents.once('did-finish-load',async()=>{
+    if(process.platform==='win32'&&window&&!window.isDestroyed()){window.show?.();window.focus?.();}
     if(process.argv.includes('--uninstall'))return;
     const file=join(app.getPath('userData'),'update-reconnect.json');let resume;
     try{resume=JSON.parse(await fs.readFile(file,'utf8'));}catch{}
