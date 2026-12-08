@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {buildWindowsStubLauncher} from './scripts/build-win-launcher.mjs';
 
 const root=dirname(fileURLToPath(import.meta.url));
-const files=['release-notes.json','update-events.cjs','trash-monitor.cjs','uninstall.cjs','uninstall-helpers/remove-mac.sh','uninstall-helpers/remove-windows.ps1','uninstall-helpers/stop-windows.ps1','app-identity.cjs','assets/app-icon.png','main.cjs','local-logs.cjs','request-detail.cjs','request-detail-ipc.cjs','log-worker.cjs','journal-report.cjs','preload.cjs','wallet.cjs','device-signer.cjs','proxy-connector.cjs','updates.cjs','update-installer.cjs','zip-extract.cjs','update-helpers/apply-mac.sh','update-helpers/apply-windows.ps1','codex-profile.cjs','release-config.json','ui/index.html','ui/desktop.css','ui/desktop.js','ui/notifications.js','ui/admin.js','ui/request-details.js','ui/pickers.js','ui/rail.js',
+const files=['release-notes.json','update-events.cjs','trash-monitor.cjs','uninstall.cjs','uninstall-helpers/remove-mac.sh','uninstall-helpers/remove-windows.ps1','uninstall-helpers/stop-windows.ps1','app-identity.cjs','assets/app-icon.png','assets/app-icon.ico','main.cjs','local-logs.cjs','request-detail.cjs','request-detail-ipc.cjs','log-worker.cjs','journal-report.cjs','preload.cjs','wallet.cjs','device-signer.cjs','proxy-connector.cjs','updates.cjs','update-installer.cjs','zip-extract.cjs','update-helpers/apply-mac.sh','update-helpers/apply-windows.ps1','codex-profile.cjs','release-config.json','ui/index.html','ui/desktop.css','ui/desktop.js','ui/notifications.js','ui/admin.js','ui/request-details.js','ui/pickers.js','ui/rail.js',
  ...['DM-Sans.ttf','DM-Sans-OFL.txt','Manrope-Vietnamese.ttf','Manrope-OFL.txt','classic-portal.css','classic-theme.css','dashboard-style.css','style.css'].map(x=>'ui/assets/'+x)];
 const configs={mac:{platform:'darwin',arch:'arm64'},windows:{platform:'win32',arch:'x64'}};
 const selected=process.argv[2]||({darwin:'mac',win32:'windows'}[process.platform]);
@@ -45,8 +45,10 @@ try{
  await writeFile(join(dir,'package.json'),JSON.stringify({name,version,productName,main,description}));
  const extraResource=[];
  if(selected==='mac'){const helper=join(dir,'trash-monitor');execFileSync('/usr/bin/clang',['-fobjc-arc','-fblocks','-framework','Foundation','-framework','AppKit','-mmacosx-version-min=12.0',join(root,'native/trash-monitor.m'),'-o',helper]);execFileSync('/usr/bin/codesign',['--force','--sign','-',helper]);extraResource.push(helper);}
+ else if(selected==='windows'){extraResource.push(join(root,'assets','app-icon.ico'));}
+ const packagerIcon=join(root,'assets',selected==='windows'?'app-icon.ico':'app-icon.icns');
  const locations=await packager({dir,tmpdir:packagerTemp,out:join(root,'dist'),name:productName,asar:true,overwrite:true,prune:false,extraResource,
-   appBundleId:BUNDLE_ID,win32metadata:{ProductName:productName,FileDescription:productName},icon:join(root,'assets','app-icon'),executableName:selected==='mac'?'Codex Dashboard':productName,electronVersion:devDependencies.electron,...configs[selected]});
+   appBundleId:BUNDLE_ID,win32metadata:{ProductName:productName,FileDescription:productName},icon:packagerIcon,executableName:selected==='mac'?'Codex Dashboard':productName,electronVersion:devDependencies.electron,...configs[selected]});
  for(const location of locations){
    if(selected==='mac' && process.platform==='darwin'){
      const bundle=join(location,productName+'.app');

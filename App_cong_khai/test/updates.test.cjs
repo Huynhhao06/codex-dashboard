@@ -266,3 +266,25 @@ test('Native Win32 x64 Stub Launcher builds cleanly into a valid GUI PE32+ binar
  assert.match(dump,/DLL Name: USER32\.dll/);
  assert.match(dump,/MessageBoxW/);
 });
+
+test('Windows app-icon.ico contains all 9 multi-DPI DIB/PNG frames (16..256) so 16x16 titlebars never point-sample 1024x1024 PNG',async()=>{
+ const icoBuf=await fs.readFile(path.join(__dirname,'../assets/app-icon.ico'));
+ assert.equal(icoBuf.readUInt16LE(0),0);
+ assert.equal(icoBuf.readUInt16LE(2),1);
+ const count=icoBuf.readUInt16LE(4);
+ assert.equal(count,9);
+ const sizes=[];
+ for(let i=0;i<count;i++){
+  const w=icoBuf.readUInt8(6+i*16)||256;
+  const h=icoBuf.readUInt8(7+i*16)||256;
+  assert.equal(w,h);
+  sizes.push(w);
+  const off=icoBuf.readUInt32LE(6+i*16+12);
+  if(w<256){
+   assert.equal(icoBuf.readUInt32LE(off),40,'<256px ICO frames must be native Win32 32-bpp BITMAPINFOHEADER DIBs');
+  }else{
+   assert.equal(icoBuf.subarray(off,off+4).toString('hex'),'89504e47','256px ICO frame must be PNG');
+  }
+ }
+ assert.deepEqual(sizes,[16,20,24,32,40,48,64,128,256]);
+});

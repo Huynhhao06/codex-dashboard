@@ -113,14 +113,26 @@ async function applyUpdate(){
  }
  catch(e){updateApplying=false;notifyUpdate();throw e;}
 }
+function resolveWindowIcon(){
+  if(process.platform!=='win32')return join(__dirname,'assets','app-icon.png');
+  try{
+    const fsSync=require('node:fs');
+    if(app.isPackaged&&process.resourcesPath){
+      const extIco=join(process.resourcesPath,'app-icon.ico');
+      if(fsSync.existsSync(extIco))return extIco;
+    }
+  }catch{}
+  return join(__dirname,'assets','app-icon.ico');
+}
 function openWindow(){
-  window=new BrowserWindow({title:productName,icon:join(__dirname,'assets','app-icon.png'),width:1250,height:830,minWidth:610,minHeight:540,
+  const winIcon=resolveWindowIcon();
+  window=new BrowserWindow({title:productName,icon:winIcon,width:1250,height:830,minWidth:610,minHeight:540,
     webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true,webviewTag:false,preload:join(__dirname,'preload.cjs')}});
   if(process.platform==='win32'&&app.isPackaged){
    try{
     const winLayout=resolveWindowsLayout(app.getPath('exe'),process.env);
     if(winLayout.sideBySide){
-     window.setAppDetails?.({appId:BUNDLE_ID,relaunchCommand:'"'+winLayout.launcherExe+'"',relaunchDisplayName:productName});
+     window.setAppDetails?.({appId:BUNDLE_ID,appIconPath:winIcon,appIconIndex:0,relaunchCommand:'"'+winLayout.launcherExe+'"',relaunchDisplayName:productName});
     }
    }catch{}
   }
