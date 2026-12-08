@@ -1,6 +1,8 @@
 'use strict';
 const fs=require('node:fs/promises');
 const {constants}=require('node:fs');
+let rawFs=fs;
+try{const orig=require('original-fs');if(orig?.promises?.rm)rawFs=orig.promises;}catch{}
 const path=require('node:path');
 const {execFile,spawn}=require('node:child_process');
 const {promisify}=require('node:util');
@@ -57,14 +59,26 @@ function appInstaller({platform=process.platform,resourcesPath,executablePath,us
     const id=(await exec('/usr/libexec/PlistBuddy',['-c','Print :CFBundleIdentifier',plist])).stdout.trim();
     const version=(await exec('/usr/libexec/PlistBuddy',['-c','Print :CFBundleShortVersionString',plist])).stdout.trim();
     if(id!==BUNDLE_ID||version!==manifest.version)throw Error('Danh tính hoặc phiên bản ứng dụng không khớp.');
-   }else await fs.access(path.join(staged,path.basename(executablePath)));
+   }else{
+    const wantExe=path.basename(executablePath);
+    const exactExe=path.join(staged,wantExe);
+    const hasExact=await fs.access(exactExe).then(()=>true,()=>false);
+    if(!hasExact){
+     const entries=await fs.readdir(staged);
+     const helpers=new Set(['chrome_crashpad_handler.exe','elevate.exe','squirrel.exe']);
+     const candidates=entries.filter(e=>e.toLowerCase().endsWith('.exe')&&!helpers.has(e.toLowerCase()));
+     const matched=candidates.find(e=>e.normalize('NFC')===wantExe.normalize('NFC'))||(candidates.length===1?candidates[0]:null);
+     if(!matched)throw Error('Không tìm thấy tệp thực thi trong gói cập nhật Windows.');
+     await fs.rename(path.join(staged,matched),exactExe);
+    }
+   }
    await fs.mkdir(userData,{recursive:true,mode:0o700});
    const helper=path.join(job,platform==='darwin'?'apply.sh':'apply.ps1');
    await fs.copyFile(path.join(__dirname,'update-helpers',platform==='darwin'?'apply-mac.sh':'apply-windows.ps1'),helper);await fs.chmod(helper,0o700);
    await fs.writeFile(path.join(job,'receipt.json'),JSON.stringify({destination,version:manifest.version}),{mode:0o600,flag:'wx'});
    prepared={job,staged,destination,helper,version:manifest.version,backup:path.join(job,platform==='darwin'?'previous.app':'previous'),result:path.join(userData,'update-result.json')};
    return prepared;
-  }catch(error){await fs.rm(job,{recursive:true,force:true});throw error;}
+  }catch(error){await rawFs.rm(job,{recursive:true,force:true}).catch(()=>{});throw error;}
  }
  async function launch(file,manifest,{restart=false}={}){
   const p=prepared?.version===manifest.version?prepared:await prepare(file,manifest);
@@ -95,7 +109,7 @@ function appInstaller({platform=process.platform,resourcesPath,executablePath,us
     const receipt=path.join(dir,'receipt.json'),st=await fs.lstat(receipt);
     if(!st.isFile()||st.isSymbolicLink()||st.size>4096)continue;
     const data=JSON.parse(await fs.readFile(receipt,'utf8'));
-    if(data.destination===destination&&compare(data.version,version)<=0)await fs.rm(dir,{recursive:true,force:true});
+    if(data.destination===destination&&compare(data.version,version)<=0)await rawFs.rm(dir,{recursive:true,force:true}).catch(()=>{});
    }catch{}
   }
  }

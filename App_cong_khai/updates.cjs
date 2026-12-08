@@ -64,7 +64,18 @@ function updateClient({origin,feed,directory,target,openInstaller,prepareInstall
   job=(async()=>{
    await fs.mkdir(directory,{recursive:true,mode:0o700});
    if((await fs.lstat(directory)).isSymbolicLink())throw Error('Thư mục cập nhật không hợp lệ.');
-   await restore();if(staged){try{if(prepareInstaller)await prepareInstaller(staged.file,staged.result.manifest);prepared=true;await onReady(staged.result.manifest);}catch(e){status=e.message;}return status;}
+   await restore();
+   if(staged){
+    try{
+     if(prepareInstaller)await prepareInstaller(staged.file,staged.result.manifest);
+     prepared=true;await onReady(staged.result.manifest);return status;
+    }catch(e){
+     const staleFile=staged.file;staged=null;prepared=false;
+     await fs.unlink(staleFile).catch(()=>{});
+     await fs.unlink(pendingPath).catch(()=>{});
+     status='Đã tải bản mới. '+(e.message||'Chưa chuẩn bị được bộ cài.');
+    }
+   }
    let file;
    try{
     status='Đang kiểm tra bản cập nhật…';
@@ -81,8 +92,13 @@ function updateClient({origin,feed,directory,target,openInstaller,prepareInstall
     const tally=new Transform({transform(chunk,enc,done){bytes+=chunk.length;if(bytes>m.sizeBytes)return done(Error('Sai kích thước.'));hash.update(chunk);done(null,chunk);}});
     await pipeline(Readable.fromWeb(artifact.body),tally,createWriteStream(file,{flags:'wx',mode:0o600}));
     if(bytes!==m.sizeBytes||hash.digest('hex')!==m.sha256)throw Error('Tệp cập nhật sai mã kiểm tra.');
+    let prepErr=null;
+    if(prepareInstaller){try{await prepareInstaller(file,m);}catch(pe){prepErr=pe;}}
+    if(prepErr){
+     await fs.unlink(file).catch(()=>{});file=null;
+     return status='Đã tải bản mới. '+(prepErr.message||'Chưa chuẩn bị được bộ cài.');
+    }
     await savePending({name:basename(file),result});staged={file,result};
-    if(prepareInstaller)await prepareInstaller(file,m);
     prepared=true;status='Đã xác minh bản '+m.version+'. Đang chuẩn bị khởi động lại.';await onReady(m);return status;
    }catch(e){
     if(file&&!staged)await fs.unlink(file).catch(()=>{});
