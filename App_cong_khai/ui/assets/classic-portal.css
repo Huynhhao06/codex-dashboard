@@ -125,7 +125,7 @@
 }
 
 /* A single variable face covers base letters, Vietnamese accents and UI labels. */
-html:root{--neo-sans:"Manrope UI",system-ui,sans-serif}
+html:root{--neo-sans:"Manrope UI","Segoe UI",system-ui,-apple-system,sans-serif}
 .proxy-content .install-notice label.consent{
  display:inline-flex;align-items:center;gap:.65rem;min-height:44px;
  margin:.35rem 0 0;padding:.25rem 0;line-height:1.5
@@ -167,7 +167,7 @@ html:root{--neo-sans:"Manrope UI",system-ui,sans-serif}
 }
 .field-popup [role=option]{padding:.36rem .7rem;min-height:34px;border:2px solid transparent;border-radius:3px;cursor:pointer;display:flex;align-items:center;gap:.65rem}
 .field-popup [role=option]::before{content:"";width:.8rem;flex:none}
-.field-popup [role=option][aria-selected=true]::before{content:"✓";font-weight:800}
+.field-popup [role=option][aria-selected=true]::before{content:"✓";font-weight:800;font-family:"Segoe UI Symbol","Segoe UI",system-ui,sans-serif}
 .field-popup [role=option][data-current]{background:var(--neo-main);border-color:var(--neo-ink)}
 .field-popup [aria-disabled=true],.field-popup button:disabled{opacity:.45;cursor:default}
 .field-calendar{width:19rem;padding:.7rem}

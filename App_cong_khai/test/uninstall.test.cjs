@@ -93,3 +93,40 @@ test('Windows preflight validates resources/app.asar via original-fs even when E
  const plan=await u.preflight();
  assert.equal(plan.destination,appDir);
 });
+
+test('Windows prepare and launch stage UTF-8 BOM PowerShell helpers with -File, full reg.exe path, and guarded CNG cleanup',async t=>{
+ const home=await fixture(t);
+ const appData=path.join(home,'AppData','Roaming');
+ const userData=path.join(appData,'Codex Dashboard');
+ const appDir=path.join(home,'Apps','Quản lí token Codex-win32-x64');
+ const asarFile=path.join(appDir,'resources','app.asar');
+ await fs.mkdir(path.dirname(asarFile),{recursive:true});
+ await fs.mkdir(userData,{recursive:true});
+ await fs.writeFile(asarFile,'asar-archive-bytes');
+ const execCalls=[],spawnCalls=[];
+ const u=appUninstaller({
+  platform:'win32',home,appData,userData,
+  resourcesPath:path.join(appDir,'resources'),
+  executablePath:path.join(appDir,'Quản lí token Codex.exe'),
+  exec:async(bin,args)=>{execCalls.push({bin,args});return {stdout:''};},
+  spawnProcess:(bin,args,opts)=>{
+   spawnCalls.push({bin,args,opts});
+   return {once:(ev,cb)=>{if(ev==='spawn')setImmediate(cb);},unref(){}};
+  },
+ });
+ await u.register();
+ assert.ok(execCalls.every(c=>c.bin.endsWith('System32/reg.exe')||c.bin.endsWith('System32\\reg.exe')));
+ execCalls.length=0;
+ const plan=await u.prepare();
+ try{
+  assert.equal(execCalls.length,1);
+  assert.ok(execCalls[0].args.includes('-File'));
+  assert.ok(!execCalls[0].args.includes('-Command'));
+  const removePs1=await fs.readFile(plan.helper,'utf8');
+  assert.equal(removePs1.charCodeAt(0),0xFEFF,'remove.ps1 must carry UTF-8 BOM for Windows PowerShell 5.1');
+  assert.match(removePs1,/try\s*\{\s*\$name='CodexPortal-Official-Key-v1'/);
+  await u.launch(plan);
+  assert.equal(spawnCalls.length,1);
+  assert.deepEqual(spawnCalls[0].args,['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',plan.helper]);
+ }finally{await fs.rm(plan.dir,{recursive:true,force:true});}
+});

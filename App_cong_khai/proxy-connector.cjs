@@ -516,7 +516,7 @@ function proxyConnector({
 
   async function syncDeviceEntitlement({currentMode=null,vault=null,force=false}={}){
     if(!isAllowedOrigin(origin))return null;
-    if(!force && deviceStatusCache.data && Date.now()-deviceStatusCache.at<12000)return deviceStatusCache.data;
+    if(!force && deviceStatusCache.data && Date.now()-deviceStatusCache.at<12000 && !(deviceStatusCache.data.registered && currentMode && currentMode!=='proxy'))return deviceStatusCache.data;
     try{
       const identRes=await fetcher(`http://127.0.0.1:${port}/local/identity`,{
         method:'GET',

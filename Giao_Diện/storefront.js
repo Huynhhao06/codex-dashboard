@@ -355,7 +355,7 @@
       .then(r => (r.ok ? r.json() : null))
       .then(rel => {
         if (rel?.version) {
-          $('release-badge').textContent = `Quản lí token Codex v${rel.version} · Mặc định Miễn phí (0 token)`;
+          $('release-badge').textContent = `Quản lí token Codex v${rel.version} · Tặng 500M token Dùng Thử miễn phí`;
         }
       })
       .catch(() => {});

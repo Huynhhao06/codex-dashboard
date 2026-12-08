@@ -42,13 +42,16 @@ function appUninstaller({platform=process.platform,home=os.homedir(),userData,re
  const destination=platform==='darwin'?path.resolve(resourcesPath,'../..'):path.dirname(executablePath);
  const proxyDirs=['.bug-codex','.codex-official-connector'].map(n=>path.join(home,n));
  const ps=path.join(process.env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
+ const reg=path.join(process.env.SystemRoot||'C:\\Windows','System32','reg.exe');
  async function preflight(){
   if(!packaged||!['darwin','win32'].includes(platform))throw Error('Chỉ gỡ ứng dụng từ bản đã cài đặt.');
   if(path.basename(userData)!==STORAGE_NAME||userData!==path.join(appData,STORAGE_NAME))throw Error('Không xác định được kho dữ liệu riêng của ứng dụng.');
   if(platform==='darwin'&&(!destination.endsWith('.app')||destination.includes('/AppTranslocation/')))throw Error('Hãy chuyển ứng dụng vào Applications trước khi gỡ sạch.');
   if([home,path.dirname(userData),path.parse(destination).root,...['Desktop','Downloads','Applications'].map(x=>path.join(home,x))].includes(destination))throw Error('Không thể xóa thư mục dùng chung.');
   for(const p of [destination,userData,...proxyDirs])await safe(p,{directory:true});
-  await fs.access(destination);await fs.access(path.dirname(destination),2);
+  await fs.access(destination,2);
+  const parentDir=path.dirname(destination);
+  if(parentDir!==path.parse(destination).root)await fs.access(parentDir,2);
   if(platform==='darwin'){
    const id=(await exec('/usr/libexec/PlistBuddy',['-c','Print :CFBundleIdentifier',path.join(destination,'Contents','Info.plist')])).stdout.trim();
    if(id!==BUNDLE_ID)throw Error('Ứng dụng cần gỡ không khớp.');
@@ -82,8 +85,13 @@ function appUninstaller({platform=process.platform,home=os.homedir(),userData,re
     }
    }
   }else{
-   const source=await fs.readFile(path.join(__dirname,'uninstall-helpers','stop-windows.ps1'),'utf8');
-   await exec(ps,['-NoProfile','-NonInteractive','-Command',source],{env:{...process.env,CODEX_UNINSTALL_HOME:home},timeout:20000,windowsHide:true});
+   const tmpDir=await fs.mkdtemp(path.join(os.tmpdir(),'codex-stop-'));
+   try{
+    const stopFile=path.join(tmpDir,'stop.ps1');
+    const source=await fs.readFile(path.join(__dirname,'uninstall-helpers','stop-windows.ps1'),'utf8');
+    await fs.writeFile(stopFile,source.startsWith('\uFEFF')?source:'\uFEFF'+source,{mode:0o600});
+    await exec(ps,['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',stopFile],{env:{...process.env,CODEX_UNINSTALL_HOME:home},timeout:25000,windowsHide:true});
+   }finally{await rawFs.rm(tmpDir,{recursive:true,force:true}).catch(()=>{});}
   }
  }
  async function prepare(){
@@ -92,22 +100,28 @@ function appUninstaller({platform=process.platform,home=os.homedir(),userData,re
   await restoreConfig(home);await stopBackground();
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),'codex-uninstall-'));await fs.chmod(dir,0o700);
   const helper=path.join(dir,platform==='darwin'?'remove.sh':'remove.ps1');
-  await fs.copyFile(path.join(__dirname,'uninstall-helpers',platform==='darwin'?'remove-mac.sh':'remove-windows.ps1'),helper);await fs.chmod(helper,0o700);
+  if(platform==='darwin'){
+   await fs.copyFile(path.join(__dirname,'uninstall-helpers','remove-mac.sh'),helper);
+  }else{
+   const psSrc=await fs.readFile(path.join(__dirname,'uninstall-helpers','remove-windows.ps1'),'utf8');
+   await fs.writeFile(helper,psSrc.startsWith('\uFEFF')?psSrc:'\uFEFF'+psSrc,'utf8');
+  }
+  await fs.chmod(helper,0o700);
   return {...plan,helper,dir};
  }
  async function launch(plan){
   const env={...process.env,CODEX_UNINSTALL_PID:String(process.pid),CODEX_UNINSTALL_HOME:home,CODEX_UNINSTALL_APP:destination,CODEX_UNINSTALL_DATA:userData,CODEX_UNINSTALL_EXE:path.basename(executablePath),CODEX_UNINSTALL_HELPER_DIR:plan.dir,CODEX_UNINSTALL_APPDATA:appData};
   let command,args;
   if(platform==='darwin'){command='/bin/bash';args=[plan.helper,String(process.pid),home,destination,userData];}
-  else{command=ps;args=['-NoProfile','-NonInteractive','-Command',await fs.readFile(plan.helper,'utf8')];}
+  else{command=ps;args=['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',plan.helper];}
   const child=spawnProcess(command,args,{cwd:os.tmpdir(),env,detached:true,stdio:'ignore',windowsHide:true});
   await new Promise((resolve,reject)=>{child.once('spawn',resolve);child.once('error',reject);});child.unref();
  }
  async function register(){
   if(platform!=='win32'||!packaged)return;
   const values={DisplayName:'Quản lí token Codex',Publisher:'Huynh Hào',UninstallString:'"'+executablePath+'" --uninstall',DisplayIcon:executablePath,InstallLocation:destination};
-  for(const [name,value] of Object.entries(values))await exec('reg.exe',['add',REGISTRY,'/v',name,'/t','REG_SZ','/d',value,'/f'],{windowsHide:true});
-  for(const name of ['NoModify','NoRepair'])await exec('reg.exe',['add',REGISTRY,'/v',name,'/t','REG_DWORD','/d','1','/f'],{windowsHide:true});
+  for(const [name,value] of Object.entries(values))await exec(reg,['add',REGISTRY,'/v',name,'/t','REG_SZ','/d',value,'/f'],{windowsHide:true});
+  for(const name of ['NoModify','NoRepair'])await exec(reg,['add',REGISTRY,'/v',name,'/t','REG_DWORD','/d','1','/f'],{windowsHide:true});
  }
  return {prepare,launch,register,preflight};
 }

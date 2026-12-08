@@ -1,14 +1,21 @@
 #!/usr/bin/env python3
-"""Packages macOS (ditto) and Windows (UTF-8 EFS bit-11 zipfile without AppleDouble junk) release archives."""
+"""Packages macOS (ditto) and Windows (NFC UTF-8 EFS bit-11 zipfile without AppleDouble junk) release archives."""
 import hashlib
 import json
 import os
 import re
 import subprocess
+import time
+import unicodedata
 import zipfile
 
 APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIST_DIR = os.path.join(APP_DIR, 'dist')
+
+
+def _zip_date_time(st_mtime: float):
+    t = time.localtime(max(st_mtime, 315532800))
+    return (t.tm_year, t.tm_mon, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec)
 
 
 def build_windows_utf8_zip(src_dir: str, out_zip: str) -> None:
@@ -19,21 +26,32 @@ def build_windows_utf8_zip(src_dir: str, out_zip: str) -> None:
         for root, dirs, files in os.walk(src_dir):
             dirs[:] = sorted(d for d in dirs if not d.startswith('._') and d != '__MACOSX')
             files = sorted(f for f in files if not f.startswith('._') and f != '.DS_Store')
-            rel_dir = os.path.relpath(root, parent).replace(os.sep, '/')
-            dir_info = zipfile.ZipInfo(rel_dir.rstrip('/') + '/')
+            rel_dir = unicodedata.normalize('NFC', os.path.relpath(root, parent).replace(os.sep, '/'))
+            dir_info = zipfile.ZipInfo(rel_dir.rstrip('/') + '/', date_time=_zip_date_time(os.stat(root).st_mtime))
             dir_info.flag_bits |= 0x800
-            zf.writestr(dir_info, b'')
+            dir_info.external_attr = 0o40755 << 16 | 0x10
+            zf.writestr(dir_info, b'', compress_type=zipfile.ZIP_STORED)
             for fname in files:
                 full_path = os.path.join(root, fname)
-                arcname = os.path.relpath(full_path, parent).replace(os.sep, '/')
-                zf.write(full_path, arcname=arcname)
+                st = os.stat(full_path)
+                arcname = unicodedata.normalize('NFC', os.path.relpath(full_path, parent).replace(os.sep, '/'))
+                info = zipfile.ZipInfo(arcname, date_time=_zip_date_time(st.st_mtime))
+                info.flag_bits |= 0x800
+                info.compress_type = zipfile.ZIP_DEFLATED
+                info.external_attr = (st.st_mode & 0xFFFF) << 16
+                with open(full_path, 'rb') as src_f, zf.open(info, 'w') as dst_f:
+                    while True:
+                        chunk = src_f.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        dst_f.write(chunk)
 
-    # Verify every non-ASCII entry carries UTF-8 EFS bit 11 (0x800) and zero AppleDouble files exist
+    # Verify every entry is NFC-normalized, carries UTF-8 EFS bit 11 (0x800), and zero AppleDouble files exist
     with zipfile.ZipFile(out_zip, 'r') as zf:
         for info in zf.infolist():
             assert not os.path.basename(info.filename.rstrip('/')).startswith('._'), f'AppleDouble leaked: {info.filename}'
-            if not info.filename.isascii():
-                assert bool(info.flag_bits & 0x800), f'Missing UTF-8 bit 11 on {info.filename}'
+            assert info.filename == unicodedata.normalize('NFC', info.filename), f'Non-NFC Windows filename: {info.filename!r}'
+            assert bool(info.flag_bits & 0x800), f'Missing UTF-8 bit 11 on {info.filename}'
 
 
 def main() -> None:

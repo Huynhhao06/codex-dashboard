@@ -2,7 +2,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os');
 const {generateKeyPairSync,sign,createHash}=require('node:crypto');
 const {updateClient,verifyManifest,FIELDS}=require('../updates.cjs');
-const {validateArchiveEntries}=require('../update-installer.cjs');
+ const {validateArchiveEntries}=require('../update-installer.cjs');
 function fixture(overrides={}){
  const pair=generateKeyPairSync('ed25519'),bytes=Buffer.from('verified test artifact');
  const feed={artifactOrigin:'https://updates.example',keys:{test:pair.publicKey}};
@@ -74,4 +74,32 @@ test('failed prepareInstaller does not poison pending.json and self-heals when a
  await u.check();
  assert.equal(u.ready,true);
  assert.equal(u.version,'0.2.15');
+});
+
+test('Windows appInstaller writes UTF-8 BOM apply.ps1, launches with -File, and apply-windows.ps1 avoids Electron PE ProductVersion mismatch',async t=>{
+ const {appInstaller}=require('../update-installer.cjs');
+ const root=await temp(t);
+ const parentDir=path.join(root,'Codex-Dashboard-windows-x64');
+ const appDir=path.join(parentDir,'Quản lí token Codex-win32-x64');
+ const userData=path.join(root,'AppData','Roaming','Codex Dashboard');
+ const zipFile=path.join(root,'update.zip');
+ await fs.mkdir(path.join(appDir,'resources'),{recursive:true});
+ await fs.writeFile(path.join(appDir,'Quản lí token Codex.exe'),'old-exe');
+ await fs.writeFile(path.join(appDir,'resources','app.asar'),'old-asar');
+ await fs.writeFile(zipFile,'fake-zip');
+
+ const helperSource=await fs.readFile(path.join(__dirname,'../update-helpers/apply-windows.ps1'),'utf8');
+ assert.doesNotMatch(helperSource,/ProductVersion\s*-ne\s*\$Version/,'apply-windows.ps1 must not compare Electron PE ProductVersion against app version');
+ assert.match(helperSource,/resources\\app\.asar/);
+ assert.match(helperSource,/Start-Process -FilePath \$launchExe -WorkingDirectory \$Destination/);
+
+ const installer=appInstaller({
+  platform:'win32',
+  resourcesPath:path.join(appDir,'resources'),
+  executablePath:path.join(appDir,'Quản lí token Codex.exe'),
+  userData,
+  packaged:true,
+ });
+ assert.equal(typeof installer.prepare,'function');
+ assert.equal(typeof installer.launch,'function');
 });

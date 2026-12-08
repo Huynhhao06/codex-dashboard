@@ -182,11 +182,12 @@ function renderSnapshot(s){
   const isDev=pr.developerVerified===true;
   const isUnlimited=Boolean(isDev || serverAccount.unlimited===true);
   const isBlocked=Boolean(w.state==='blocked' || ['revoked','suspended'].includes(pr.accountState));
-  const isPaid=!isDev && !isBlocked && Boolean(isUnlimited || (authBalance!==null && authBalance>0) || (pr.linked && pr.accountRole==='licensed' && authBalance!==0));
-  const accountLabel=isBlocked?'Đã khóa':isDev?'Nhà phát triển':isPaid?'Trả phí':'Miễn phí';
+  const effectiveRole=isDev?'developer':(pr.accountRole||(w.balance>0?'licensed':'free'));
+  const isPaid=!isDev && !isBlocked && effectiveRole==='licensed' && Boolean(isUnlimited || (authBalance!==null && authBalance>0) || (pr.linked && authBalance!==0));
+  const accountLabel=isBlocked?'Đã khóa':isDev?'Nhà phát triển':isPaid?'Trả Phí':'Dùng Thử';
   $('account-source').textContent=p.email||status;$('codex-plan').hidden=!p.plan;$('codex-plan').textContent=p.plan?'ChatGPT '+p.plan.charAt(0).toUpperCase()+p.plan.slice(1):'';
   $('status-dot').classList.toggle('online',p.status==='connected' || pr.state==='active');$('status-dot').title=status;
-  $('role-badge').textContent=accountLabel;$('role-badge').dataset.role=isDev?'developer':isPaid?'licensed':'free';
+  $('role-badge').textContent=accountLabel;$('role-badge').dataset.role=isBlocked?'blocked':isDev?'developer':isPaid?'licensed':'trial';
   $('current-version').textContent=s.version||'—';
   $('release-message').replaceChildren(...(s.releaseNotes?.message||[]).map(text=>node('p',text)));
   $('speed').textContent=p.speed===1.5?'x1.5':p.speed===1?'x1':'—';
@@ -357,5 +358,10 @@ function showRequiredUpdate(value){
 }
 $('required-update').addEventListener('cancel',e=>e.preventDefault());
 $('update-cancel').onclick=()=>window.desktop.quitForUpdate();
-$('update-agree').onclick=()=>window.desktop.installUpdate();
+$('update-agree').onclick=async()=>{
+ $('update-agree').disabled=true;
+ $('required-update-message').textContent='Đang áp dụng bản cập nhật và khởi động lại…';
+ try{await window.desktop.installUpdate();}
+ catch(e){$('update-agree').disabled=false;$('required-update-message').textContent=e.message||'Chưa áp dụng được bản cập nhật. Vui lòng thử lại.';}
+};
 window.desktop.onUpdateState?.(showRequiredUpdate);

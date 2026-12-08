@@ -98,4 +98,14 @@ test('Neobrutalism tokens, dialog viewport bounds, reduced-motion, and loading v
 
   // Verify choose() resets .history-scroll scrollTop
   assert.ok(desktopJs.includes('scroller.scrollTop=0'));
+
+  // Verify 3 canonical account tags (Dùng Thử, Trả Phí, Nhà phát triển) and unified Vietnamese font stack
+  assert.ok(appHtml.includes('id="role-badge" class="account-current-plan" data-role="trial">Dùng Thử</span>'));
+  assert.ok(!appHtml.includes('Manrope-Vietnamese.ttf" as="font" type="font/ttf" crossorigin'), 'file:// font preload must omit anonymous crossorigin mismatch');
+  assert.ok(desktopJs.includes("'Nhà phát triển'") && desktopJs.includes("'Trả Phí'") && desktopJs.includes("'Dùng Thử'"));
+  const classicThemeCss = fs.readFileSync(path.join(giaoDienDir, 'classic-theme.css'), 'utf8');
+  assert.ok(classicThemeCss.includes('--neo-sans: "Manrope UI", "Segoe UI"'));
+  assert.ok(classicThemeCss.includes('.account-current-plan[data-role="trial"]'));
+  assert.ok(classicThemeCss.includes('.account-current-plan[data-role="licensed"]'));
+  assert.ok(classicThemeCss.includes('.account-current-plan[data-role="developer"]'));
 });

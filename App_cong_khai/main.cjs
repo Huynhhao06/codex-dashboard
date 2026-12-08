@@ -18,7 +18,7 @@ const {appUninstaller}=require('./uninstall.cjs');
 const {registerTrashMonitor}=require('./trash-monitor.cjs');
 const release=require('./release-config.json');
 const releaseNotes=require('./release-notes.json');
-let window,pending,snapshot,wallet,proxy,updates,quitAllowed=false,quitPreparing=false,uninstaller,uninstalling=false,updateApplying=false,updateTimer,updateRetry,stopUpdateEvents;
+let window,pending,snapshot,wallet,proxy,updates,journalMasks,quitAllowed=false,quitPreparing=false,uninstaller,uninstalling=false,updateApplying=false,updateTimer,updateRetry,stopUpdateEvents;
 const {Worker}=require('node:worker_threads');
 let logWorker,sequence=0;
 const logCalls=new Map();
@@ -37,7 +37,7 @@ app.on('before-quit',event=>{
   event.preventDefault();if(quitPreparing)return;quitPreparing=true;updateApplying=true;
   updates.install({restart:false}).catch(()=>{}).finally(()=>{quitAllowed=true;app.quit();});return;
  }
- logWorker?.terminate();
+ logWorker?.terminate();journalMasks?.close?.();
 });
 function confirmUninstallInApp(owner){
  const contents=owner.webContents;
@@ -71,7 +71,9 @@ async function requestUninstall(){
  try{
   await uninstaller.preflight();await proxy.prepareUninstall();
   const plan=await uninstaller.prepare();await uninstaller.launch(plan);
-  quitAllowed=true;app.quit();return {started:true};
+  quitAllowed=true;logWorker?.terminate();journalMasks?.close?.();
+  setTimeout(()=>app.exit?.(0),2500).unref?.();
+  app.quit();return {started:true};
  }catch(e){uninstalling=false;proxy.cancelUninstall();if(window&&!window.isDestroyed())window.webContents.send('uninstall-error',e.message||'Chưa gỡ được ứng dụng.');return {error:true};}
 }
 const history=[];
@@ -98,8 +100,13 @@ function updateState(){return {required:updates?.required||false,ready:updates?.
 function notifyUpdate(){if(window&&!window.isDestroyed())window.webContents.send('update-state',updateState());}
 async function applyUpdate(){
  if(uninstalling||updateApplying)return;updateApplying=true;clearTimeout(updateTimer);
- try{await updates.install({restart:true});quitAllowed=true;app.quit();}
- catch(e){updateApplying=false;notifyUpdate();}
+ try{
+  await updates.install({restart:true});
+  quitAllowed=true;logWorker?.terminate();journalMasks?.close?.();
+  setTimeout(()=>app.exit?.(0),2500).unref?.();
+  app.quit();
+ }
+ catch(e){updateApplying=false;notifyUpdate();throw e;}
 }
 function openWindow(){
   window=new BrowserWindow({title:productName,icon:join(__dirname,'assets','app-icon.png'),width:1250,height:830,minWidth:610,minHeight:540,
@@ -155,7 +162,7 @@ if(!app.requestSingleInstanceLock()){app.quit();}else app.whenReady().then(async
   bind('activateProxyKey',async key=>{await proxy.activateKey(key);return inspect();},1);
   bind('openWebDashboard',()=>shell.openExternal(new URL('/Dashboard',origin).href));
   const {journalStore,portalReport}=require('./journal-report.cjs');
-  const journalMasks=journalStore(join(app.getPath('userData'),'journal-view.sqlite'));
+  journalMasks=journalStore(join(app.getPath('userData'),'journal-view.sqlite'));
   let lastJournalPage,lastJournalQuery;
   async function report(input){
     if(!input || !Number.isFinite(input.from)||!Number.isFinite(input.to))throw Error('Khoảng thời gian không hợp lệ.');
@@ -269,10 +276,11 @@ if(!app.requestSingleInstanceLock()){app.quit();}else app.whenReady().then(async
     await checkForUpdates();
     stopUpdateEvents=subscribeUpdates({origin,onRevision:async()=>{if(!uninstalling)await checkForUpdates();}});
   });
-  app.on('second-instance',(_event,args)=>{if(args.includes('--uninstall'))void requestUninstall();else{window?.show();window?.focus();}});
+  app.on('second-instance',(_event,args)=>{
+    if(args.includes('--uninstall'))void requestUninstall();
+    else if(window && !window.isDestroyed()){if(window.isMinimized?.())window.restore();window.show();window.focus();}
+  });
   if(process.argv.includes('--uninstall'))window.webContents.once('did-finish-load',()=>requestUninstall());
   app.on('activate',()=>{if(!BrowserWindow.getAllWindows().length)openWindow();});
 });
 app.on('window-all-closed',()=>{if(process.platform!=='darwin')app.quit();});
-
-app.on('second-instance',()=>{if(window && !window.isDestroyed()){if(window.isMinimized())window.restore();window.focus();}});

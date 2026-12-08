@@ -18,6 +18,9 @@ function journalStore(file) {
         db.exec('ROLLBACK');
         throw error;
       }
+    },
+    close() {
+      try { db.close(); } catch {}
     }
   };
 }

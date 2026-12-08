@@ -1,6 +1,6 @@
 html:root {
   color-scheme: light;
-  --neo-sans: "DM Sans", "Manrope Vietnamese", system-ui, sans-serif;
+  --neo-sans: "Manrope UI", "Segoe UI", system-ui, -apple-system, sans-serif;
   font-family: var(--neo-sans);
   --proxy-banner-height: 40px;
 
@@ -261,10 +261,17 @@ main.proxy-layout header {
 
 
 @font-face {
+  font-family: "Manrope UI";
+  src: url("./Manrope-Vietnamese.ttf") format("truetype");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+@font-face {
   font-family: "DM Sans";
   src: url("./DM-Sans.ttf") format("truetype");
   font-weight: 100 1000;
-  font-display: block;
+  font-display: swap;
 }
 
 /* DM Sans lacks these Vietnamese characters. Match its 526/1000 x-height. */
@@ -272,7 +279,7 @@ main.proxy-layout header {
   font-family: "Manrope Vietnamese";
   src: url("./Manrope-Vietnamese.ttf") format("truetype");
   font-weight: 200 800;
-  font-display: block;
+  font-display: swap;
   size-adjust: 97.4%;
 }
 
@@ -1111,9 +1118,11 @@ html.proxy-custom-scroll::-webkit-scrollbar { display: none; }
   font-size: .82rem;
   font-weight: var(--neo-font-heading);
 }
-.account-current-plan { background: var(--neo-main); }
+.account-current-plan { background: #cbe4ff; }
+.account-current-plan[data-role="trial"], .account-current-plan[data-role="free"] { background: #cbe4ff; }
 .account-current-plan[data-role="licensed"] { background: var(--neo-chart-3); }
 .account-current-plan[data-role="developer"] { background: #d3b9fc; }
+.account-current-plan[data-role="blocked"] { background: #ffc3ad; }
 .account-activation {
   margin-top: 1.15rem;
   padding-top: 1rem;

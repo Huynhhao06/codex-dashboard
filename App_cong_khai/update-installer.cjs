@@ -19,7 +19,7 @@ function validateArchiveEntries(names){
  return [...roots][0];
 }
 async function safeDirectory(dir){
- const st=await fs.lstat(dir);if(!st.isDirectory()||st.isSymbolicLink())throw Error('Thư mục ứng dụng không hợp lệ.');
+ const st=await rawFs.lstat(dir);if(!st.isDirectory()||st.isSymbolicLink())throw Error('Thư mục ứng dụng không hợp lệ.');
  if(typeof process.getuid==='function'&&st.uid!==process.getuid())throw Error('Cần đặt app trong thư mục thuộc quyền người dùng để tự cập nhật.');
 }
 function appInstaller({platform=process.platform,resourcesPath,executablePath,userData,packaged=true}){
@@ -44,10 +44,11 @@ function appInstaller({platform=process.platform,resourcesPath,executablePath,us
    }else{
     const ps=path.join(process.env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
     // Paths are passed through environment values, never interpolated into PowerShell source.
-    const script="Add-Type -AssemblyName System.IO.Compression.FileSystem; $z=[IO.Compression.ZipFile]::OpenRead($env:CODEX_UPDATE_ARCHIVE); try { $z.Entries | ForEach-Object { $_.FullName } } finally { $z.Dispose() }";
-    const listing=await exec(ps,['-NoProfile','-NonInteractive','-Command',script],{env:{...process.env,CODEX_UPDATE_ARCHIVE:file},timeout:30000,maxBuffer:8*1024*1024});
-    root=validateArchiveEntries(listing.stdout.trim().split(/\r?\n/));
-    await exec(ps,['-NoProfile','-NonInteractive','-Command','Expand-Archive -LiteralPath $env:CODEX_UPDATE_ARCHIVE -DestinationPath $env:CODEX_UPDATE_STAGE'],{env:{...process.env,CODEX_UPDATE_ARCHIVE:file,CODEX_UPDATE_STAGE:extracted},timeout:120000});
+    const script="[Console]::OutputEncoding=[Text.Encoding]::UTF8; Add-Type -AssemblyName System.IO.Compression.FileSystem; $z=[IO.Compression.ZipFile]::OpenRead($env:CODEX_UPDATE_ARCHIVE); try { $z.Entries | ForEach-Object { $_.FullName } } finally { $z.Dispose() }";
+    const listing=await exec(ps,['-NoProfile','-NonInteractive','-Command',script],{env:{...process.env,CODEX_UPDATE_ARCHIVE:file},timeout:30000,maxBuffer:8*1024*1024,windowsHide:true});
+    root=validateArchiveEntries(listing.stdout.replace(/^\uFEFF/,'').trim().split(/\r?\n/));
+    const extractScript="[Console]::OutputEncoding=[Text.Encoding]::UTF8; $ProgressPreference='SilentlyContinue'; Add-Type -AssemblyName System.IO.Compression.FileSystem; try { [IO.Compression.ZipFile]::ExtractToDirectory($env:CODEX_UPDATE_ARCHIVE,$env:CODEX_UPDATE_STAGE) } catch { Remove-Item -LiteralPath $env:CODEX_UPDATE_STAGE -Recurse -Force -ErrorAction SilentlyContinue; New-Item -ItemType Directory -Path $env:CODEX_UPDATE_STAGE -Force | Out-Null; Expand-Archive -LiteralPath $env:CODEX_UPDATE_ARCHIVE -DestinationPath $env:CODEX_UPDATE_STAGE -Force }";
+    await exec(ps,['-NoProfile','-NonInteractive','-Command',extractScript],{env:{...process.env,CODEX_UPDATE_ARCHIVE:file,CODEX_UPDATE_STAGE:extracted},timeout:180000,windowsHide:true});
    }
    // ditto preserves Unicode filenames; unzip's text listing may use a different encoding.
    const roots=(await fs.readdir(extracted)).filter(n=>n!=='__MACOSX');
@@ -75,7 +76,13 @@ function appInstaller({platform=process.platform,resourcesPath,executablePath,us
    }
    await fs.mkdir(userData,{recursive:true,mode:0o700});
    const helper=path.join(job,platform==='darwin'?'apply.sh':'apply.ps1');
-   await fs.copyFile(path.join(__dirname,'update-helpers',platform==='darwin'?'apply-mac.sh':'apply-windows.ps1'),helper);await fs.chmod(helper,0o700);
+   if(platform==='darwin'){
+    await fs.copyFile(path.join(__dirname,'update-helpers','apply-mac.sh'),helper);
+   }else{
+    const psSrc=await fs.readFile(path.join(__dirname,'update-helpers','apply-windows.ps1'),'utf8');
+    await fs.writeFile(helper,psSrc.startsWith('\uFEFF')?psSrc:'\uFEFF'+psSrc,'utf8');
+   }
+   await fs.chmod(helper,0o700);
    await fs.writeFile(path.join(job,'receipt.json'),JSON.stringify({destination,version:manifest.version}),{mode:0o600,flag:'wx'});
    prepared={job,staged,destination,helper,version:manifest.version,backup:path.join(job,platform==='darwin'?'previous.app':'previous'),result:path.join(userData,'update-result.json')};
    return prepared;
@@ -88,12 +95,10 @@ function appInstaller({platform=process.platform,resourcesPath,executablePath,us
    bin='/bin/bash';args=[p.helper,String(process.pid),p.staged,p.destination,p.backup,p.result,p.version,restart?'1':'0',BUNDLE_ID];
   }else{
    bin=path.join(process.env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
-   const source=await fs.readFile(p.helper,'utf8');
    const names=['ParentPid','Staged','Destination','Backup','Result','Version','Restart','ExeName'];
    const values=[String(process.pid),p.staged,p.destination,p.backup,p.result,p.version,restart?'1':'0',path.basename(executablePath)];
    names.forEach((name,i)=>{env['CODEX_UPDATE_'+name]=values[i];});
-   const prefix=names.map(name=>'$'+name+'=$env:CODEX_UPDATE_'+name+';').join('');
-   args=['-NoProfile','-NonInteractive','-Command',prefix+source.slice(source.indexOf('\n')+1)];
+   args=['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',p.helper];
   }
   // The helper only installs this verified archive after the parent exits; no server commands.
   const child=spawn(bin,args,{cwd:os.tmpdir(),detached:true,stdio:'ignore',windowsHide:true,env});
@@ -107,7 +112,7 @@ function appInstaller({platform=process.platform,resourcesPath,executablePath,us
    const dir=path.join(parent,name);
    try{
     await safeDirectory(dir);
-    const receipt=path.join(dir,'receipt.json'),st=await fs.lstat(receipt);
+    const receipt=path.join(dir,'receipt.json'),st=await rawFs.lstat(receipt);
     if(!st.isFile()||st.isSymbolicLink()||st.size>4096)continue;
     const data=JSON.parse(await fs.readFile(receipt,'utf8'));
     if(data.destination===destination&&compare(data.version,version)<=0)await rawFs.rm(dir,{recursive:true,force:true}).catch(()=>{});
