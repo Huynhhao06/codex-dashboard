@@ -1,7 +1,7 @@
 {
   "name": "codex-device-dashboard",
   "productName": "Quản lí token Codex",
-  "version": "0.2.8",
+  "version": "0.2.9",
   "private": true,
   "description": "Dashboard thiết bị và hạn mức Codex",
   "main": "main.cjs",

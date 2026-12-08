@@ -2,7 +2,7 @@
 
 | Khi nào | Đích | Dữ liệu |
 | --- | --- | --- |
-| Mở app hoặc bấm Kiểm tra kết nối | Tiến trình Codex chính thức trên máy, qua stdio | `initialize`, `account/read` với `refreshToken:false`, `account/rateLimits/read`. App lấy email, gói, hai phần trăm hạn mức để hiển thị tại máy. |
+| Mở app hoặc bấm Kiểm tra kết nối | Tiến trình Codex chính thức trên máy, qua stdio | `initialize`, `account/read` với `refreshToken:false`, `account/rateLimits/read`, `config/read` với `includeLayers:false`. App lấy email, gói, hai phần trăm hạn mức để hiển thị tại máy. |
 | Bấm Liên kết tài khoản | Nhà cung cấp danh tính của ví đã cấu hình trong bản phát hành | OAuth Device Authorization. Người dùng xác nhận bằng trình duyệt. App đổi ID token của **dịch vụ ví** lấy phiên ví. Email hiển thị từ Codex không xác thực ví. |
 | Đăng ký máy | `/api/v2/auth/exchange`, `/api/v2/devices/challenge`, `/api/v2/devices/register` | Chứng thực nhà cung cấp ví, mã nhận tiền TB ngẫu nhiên, khóa công khai Ed25519, chữ ký cho nonce và tài khoản. |
 | Mở lại app | `/api/v2/devices/session`, `/api/v2/account/me` | Chứng minh quyền giữ khóa thiết bị. Trả về số dư và thiết bị. Số dư tính theo token nguyên. |
@@ -54,3 +54,7 @@ IPC `uninstall()` chỉ chấp nhận từ cửa sổ app chính, luôn có hộ
 ## 0.2.8
 
 SSE `/api/v2/updates/events` chỉ truyền revision công khai. Mỗi thông báo dẫn tới xác minh manifest hiện có; không có lệnh shell trong dữ liệu server. Sau thông báo bản mới hợp lệ, IPC nghiệp vụ bị chặn cho đến khi cập nhật; người dùng vẫn được thoát hoặc gỡ app. Kho yêu cầu cập nhật giữ manifest có chữ ký, không chứa token tài khoản. File update-reconnect.json chỉ lưu version và lựa chọn tự nối trước đó. Helper macOS dùng bookmark riêng của app; chỉ phục hồi bundle từ Thùng rác để hỏi Huỷ/Tôi đồng tính, không tự xóa khi chưa xác nhận. Mã helper và giao thức đều công khai.
+
+## 0.2.9
+
+Bộ đọc hồ sơ chỉ chiếu service_tier từ config/read thành tốc độ hiển thị: fast/priority = x1.5, mặc định = x1; lỗi hoặc tier lạ = chưa có dữ liệu. Cấu hình đầy đủ không được đưa sang renderer hay gửi lên server. Hai nhóm biểu đồ là kết quả tường minh, không suy đoán thành công từ số token. Nội dung phiên bản lấy từ release-notes.json đi kèm gói đã ký.

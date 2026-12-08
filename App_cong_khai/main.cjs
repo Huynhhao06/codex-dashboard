@@ -17,6 +17,7 @@ const {appInstaller}=require('./update-installer.cjs');
 const {appUninstaller}=require('./uninstall.cjs');
 const {registerTrashMonitor}=require('./trash-monitor.cjs');
 const release=require('./release-config.json');
+const releaseNotes=require('./release-notes.json');
 let window,pending,snapshot,wallet,proxy,updates,quitAllowed=false,quitPreparing=false,uninstaller,uninstalling=false,updateApplying=false,updateTimer,updateRetry,stopUpdateEvents;
 const {Worker}=require('node:worker_threads');
 let logWorker,sequence=0;
@@ -61,7 +62,7 @@ function inspect(){
   if(!pending)pending=Promise.all([readProfile(),wallet.inspect(),proxy.inspect()]).then(([profile,account,proxyState])=>{
     const at=new Date().toISOString();
     if(history[0]?.status!==profile.status){history.unshift({at,status:profile.status});history.splice(100);}
-    snapshot={profile,history:history.slice(),checkedAt:at,version:app.getVersion(),wallet:account,proxy:proxyState,updateStatus:updates.status,updateReady:updates.ready,update:updateState()};
+    snapshot={profile,history:history.slice(),checkedAt:at,version:app.getVersion(),releaseNotes,wallet:account,proxy:proxyState,updateStatus:updates.status,updateReady:updates.ready,update:updateState()};
     return snapshot;
   }).finally(()=>{pending=null;});
   return pending;

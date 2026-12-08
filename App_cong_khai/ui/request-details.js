@@ -19,8 +19,7 @@
  function open(record){
   const current=++sequence,drawer=el('log-drawer'),dest=el('journal-details');dest.replaceChildren();
   const section=create('section',null,'request-detail'),hero=create('div',null,'request-hero'),top=create('div',null,'request-hero-top');
-  const badge=create('span','Nhật ký cục bộ','request-outcome');badge.dataset.result='unknown';
-  top.append(create('span','Mã yêu cầu'),badge);hero.append(top,create('h3',record.id),create('time',new Date(record.at).toLocaleString('vi-VN')));
+  top.append(create('span','Mã yêu cầu'));hero.append(top,create('h3',record.id),create('time',new Date(record.at).toLocaleString('vi-VN')));
   const stats=create('dl',null,'request-metrics');stats.setAttribute('aria-label','Số liệu token');
   for(const [name,key] of [['Tổng token','total_tokens'],['Đầu vào','input_tokens'],['Lưu đệm','cached_input_tokens'],['Đầu ra','output_tokens']]){const item=create('div');item.append(create('dt',name),create('dd',number(record.usage[key])));stats.append(item);}
   section.append(hero,stats);
@@ -68,5 +67,10 @@
   select(0);if(!drawer.open)drawer.showModal();dest.scrollTop=0;
   void window.desktop.requestDetail({id:record.id,view:'json',offset:0}).then(applySummary).catch(e=>{if(current===sequence)summary.replaceChildren(create('p',e.message||'Không đọc được chi tiết.','notice-inline'));});
  }
+ const drawer=el('log-drawer');let backdropDown=false;
+ const outside=e=>{const r=drawer.getBoundingClientRect();return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom;};
+ drawer.addEventListener('pointerdown',e=>{backdropDown=e.target===drawer&&outside(e);});
+ drawer.addEventListener('click',e=>{if(backdropDown&&e.target===drawer&&outside(e))drawer.close();backdropDown=false;});
+ drawer.addEventListener('close',()=>{sequence++;});
  window.requestDetails=Object.freeze({open});
 })();

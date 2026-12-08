@@ -1,0 +1,14 @@
+{
+  "version": "0.2.9",
+  "changes": [
+    "Biểu đồ chỉ hiển thị Thành công và Lỗi.",
+    "Hiển thị chế độ tốc độ từ cấu hình Codex.",
+    "Hiển thị phiên bản hiện tại và nội dung thay đổi."
+  ],
+  "fixes": [
+    "Không chạy lại hiệu ứng biểu đồ khi dữ liệu tự cập nhật.",
+    "Bấm vùng tối để đóng chi tiết; bỏ nhãn Nhật ký cục bộ.",
+    "Đổi phông nhãn và giá trị trong thông tin yêu cầu.",
+    "Khóa giao diện bằng popup khi nhận bản cập nhật bắt buộc."
+  ]
+}

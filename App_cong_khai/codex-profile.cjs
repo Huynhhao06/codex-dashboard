@@ -11,11 +11,16 @@ function locateCodex(){
   ] : ['/Applications/Codex.app/Contents/Resources/codex','/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex','/opt/homebrew/bin/codex','/usr/local/bin/codex',path.join(os.homedir(),'.local','bin','codex')];
   return candidates.find(existsSync);
 }
-function readProfile(){
-  const bin=locateCodex();
+function speedFromConfig(config){
+ const tier=config?.service_tier??config?.serviceTier;
+ if(tier==='fast'||tier==='priority')return 1.5;
+ if(tier==null||tier==='default'||tier==='standard')return 1;
+ return null;
+}
+function readProfile({bin=locateCodex(),spawnImpl=spawn}={}){
   if(!bin)return Promise.resolve({status:'missing'});
   return new Promise(resolve=>{
-    const child=spawn(bin,['app-server','--listen','stdio://'],{shell:false,stdio:['pipe','pipe','ignore'],windowsHide:true,cwd:os.homedir()});
+    const child=spawnImpl(bin,['app-server','--listen','stdio://'],{shell:false,stdio:['pipe','pipe','ignore'],windowsHide:true,cwd:os.homedir()});
     let buffer='',settled=false,account=null;
     const timer=setTimeout(()=>finish(account?{...account,status:'connected'}:{status:'timeout'}),12000);
     function finish(value){
@@ -47,11 +52,14 @@ function readProfile(){
             const win=[limits?.primary,limits?.secondary].find(w=>w?.windowDurationMins===minutes);
             return Number.isFinite(win?.usedPercent)?Math.min(100,Math.max(0,100-win.usedPercent)):null;
           };
-          finish({...account,status:'connected',five:remaining(300),week:remaining(10080)});
+          account={...account,status:'connected',five:remaining(300),week:remaining(10080)};
+          send({id:4,method:'config/read',params:{includeLayers:false}});
+        }else if(m.id===4){
+          finish({...account,speed:!m.error&&m.result?.config?speedFromConfig(m.result.config):null});
         }
       }
     });
     send({id:1,method:'initialize',params:{clientInfo:{name:'codex-device-dashboard',version:'0.1.0'},capabilities:{}}});
   });
 }
-module.exports={readProfile};
+module.exports={readProfile,speedFromConfig};
