@@ -243,7 +243,7 @@ if(!app.requestSingleInstanceLock()){app.quit();}else app.whenReady().then(async
     if(!row?.hasPreview || row.source!=='portal')return null;
     const session=await proxy.journalSession();
     if(!session||session.scope!==input.scope)throw Error('Tài khoản đã thay đổi.');
-    const response=await session.response(row.id);
+    const response=await session.response(row.id,row.portalSource);
     return response.status==='available'?require('./request-detail.cjs').redact(response.content):null;
   },1);
   bind('exportPageRow',async input=>{

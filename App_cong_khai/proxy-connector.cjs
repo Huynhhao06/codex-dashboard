@@ -411,15 +411,18 @@ function proxyConnector({
       if(!res.ok)return accountCache.data;
       const data=await res.json();
       if(!data?.account)return null;
+      const w=data.deviceWallet||data.account;
       const summary={
-        deviceCode:data.account.deviceCode||null,
-        available:Number.isSafeInteger(data.account.available)?data.account.available:null,
-        used:Number.isSafeInteger(data.account.used)&&data.account.used>=0?data.account.used:null,
-        quota:Number.isSafeInteger(data.account.quota)&&data.account.quota>=0?data.account.quota:null,
+        deviceCode:w.deviceCode||data.account.deviceCode||null,
+        available:Number.isSafeInteger(w.available)?w.available:null,
+        used:Number.isSafeInteger(w.used)&&w.used>=0?w.used:null,
+        deviceUsed:Number.isSafeInteger(w.deviceUsed)&&w.deviceUsed>=0?w.deviceUsed:(Number.isSafeInteger(w.used)&&w.used>=0?w.used:null),
+        deviceSince:Number.isSafeInteger(w.deviceSince)&&w.deviceSince>0?w.deviceSince:null,
+        quota:Number.isSafeInteger(w.quota)&&w.quota>=0?w.quota:null,
         pending:Number.isSafeInteger(data.account.pending)&&data.account.pending>=0?data.account.pending:null,
-        unlimited:data.account.quota===null&&Object.hasOwn(data.account,'quota'),
-        state:data.account.state||'active',
-        role:data.account.role||'licensed',
+        unlimited:w.unlimited===true||(w.quota===null&&Object.hasOwn(w,'quota')),
+        state:w.state||data.account.state||'active',
+        role:w.role||data.account.role||'licensed',
         days:data.account.days??null,
         remainingSeconds:data.account.remainingSeconds??null,
         deviceVerified:Boolean(data.deviceVerified),
@@ -649,8 +652,8 @@ function proxyConnector({
       developerVerified,
       unlimited:developerVerified || (!legacyDeveloper && (hasDs?ds.unlimited===true:serverAccount?.unlimited===true)),
       used:hasDs?(ds.used??null):(serverAccount?.used??null),
-      deviceUsed:hasDs?(Number.isSafeInteger(ds.deviceUsed)?ds.deviceUsed:(ds.used??null)):(serverAccount?.used??null),
-      deviceSinceMs:hasDs && Number.isSafeInteger(ds.deviceSince) && ds.deviceSince>0?ds.deviceSince*1000:null,
+      deviceUsed:hasDs?(Number.isSafeInteger(ds.deviceUsed)?ds.deviceUsed:(ds.used??null)):(serverAccount?.deviceUsed??serverAccount?.used??null),
+      deviceSinceMs:hasDs && Number.isSafeInteger(ds.deviceSince) && ds.deviceSince>0?ds.deviceSince*1000:(Number.isSafeInteger(serverAccount?.deviceSince)&&serverAccount.deviceSince>0?serverAccount.deviceSince*1000:null),
       quota:developerVerified?null:(hasDs?(ds.quota??null):(serverAccount?.quota??null)),
       reserved:serverAccount?.pending??null,
       accountRole:developerVerified?'developer':(legacyDeveloper?'licensed':sourceRole||null),
@@ -796,14 +799,34 @@ function proxyConnector({
   }
 
   async function journalSession(){
-    const {portalCookie}=await loadVault();
-    if(!portalCookie || !isAllowedOrigin(origin))return null;
-    const get=async(path)=>{
-      const res=await fetcher(new URL(path,origin),{headers:{Cookie:portalCookie},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000)});
+    if(!isAllowedOrigin(origin))return null;
+    let {portalCookie}=await loadVault();
+    if(!portalCookie){
+      const h=await probeHealth();
+      if(h?.ok){
+        await syncDeviceEntitlement({currentMode:h.mode,force:true}).catch(()=>null);
+        portalCookie=(await loadVault()).portalCookie;
+      }
+    }
+    if(!portalCookie)return null;
+    let activeCookie=portalCookie;
+    const get=async(path,allowRefresh=true)=>{
+      const res=await fetcher(new URL(path,origin),{headers:{Cookie:activeCookie},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000)});
       if(res.status===401 || res.status===403){
         accountCache={at:0,data:null};
         deviceStatusCache={at:0,data:null,syncedLicenseId:deviceStatusCache.syncedLicenseId};
         await saveVault({portalCookie:null}).catch(()=>{});
+        if(allowRefresh){
+          const h=await probeHealth();
+          if(h?.ok){
+            await syncDeviceEntitlement({currentMode:h.mode,force:true}).catch(()=>null);
+            const refreshed=(await loadVault()).portalCookie;
+            if(refreshed && refreshed!==activeCookie){
+              activeCookie=refreshed;
+              return get(path,false);
+            }
+          }
+        }
       }
       if(!res.ok)throw Error('Không đọc được nhật ký Dashboard (HTTP '+res.status+').');
       return res.json();
@@ -812,10 +835,11 @@ function proxyConnector({
     try{member=await get('/api/me');}catch{return null;}
     if(!member?.account?.id)return null;
     const source=member.sources?.[0]?.id || 'cloud';
+    const scopeKey=member.deviceWallet?.deviceCode || member.account.deviceCode || member.account.id;
     return {
-      source,scope:JSON.stringify([member.account.id,source]),
+      source,scope:JSON.stringify([scopeKey,source.startsWith('share-')?'share':source]),
       overview:params=>get('/api/overview?'+params),
-      response:id=>get('/api/journal/response?'+new URLSearchParams({source,request:id}))
+      response:(id,rowSource)=>get('/api/journal/response?'+new URLSearchParams({source:rowSource||source,request:id}))
     };
   }
 

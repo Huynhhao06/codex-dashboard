@@ -61,7 +61,7 @@ function journalStore(file) {
 function portalRow(row) {
   return {
     id: String(row.request), at: new Date(row.time * 1000).toISOString(), result: row.result,
-    source: 'portal', http: row.http ?? null, duration: row.duration ?? null,
+    source: 'portal', portalSource: row.source || null, http: row.http ?? null, duration: row.duration ?? null,
     model: row.metadata?.model || null, estimated: Boolean(row.estimated),
     hasPreview: Boolean(row.metadata?.hasPreview),
     usage: {

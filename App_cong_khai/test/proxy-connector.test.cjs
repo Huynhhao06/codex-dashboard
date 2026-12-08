@@ -178,7 +178,7 @@ test('server ledger distinguishes unlimited, finite balance, zero and unavailabl
 
 test('device status sync defaults to free (0 token) and auto-activates Proxy X100 when granted developer or token pack',async t=>{
  const root=await fs.mkdtemp(path.join(os.tmpdir(),'device-status-sync-'));
- t.after(()=>fs.rm(root,{recursive:true,force:true}));
+ t.after(()=>fs.rm(root,{recursive:true,force:true,maxRetries:5,retryDelay:50}));
  const homeDir=path.join(root,'home');
  const stateDir=path.join(root,'userdata');
  await fs.mkdir(path.join(homeDir,'.codex'),{recursive:true});
@@ -305,4 +305,59 @@ test('journalSession gracefully clears stale 401/403 portalCookie and returns nu
  assert.equal(session,null);
  const savedRaw=(await fs.readFile(path.join(stateDir,'proxy-vault.enc'),'utf8')).slice(4);
  assert.equal(JSON.parse(savedRaw).portalCookie,null);
+});
+
+test('inspect and journalSession use unified deviceWallet multi-pack balance and auto-recover portalCookie on reinstall/rollover',async t=>{
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'unified-wallet-test-'));
+ t.after(()=>fs.rm(root,{recursive:true,force:true,maxRetries:5,retryDelay:50}));
+ const stateDir=path.join(root,'userdata');
+ await fs.mkdir(stateDir,{recursive:true});
+ const deviceCode='TB-A616D34C21A7DFB1E651C077';
+ let previewUrl='';
+ const client=proxyConnector({
+  origin:'https://codex.huynhhao.site',
+  stateDir,
+  homeDir:path.join(root,'home'),
+  storage:mockStorage(),
+  port:18799,
+  fetcher:async(u,opts={})=>{
+   const url=String(u);
+   if(url.endsWith('/health'))return jsonRes(200,{ok:true,service:'bug-codex',mode:'proxy',linked:true,deviceCode});
+   if(url.endsWith('/local/identity'))return jsonRes(200,{ok:true,deviceCode,hardware:'a'.repeat(64),pub:'04'+'b'.repeat(128),nonce:'c'.repeat(64),signature:'d'.repeat(128)});
+   if(url.endsWith('/local/sync-session'))return jsonRes(200,{ok:true});
+   if(url.endsWith('/api/device/status')){
+    return new Response(JSON.stringify({
+     ok:true,registered:true,licenseId:'credit-order-861369480',deviceCode,role:'licensed',state:'active',
+     unlimited:false,available:5633910727,quota:6000000000,used:366089273,deviceUsed:368795793,deviceSince:1796559798,
+     deviceToken:'dg_'+'e'.repeat(64),
+    }),{status:200,headers:{'content-type':'application/json','set-cookie':'__Host-portal=fresh_device_cookie; Path=/; Secure; HttpOnly'}});
+   }
+   if(url.endsWith('/api/me')){
+    assert.equal(opts.headers?.Cookie,'__Host-portal=fresh_device_cookie');
+    return jsonRes(200,{
+     role:'member',deviceVerified:true,
+     account:{id:'credit-order-861369480',role:'licensed',state:'active',deviceCode,available:971340846,quota:1000000000,used:28659154},
+     deviceWallet:{deviceCode,role:'licensed',state:'active',unlimited:false,available:5633910727,quota:6000000000,used:366089273,deviceUsed:368795793,deviceSince:1796559798},
+     sources:[{id:'share-activepack1'}],
+    });
+   }
+   if(url.includes('/api/journal/response?')){
+    previewUrl=url;
+    return jsonRes(200,{status:'available',content:'ok'});
+   }
+   return jsonRes(404,{});
+  },
+ });
+
+ // Even with an initially empty vault (right after reinstall), journalSession auto-syncs device status & fetches unified scope!
+ const session=await client.journalSession();
+ assert.ok(session);
+ assert.equal(session.scope,JSON.stringify([deviceCode,'share']));
+ await session.response('0966f998342e357f5d61567f','share-olderpack2');
+ assert.match(previewUrl,/source=share-olderpack2/);
+
+ const snap=await client.inspect();
+ assert.equal(snap.accountRole,'licensed');
+ assert.equal(snap.balance,5633910727);
+ assert.equal(snap.deviceUsed,368795793);
 });
