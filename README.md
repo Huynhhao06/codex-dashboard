@@ -23,4 +23,4 @@ npm test
 npm start
 ```
 
-Ngoài ra thì website https://codex/huynhhao.site bán token giá rẻ nhất thế giới, 36.000.000vnđ = 1B token
+Ngoài ra thì website https://codex.huynhhao.site bán token giá rẻ nhất thế giới, 36.000.000vnđ = 1B token
