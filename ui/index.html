@@ -1,0 +1,62 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'self';script-src 'self';font-src 'self';img-src 'self';connect-src 'none';base-uri 'none';form-action 'none'"><title>Quản lí token Codex</title><link rel="preload" href="assets/Manrope-Vietnamese.ttf" as="font" type="font/ttf"><link rel="stylesheet" href="assets/style.css"><link rel="stylesheet" href="assets/dashboard-style.css"><link rel="stylesheet" href="assets/classic-theme.css"><link rel="stylesheet" href="assets/classic-portal.css"><link rel="stylesheet" href="desktop.css"><script src="request-details.js" defer></script><script src="notifications.js" defer></script><script src="desktop.js" defer></script><script src="admin.js" defer></script><script src="pickers.js" defer></script><script src="rail.js" defer></script></head><body class="desk-page">
+<main id="desk" class="proxy-layout" data-overview><h1 class="sr" id="heading">Quản lí token Codex</h1>
+<header class="proxy-topbar"><button type="button" id="nav-toggle" aria-controls="tabs" aria-expanded="false"><span class="sr">Chuyển mục, </span><span id="nav-current">Tổng quan</span></button><nav class="proxy-nav" aria-label="Chức năng" id="tabs"></nav><div class="proxy-status"><span class="proxy-connection-dot" id="status-dot"></span><span id="role-badge" class="account-current-plan" data-role="trial">Dùng Thử</span></div></header>
+<div class="proxy-content">
+<div data-panel="overview" id="overview" class="proxy-hero">
+<div class="proxy-runtime"><div class="proxy-identity"><div><strong id="account-greeting">Xin chào</strong><p id="account-source">Đang tải hồ sơ Codex…</p><span id="codex-plan" hidden></span></div></div>
+<div class="proxy-quota-card"><div class="proxy-limits"><div class="proxy-limit"><label for="limit-five">Giới hạn 5 giờ</label><output id="out-five">Đang tải…</output><meter id="limit-five" min="0" max="100"></meter></div>
+<div class="proxy-limit"><label for="limit-week">Giới hạn 1 tuần</label><output id="out-week">Đang tải…</output><meter id="limit-week" min="0" max="100"></meter></div></div>
+<div class="proxy-usage"><h2>Tổng token đã sử dụng</h2><output id="total-tokens" title="Đang tải nhật ký trên máy…">…</output></div></div></div></div>
+<div class="overview-report" id="overview-report" data-panel="overview">
+<figure class="journal-wave" id="request-wave">
+ <figcaption><strong>Yêu cầu theo thời gian</strong>
+  <div class="journal-legend" aria-label="Chú thích biểu đồ"><span>Thành công</span><span>Lỗi</span></div>
+  <div id="modes" class="journal-period" role="group" aria-label="Khoảng thời gian">
+   <button data-mode="now" aria-pressed="true">Hiện tại</button><button data-mode="hour" aria-pressed="false">Theo giờ</button><button data-mode="day" aria-pressed="false">Theo ngày</button>
+  </div>
+ </figcaption>
+ <div class="journal-chart-frame"><div class="journal-chart-toolbar">
+  <div class="journal-window" id="date-pick" hidden><label id="day-field">Ngày <input id="chart-day" type="date"></label><div id="hour-field"><label>Từ <input id="chart-start" type="datetime-local" required></label><label>Đến <input id="chart-end" type="datetime-local" required></label></div></div>
+ </div><div class="journal-chart-content"><div class="journal-plot">
+  <p class="journal-chart-empty" id="plot-empty" hidden>Chưa có dữ liệu yêu cầu trong khoảng này.</p>
+  <canvas tabindex="0" id="activity-chart" role="img" aria-describedby="chart-help chart-keyboard-help"></canvas><output id="chart-tip" class="journal-tooltip" hidden></output>
+ </div><div class="journal-axis"><span id="from"></span><span id="middle"></span><span id="until"></span></div><div class="journal-clock"><time id="clock"></time><small>UTC+7</small></div></div></div>
+ <p id="chart-keyboard-help" class="sr">Dùng phím trái phải để chọn thời điểm, Enter để xem nhật ký, Escape để bỏ chọn.</p><p id="chart-help" class="sr">Đang đọc nhật ký Codex trên máy…</p>
+</figure><section><div class="proxy-token-card"><table class="proxy-token-grid"><caption class="sr">Số token đã ghi nhận trong khoảng đã chọn và cho yêu cầu mới nhất.</caption><thead><tr><th>Token</th><th>Đầu vào</th><th>Đầu ra</th><th>Suy luận</th><th>Tổng</th></tr></thead><tbody><tr id="used-tokens"><th scope="row" title="Tổng token đã ghi nhận trong khoảng biểu đồ">Đã sử dụng</th><td title="Đang tải…">…</td><td title="Đang tải…">…</td><td title="Đang tải…">…</td><td title="Đang tải…">…</td></tr><tr id="actual-tokens"><th scope="row" title="Yêu cầu gần nhất trong khoảng biểu đồ">Thực tế</th><td title="Đang tải…">…</td><td title="Đang tải…">…</td><td title="Đang tải…">…</td><td title="Đang tải…">…</td></tr></tbody></table>
+<dl class="proxy-request-stats runtime-facts"><div><dt>Mô hình</dt><dd id="model">…</dd></div><div><dt>Mức suy luận</dt><dd id="effort">…</dd></div><div><dt>Tốc độ</dt><dd id="speed">—</dd></div></dl></div></section></div>
+<section data-panel="journal" class="history" aria-label="Nhật ký" hidden>
+<div id="journal-tools" class="journal-tools"><div id="journal-filter" class="journal-controls" role="group" aria-label="Lọc kết quả">
+<button data-result="all" aria-pressed="true">Tất cả <span class="journal-filter-count">0</span></button><button data-result="success" aria-pressed="false">Thành công <span class="journal-filter-count">0</span></button><button data-result="error" aria-pressed="false">Lỗi <span class="journal-filter-count">0</span></button></div>
+<div class="journal-table-tools"><input id="journal-search" type="search" placeholder="Tìm theo mã yêu cầu…" aria-label="Tìm trong nhật ký"><details class="journal-columns"><summary>Cột</summary><div id="visible-columns" class="journal-column-options"></div></details><details class="journal-export"><summary>Xuất tệp</summary><div class="journal-export-menu"><button id="export" type="button" data-action="neutral">Xuất JSON</button></div></details></div></div>
+<div id="usage" class="history-scroll" tabindex="0" aria-label="Nhật ký yêu cầu"><p>Đang tải nhật ký trên máy…</p></div><div class="journal-actions"><output id="log-count" role="status">Đang tải…</output><span id="point-selection" class="journal-point-selection" hidden></span><button id="clear-point" class="journal-clear-selection" type="button" data-action="neutral" hidden>Bỏ chọn</button><button id="clean-logs" data-action="neutral" title="Dọn các yêu cầu khớp bộ lọc và khoảng thời gian">Dọn nhật ký</button><button id="delete-logs" data-action="danger" hidden>Xóa đã chọn</button><div class="journal-pagination" id="journal-pages" hidden><button id="log-prev" data-action="neutral">Trước</button><span id="journal-page"></span><button id="log-next" data-action="neutral">Sau</button></div></div></section>
+<section data-panel="users" class="card admin-panel" hidden><div class="admin-title"><h2>Quản lý người dùng</h2></div><div class="admin-ledger"><form id="admin-search" class="admin-toolbar"><label for="admin-query">Tìm tài khoản</label><input id="admin-query" maxlength="100" type="search" placeholder="Mã tài khoản hoặc thiết bị"><button>Tìm</button></form><div id="admin-rows" class="history-scroll"><p>Đang tải danh sách tài khoản…</p></div><div class="admin-pages"><output id="admin-page"></output><div><button id="admin-prev">Trang trước</button><button id="admin-next">Trang sau</button></div></div></div></section>
+<dialog id="account-dialog" aria-labelledby="account-dialog-title"><form method="dialog" class="admin-dialog-head"><h2 id="account-dialog-title">Quản lý tài khoản</h2><button aria-label="Đóng">×</button></form><p id="admin-id"></p><dl id="admin-facts" class="account-facts"></dl><form id="add-tokens" class="admin-plan-edit"><label for="credit-amount">Token cộng thêm<input id="credit-amount" type="number" min="1" step="1" required></label><button>Cộng token</button></form><details><summary>Khóa tài khoản</summary><form id="ban-user"><label for="ban-reason">Lý do<input id="ban-reason" required minlength="6" maxlength="256"></label><button>Khóa tài khoản</button></form></details></dialog>
+<section data-panel="support" class="proxy-account" hidden><div class="account-heading"><h2>Hỗ trợ</h2></div><div class="support-actions"><button id="support-group" data-action="primary">Tham gia nhóm</button><button id="support-developer" data-action="neutral">Liên hệ nhà phát triển</button></div></section>
+<section data-panel="settings" class="proxy-account" hidden><div class="account-heading"><h2>Cài đặt</h2></div><div id="private-settings"><h2>Tài khoản</h2><dl id="device-facts" class="account-facts"></dl></div>
+<div id="purchase-area"><button id="buy-tokens" data-action="primary">Mua token</button><button id="wallet-login" hidden data-action="neutral">Liên kết tài khoản</button><button id="copy-device" hidden data-action="neutral">Chép mã thiết bị</button></div><output id="wallet-login-status" role="status"></output>
+<section class="release-notes" aria-labelledby="release-heading"><h3 id="release-heading">Phiên bản hiện tại <span id="current-version">…</span></h3><div id="release-message"></div></section><section class="uninstall-section" aria-labelledby="uninstall-heading"><h3 id="uninstall-heading">Gỡ ứng dụng</h3><button id="uninstall-app" type="button" data-action="danger">Gỡ ứng dụng…</button></section></section></div></main><dialog id="log-drawer" aria-labelledby="log-title"><header><h2 id="log-title">Chi tiết yêu cầu</h2><form method="dialog"><button aria-label="Đóng chi tiết" data-action="neutral">Đóng</button></form></header><div id="journal-details" class="drawer-scroll" tabindex="0"><dl id="log-facts" class="account-facts"></dl></div></dialog><div id="row-menu" role="menu" aria-label="Thao tác nhật ký" hidden><button type="button" role="menuitem" data-command="detail">Xem chi tiết</button><button type="button" role="menuitem" data-command="copy">Chép mã yêu cầu</button><button type="button" role="menuitem" data-command="select">Chọn / bỏ chọn</button><button type="button" role="menuitem" data-command="delete">Xóa khỏi nhật ký</button></div><div id="notices" class="notice-stack" role="region" aria-label="Thông báo"></div><dialog id="uninstall-confirm" role="alertdialog" aria-labelledby="uninstall-title" aria-describedby="uninstall-question">
+  <header class="app-dialog-heading">
+    <img src="../assets/app-icon.png" width="44" height="44" alt="">
+    <div>
+      <h2 id="uninstall-title">Bạn chắc chắn muốn xoá phần mềm Quản lí token Codex?</h2>
+      <p id="uninstall-question">Bạn đồng tính chứ ?</p>
+    </div>
+  </header>
+  <form method="dialog" class="dialog-actions">
+    <button value="cancel" data-action="neutral" autofocus>Huỷ</button>
+    <button value="remove" data-action="danger">Tôi đồng tính</button>
+  </form>
+</dialog><dialog id="required-update" role="alertdialog" aria-labelledby="required-update-title" aria-describedby="required-update-message required-update-question">
+  <header class="app-dialog-heading">
+    <img src="../assets/app-icon.png" width="44" height="44" alt="">
+    <div>
+      <h2 id="required-update-title">Cập nhật phần mềm</h2>
+      <p id="required-update-message" role="status"></p>
+      <p id="required-update-question">Bạn đồng tính chứ ?</p>
+    </div>
+  </header>
+  <div class="dialog-actions">
+    <button id="update-cancel" type="button" data-action="neutral" autofocus>Huỷ</button>
+    <button id="update-agree" type="button" data-action="primary" disabled>Tôi đồng tính</button>
+  </div>
+</dialog></body></html>

@@ -1,0 +1,17 @@
+{
+  "name": "codex-device-dashboard",
+  "productName": "Quản lí token Codex",
+  "version": "0.3.3",
+  "private": true,
+  "description": "Dashboard thiết bị và hạn mức Codex",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "build": "node build.mjs",
+    "test": "node --test test/*.test.cjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "electron": "45.6.1"
+  }
+}
