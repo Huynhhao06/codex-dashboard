@@ -17,7 +17,7 @@ Chúng tôi biết tiêu đề này nghe giống kiểu cho mượn card đồ h
 <img src="docs/images/posters/02-mat-khau.png" alt="Ứng dụng không yêu cầu mật khẩu OpenAI. Phiên đăng nhập ở trên máy bạn." width="720">
 
 **Có phải đưa mật khẩu ChatGPT cho chúng tôi không?**  
-Không. Ứng dụng không hỏi mật khẩu OpenAI, cũng không gửi tệp `~/.codex/auth.json` về máy chủ của chúng tôi. Phiên đăng nhập vẫn nằm trên máy để Codex kết nối với OpenAI. Chúng tôi “khôngggg” có nhu cầu thu thập mật khẩu hay phiên đăng nhập, giữ đống khóa của phần mềm đã đủ đau đầu bme rồi, không nhận giữ hộ thêm mật khẩu của khách.
+Không. Ứng dụng không hỏi mật khẩu OpenAI, cũng không gửi tệp `~/.codex/auth.json` về máy chủ của chúng tôi. Phiên đăng nhập vẫn nằm trên máy để Codex kết nối với OpenAI. Chúng tôi “khôngggg” có nhu cầu thu thập mật khẩu hay phiên đăng nhập.
 
 ## Tự chạy thử
 
