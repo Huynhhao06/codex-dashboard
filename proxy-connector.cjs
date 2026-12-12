@@ -174,7 +174,7 @@ async function restoreSingleDirectCodexConfig(codexRoot){
   const cur=await fs.readFile(cfg,'utf8');
   const cleaned=cur
     .replace(/^[ \t]*(?:model_provider|openai_base_url|chatgpt_base_url)[ \t]*=.*\r?\n?/gm,'')
-    .replace(/^[ \t]*\[model_providers\.["']?(?:huynhhao-server|local-proxy|bug-codex)["']?\][ \t]*(?:#.*)?(?:\r?\n[\s\S]*?)?(?=^[ \t]*\[[A-Za-z0-9_."'-]+\]|(?![\s\S]))/gm,'')
+    .replace(/^[ \t]*\[model_providers\.["']?(?:huynhhao-server|local-proxy|bug-codex)["']?\][ \t]*(?:#.*)?(?:\r?\n[\s\S]*?)?(?=^[ \t]*\[(?![ \t]*\[)|(?![\s\S]))/gm,'')
     .trim();
   await atomicWrite(cfg,cleaned?cleaned+'\n':'',0o600);
 }
