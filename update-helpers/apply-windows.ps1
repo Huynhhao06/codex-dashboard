@@ -9,7 +9,7 @@ param(
  [string]$ExeName=$env:CODEX_UPDATE_ExeName
 )
 $ErrorActionPreference='Stop'
-[Console]::OutputEncoding=[Text.Encoding]::UTF8
+try { [Console]::OutputEncoding=[Text.Encoding]::UTF8 } catch {}
 if (!$ParentPid -and $env:CODEX_UPDATE_ParentPid) { $ParentPid=[int]$env:CODEX_UPDATE_ParentPid }
 if (!$PSBoundParameters.ContainsKey('Restart') -and $env:CODEX_UPDATE_Restart) { $Restart=[int]$env:CODEX_UPDATE_Restart }
 Set-Location -LiteralPath ([IO.Path]::GetTempPath())

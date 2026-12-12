@@ -13,7 +13,9 @@ test('restores original routing while preserving later model/project changes; un
  const changed=restoreText(active.replace('gpt-5','gpt-new')+'\n[projects."/new"]\ntrust_level="trusted"\n',original);
  assert.match(changed,/gpt-new/);assert.match(changed,/projects\."\/new"/);assert.doesNotMatch(changed,/huynhhao-server|bug-codex|127\.0\.0\.1/);
  assert.equal(restoreText(original,active),original);
- assert.throws(()=>restoreText(active,active),/vẫn trỏ/);
+ const strippedFromTaintedBackup=restoreText(active,active);
+ assert.doesNotMatch(strippedFromTaintedBackup,/huynhhao-server|bug-codex|127\.0\.0\.1/);
+ assert.match(strippedFromTaintedBackup,/model = "gpt-5"/);
 });
 test('offline config restore preserves Codex auth/history and rejects symlink targets before mutation',async t=>{
  const home=await fixture(t),dir=path.join(home,'.codex');await fs.writeFile(path.join(dir,'config.toml'),active);await fs.writeFile(path.join(dir,'config.toml.huynhhao-server.bak'),original);await fs.writeFile(path.join(dir,'auth.json'),'account-preserved');
@@ -69,7 +71,6 @@ test('Windows preflight validates resources/app.asar via original-fs even when E
 
  const vm=require('node:vm');
  const src=await fs.readFile(path.join(__dirname,'../uninstall.cjs'),'utf8');
- // Simulate Electron: node:fs/promises treats .asar as a directory, while original-fs sees the real file
  const electronPatchedFs={
   ...fs,
   lstat:async p=>{
@@ -160,4 +161,32 @@ test('Windows Side-by-Side uninstaller targets root install directory and regist
  const iconArg=regCalls.find(a=>a.includes('DisplayIcon'));
  assert.equal(installLocArg[installLocArg.indexOf('/d')+1],installRoot);
  assert.equal(iconArg[iconArg.indexOf('/d')+1],stubExe);
+});
+
+test('Windows uninstaller tolerates case-divergent APPDATA and never invokes Console.OutputEncoding in headless PowerShell helpers',async t=>{
+ const home=await fixture(t);
+ const appData=path.join(home,'AppData','Roaming');
+ const userData=path.join(appData,'Codex Dashboard');
+ const installRoot=path.join(home,'Apps','CodexDashboard');
+ const verDir=path.join(installRoot,'app-0.3.4');
+ await fs.mkdir(path.join(verDir,'resources'),{recursive:true});
+ await fs.mkdir(userData,{recursive:true});
+ await fs.writeFile(path.join(verDir,'Quản lí token Codex.exe'),'exe');
+ await fs.writeFile(path.join(verDir,'resources','app.asar'),'asar');
+ const u=appUninstaller({
+  platform:'win32',
+  home,
+  appData:appData.toUpperCase(),
+  userData,
+  resourcesPath:path.join(verDir,'resources'),
+  executablePath:path.join(verDir,'Quản lí token Codex.exe'),
+  exec:async()=>({stdout:''}),
+ });
+ const plan=await u.prepare();
+ try{
+  const stopSrc=await fs.readFile(path.join(__dirname,'../uninstall-helpers/stop-windows.ps1'),'utf8');
+  const remSrc=await fs.readFile(plan.helper,'utf8');
+  assert.doesNotMatch(stopSrc,/\[Console\]::OutputEncoding/);
+  assert.doesNotMatch(remSrc,/\[Console\]::OutputEncoding/);
+ }finally{await fs.rm(plan.dir,{recursive:true,force:true});}
 });

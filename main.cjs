@@ -10,6 +10,7 @@ const fs=require('node:fs/promises');
 const {readProfile}=require('./codex-profile.cjs');
 const {registerRequestDetails}=require('./request-detail-ipc.cjs');
 const page=join(__dirname,'ui','index.html'),pageURL=pathToFileURL(page).href;
+const isSamePageUrl=u=>{const clean=String(u||'').split('#')[0];return process.platform==='win32'?clean.toLowerCase()===pageURL.toLowerCase():clean===pageURL;};
 const {walletClient}=require('./wallet.cjs');
 const {proxyConnector}=require('./proxy-connector.cjs');
 const {updateClient,compare}=require('./updates.cjs');
@@ -65,7 +66,7 @@ function confirmUninstallInApp(owner){
     return;
    }
    contents.once('did-start-loading',cancel);
-   if(currentUrl!==pageURL)return cancel();
+   if(!isSamePageUrl(currentUrl))return cancel();
    contents.executeJavaScript('window.confirmAppRemoval()').then(finish,cancel);
   };
   if(contents.isLoadingMainFrame()||!contents.getURL())contents.once('did-finish-load',show);
@@ -84,14 +85,14 @@ async function requestUninstall(){
   await uninstaller.preflight();await proxy.prepareUninstall();
   const plan=await uninstaller.prepare();await uninstaller.launch(plan);
   quitAllowed=true;logWorker?.terminate();journalMasks?.close?.();
-  setTimeout(()=>app.exit?.(0),2500).unref?.();
+  setTimeout(()=>app.exit?.(0),600).unref?.();
   app.quit();return {started:true};
  }catch(e){uninstalling=false;proxy.cancelUninstall();if(window&&!window.isDestroyed())window.webContents.send('uninstall-error',e.message||'Chưa gỡ được ứng dụng.');return {error:true};}
 }
 const history=[];
 function bind(name,handler,argCount=0){
   ipcMain.handle(name,(event,...args)=>{
-    if(args.length!==argCount || event.sender!==window?.webContents || event.senderFrame!==event.sender.mainFrame || event.senderFrame.url.split('#')[0]!==pageURL)throw Error('Nguồn yêu cầu không hợp lệ.');
+    if(args.length!==argCount || event.sender!==window?.webContents || event.senderFrame!==event.sender.mainFrame || !isSamePageUrl(event.senderFrame.url))throw Error('Nguồn yêu cầu không hợp lệ.');
     return handler(...args);
   });
 }
@@ -236,16 +237,17 @@ if(handoffToNewerSideBySideIfPresent()){app.quit();}else if(!app.requestSingleIn
       notifyUpdate();
     },
     onReady:async()=>{
-      // Silent Side-by-Side model: never interrupt user work or drop active HuynhHao Server connections.
       notifyUpdate();
     }
   });
   uninstaller=appUninstaller({resourcesPath:process.resourcesPath,executablePath:app.getPath('exe'),userData:app.getPath('userData'),packaged:app.isPackaged});
-  const bgStartup=Promise.all([
-    uninstaller.register().catch(()=>{}),
-    registerTrashMonitor({resourcesPath:process.resourcesPath,userData:app.getPath('userData'),packaged:app.isPackaged}).catch(error=>{console.error('Trash monitor:',error.message);}),
-  ]);
-  await Promise.race([bgStartup,new Promise(r=>setTimeout(r,1500).unref?.())]);
+  if(!process.argv.includes('--uninstall')){
+   const bgStartup=Promise.all([
+     uninstaller.register().catch(()=>{}),
+     registerTrashMonitor({resourcesPath:process.resourcesPath,userData:app.getPath('userData'),packaged:app.isPackaged}).catch(error=>{console.error('Trash monitor:',error.message);}),
+   ]);
+   await Promise.race([bgStartup,new Promise(r=>setTimeout(r,1500).unref?.())]);
+  }
   bind('uninstall',requestUninstall);
   bind('support',target=>{const urls={group:'https://zalo.me/g/zshjzh025',developer:'https://zalo.me/0862356353'};if(!Object.hasOwn(urls,target))throw Error('Liên kết không hợp lệ.');return shell.openExternal(urls[target]);},1);
   bind('quitForUpdate',async()=>{
@@ -394,7 +396,10 @@ if(handoffToNewerSideBySideIfPresent()){app.quit();}else if(!app.requestSingleIn
     if(args.includes('--uninstall'))void requestUninstall();
     else if(window && !window.isDestroyed()){if(window.isMinimized?.())window.restore();window.show();window.focus();}
   });
-  if(process.argv.includes('--uninstall'))window.webContents.once('did-finish-load',()=>requestUninstall());
+  if(process.argv.includes('--uninstall'))window.webContents.once('did-finish-load',async()=>{
+   const res=await requestUninstall();
+   if(res?.cancelled){quitAllowed=true;app.quit();}
+  });
   app.on('activate',()=>{if(!BrowserWindow.getAllWindows().length)openWindow();});
 });
 app.on('window-all-closed',()=>{if(process.platform!=='darwin')app.quit();});

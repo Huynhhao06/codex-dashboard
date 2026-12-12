@@ -1,7 +1,7 @@
 {
-  "version": "0.3.3",
+  "version": "0.3.4",
   "message": [
-    "Đồng bộ hai chiều hạn mức 5 giờ / 1 tuần và tài khoản ChatGPT (hỗ trợ cả bản cài Microsoft Store và chế độ không cần CLI rời), cập nhật tức thì số dư token trên ứng dụng.",
-    "Nâng cấp lên thuật toán Max Intelligence mới: mở khóa suy luận Ultra, giữ nguyên độ nét ảnh Retina gốc và toàn bộ lịch sử ngữ cảnh dài."
+    "Sửa triệt để lỗi gỡ cài đặt trên Windows & macOS: dọn sạch tiến trình ngầm HuynhHao Server, biểu tượng Desktop/Start Menu, khóa Registry và tự động hoàn nguyên config.toml an toàn kể cả khi bản sao lưu cũ bị lỗi.",
+    "Đồng bộ hai chiều hạn mức 5 giờ / 1 tuần và mở khóa danh mục mô hình mới nhất trên ứng dụng."
   ]
 }
