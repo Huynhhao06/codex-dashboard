@@ -1,7 +1,7 @@
 {
-  "version": "0.3.5",
+  "version": "0.3.6",
   "message": [
-    "Chuẩn hóa bộ cài Windows NSIS Unicode chính thức, bật đầy đủ High-Entropy ASLR (.reloc) cho trình khởi chạy PE32+, gỡ bỏ gọi PowerShell Bypass khi cài/gỡ và tích hợp dây chuyền ký số Microsoft Authenticode để triệt tiêu cảnh báo nhầm của trình diệt virus.",
-    "Sửa triệt để luồng gỡ cài đặt trên Windows & macOS, đồng bộ 1:1 giữa máy chủ OTA và GitHub Releases."
+    "Khắc phục lỗi tràn bảng Section Header PE32+ làm hỏng điểm khởi chạy (LauncherEntry) khiến bản cài đặt Windows 0.3.5 cài xong nhưng không mở được ứng dụng.",
+    "Chuẩn hóa bộ cài Windows NSIS Unicode chính thức, High-Entropy ASLR (.reloc), gỡ cài đặt an toàn và đồng bộ 1:1 giữa máy chủ OTA và GitHub Releases."
   ]
 }

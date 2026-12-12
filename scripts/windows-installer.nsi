@@ -2,7 +2,7 @@ Unicode True
 SetCompressor zlib
 
 !ifndef APP_VERSION
-  !define APP_VERSION "0.3.5"
+  !define APP_VERSION "0.3.6"
 !endif
 !ifndef PAYLOAD_DIR
   !error "PAYLOAD_DIR is required"
@@ -47,13 +47,17 @@ VIAddVersionKey "OriginalFilename" "Codex-Dashboard-windows-x64.exe"
 
 Section "Install"
   SetShellVarContext current
-  nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /F /IM "${PRODUCT_NAME}.exe"'
+  nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /F /T /IM "${PRODUCT_NAME}.exe"'
   Pop $0
   Pop $1
-  Sleep 250
+  nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /F /IM "chrome_crashpad_handler.exe"'
+  Pop $0
+  Pop $1
+  Sleep 300
 
   SetOutPath "$INSTDIR"
-  File /r "${PAYLOAD_DIR}\*.*"
+  File /r "${PAYLOAD_DIR}/*"
+  SetOutPath "$INSTDIR"
 
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 
@@ -70,14 +74,18 @@ Section "Install"
   WriteRegDWORD HKCU "${UNINSTALL_REG_KEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINSTALL_REG_KEY}" "NoRepair" 1
 
-  Exec '"$INSTDIR\${PRODUCT_NAME}.exe"'
+  IfSilent +2 0
+    Exec '"$INSTDIR\${PRODUCT_NAME}.exe"'
 SectionEnd
 
 Section "Uninstall"
   SetShellVarContext current
   Sleep 650
 
-  nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /F /IM "${PRODUCT_NAME}.exe"'
+  nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /F /T /IM "${PRODUCT_NAME}.exe"'
+  Pop $0
+  Pop $1
+  nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /F /IM "chrome_crashpad_handler.exe"'
   Pop $0
   Pop $1
   nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /F /IM "node-v22.23.5-x64.exe"'

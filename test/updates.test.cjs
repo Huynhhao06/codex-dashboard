@@ -254,6 +254,31 @@ test('Native Win32 x64 Stub Launcher builds cleanly into a valid GUI PE32+ binar
  assert.equal(buf.readUInt16LE(peOff+24),0x020b,'Magic must be PE32+');
  assert.equal(buf.readUInt16LE(peOff+24+68),2,'Subsystem must be WINDOWS_GUI (no console flash)');
  assert.equal(buf.readUInt16LE(peOff+24+70),0x8160,'DllCharacteristics must enable HIGH_ENTROPY_VA + DYNAMIC_BASE + NX_COMPAT');
+ const numSec=buf.readUInt16LE(peOff+6);
+ const optSize=buf.readUInt16LE(peOff+20);
+ const optOff=peOff+24;
+ const entryRva=buf.readUInt32LE(optOff+16);
+ const sizeOfHeaders=buf.readUInt32LE(optOff+60);
+ const secTableOff=optOff+optSize;
+ assert.ok(numSec>=5,'PE32+ stub must include .text, .rdata, .idata, .reloc, and .rsrc');
+ assert.ok(secTableOff+numSec*40<=sizeOfHeaders,'Section headers must never overflow SizeOfHeaders into .text');
+ let textSec=null;
+ for(let i=0;i<numSec;i++){
+  const off=secTableOff+i*40;
+  const name=buf.subarray(off,off+8).toString('ascii').replace(/\0+$/,'');
+  const vsize=buf.readUInt32LE(off+8);
+  const rva=buf.readUInt32LE(off+12);
+  const rsize=buf.readUInt32LE(off+16);
+  const fptr=buf.readUInt32LE(off+20);
+  if(rsize>0)assert.ok(fptr>=sizeOfHeaders,`Section ${name} raw data must not overlap PE headers`);
+  if(name==='.text')textSec={vsize,rva,rsize,fptr};
+ }
+ assert.ok(textSec,'Missing .text section');
+ const entryOff=textSec.fptr+(entryRva-textSec.rva);
+ assert.notEqual(buf.readUInt16LE(entryOff),0,'LauncherEntry prologue must not be overwritten with zeroes');
+ const disasm=execFileSync('/Library/Developer/CommandLineTools/usr/bin/llvm-objdump',['-d',outExe],{encoding:'utf8'});
+ const firstInstrLine=disasm.split('\n').find(l=>/^\s*140001000:\s+/.test(l));
+ assert.ok(firstInstrLine && !/addb\s+%al,\s*\(%rax\)/.test(firstInstrLine),`Corrupted entrypoint instruction: ${firstInstrLine}`);
  const dump=execFileSync('/Library/Developer/CommandLineTools/usr/bin/llvm-objdump',['-p',outExe],{encoding:'utf8'});
  assert.match(dump,/HIGH_ENTROPY_VA/);
  assert.match(dump,/DYNAMIC_BASE/);

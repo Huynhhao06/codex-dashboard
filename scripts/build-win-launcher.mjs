@@ -10,6 +10,7 @@ const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = dirname(SCRIPT_DIR);
 
 const IMPORT_DLL_MAP = {
+
   GetProcessHeap: 'KERNEL32.dll',
   HeapAlloc: 'KERNEL32.dll',
   HeapFree: 'KERNEL32.dll',
@@ -40,6 +41,7 @@ const IMPORT_DLL_MAP = {
   MultiByteToWideChar: 'KERNEL32.dll',
   CreateProcessW: 'KERNEL32.dll',
   ExitProcess: 'KERNEL32.dll',
+
   MessageBoxW: 'USER32.dll',
   RegisterClassExW: 'USER32.dll',
   DefWindowProcW: 'USER32.dll',
@@ -64,6 +66,7 @@ const IMPORT_DLL_MAP = {
   TranslateMessage: 'USER32.dll',
   DispatchMessageW: 'USER32.dll',
   GetSystemMetrics: 'USER32.dll',
+
   GetDeviceCaps: 'GDI32.dll',
   CreateCompatibleDC: 'GDI32.dll',
   CreateCompatibleBitmap: 'GDI32.dll',
@@ -81,7 +84,9 @@ const IMPORT_DLL_MAP = {
   CreateFontW: 'GDI32.dll',
   SetBkMode: 'GDI32.dll',
   SetTextColor: 'GDI32.dll',
+
   SHGetFolderPathW: 'SHELL32.dll',
+
   CoInitializeEx: 'OLE32.dll',
   CoUninitialize: 'OLE32.dll',
   CoCreateInstance: 'OLE32.dll',
@@ -169,7 +174,7 @@ function linkCoffToPe64(coffBuf, entrySymbol = 'LauncherEntry') {
 
   const execChunks = [];
   const dataChunks = [];
-  const secRvaMap = new Map(); // coff section index -> { bucket: 'text'|'rdata', offset }
+  const secRvaMap = new Map();
 
   let textLen = 0;
   let rdataLen = 0;
@@ -192,7 +197,7 @@ function linkCoffToPe64(coffBuf, entrySymbol = 'LauncherEntry') {
   if (textLen === 0) throw new Error('No executable .text section produced');
   if (rdataLen === 0) rdataLen = 16;
 
-  const neededImports = new Map(); // dll -> Set(funcName)
+  const neededImports = new Map();
   for (const s of kept) {
     for (const rel of s.relocs) {
       const sym = symbols.get(rel.symIndex);
@@ -235,7 +240,7 @@ function linkCoffToPe64(coffBuf, entrySymbol = 'LauncherEntry') {
   let stringsOffset = alignUp(iltOffset + iltSize, 4);
 
   const idataTemp = Buffer.alloc(16384, 0);
-  const impSymbolRva = new Map(); // '__imp_Func' -> RVA of IAT slot
+  const impSymbolRva = new Map();
 
   let curIat = iatOffset;
   let curIlt = iltOffset;
@@ -248,11 +253,11 @@ function linkCoffToPe64(coffBuf, entrySymbol = 'LauncherEntry') {
 
     for (const fn of d.funcs) {
       const hintNameRva = idataRva + curStr;
-      idataTemp.writeUInt16LE(0, curStr); // Hint = 0
+      idataTemp.writeUInt16LE(0, curStr);
       curStr += 2;
       curStr += idataTemp.write(fn, curStr, 'ascii');
       idataTemp[curStr++] = 0;
-      if (curStr & 1) idataTemp[curStr++] = 0; // even align
+      if (curStr & 1) idataTemp[curStr++] = 0;
 
       idataTemp.writeBigUInt64LE(BigInt(hintNameRva), curIlt);
       idataTemp.writeBigUInt64LE(BigInt(hintNameRva), curIat);
@@ -261,6 +266,7 @@ function linkCoffToPe64(coffBuf, entrySymbol = 'LauncherEntry') {
       curIlt += 8;
       curIat += 8;
     }
+
     curIlt += 8;
     curIat += 8;
 
@@ -270,8 +276,8 @@ function linkCoffToPe64(coffBuf, entrySymbol = 'LauncherEntry') {
     if (curStr & 1) idataTemp[curStr++] = 0;
 
     idataTemp.writeUInt32LE(origFirstThunkRva, curDesc + 0);
-    idataTemp.writeUInt32LE(0, curDesc + 4); // TimeDateStamp
-    idataTemp.writeUInt32LE(0, curDesc + 8); // ForwarderChain
+    idataTemp.writeUInt32LE(0, curDesc + 4);
+    idataTemp.writeUInt32LE(0, curDesc + 8);
     idataTemp.writeUInt32LE(dllNameRva, curDesc + 12);
     idataTemp.writeUInt32LE(firstThunkRva, curDesc + 16);
     curDesc += 20;
@@ -310,15 +316,18 @@ function linkCoffToPe64(coffBuf, entrySymbol = 'LauncherEntry') {
       const patchOff = host.offset + rel.va;
       const patchRva = hostBaseRva + rel.va;
       if (rel.type === 4) {
+
         const addend = hostBuf.readInt32LE(patchOff);
         const disp = targetRva - (patchRva + 4) + addend;
         hostBuf.writeInt32LE(disp, patchOff);
       } else if (rel.type >= 5 && rel.type <= 9) {
+
         const extra = rel.type - 4;
         const addend = hostBuf.readInt32LE(patchOff);
         const disp = targetRva - (patchRva + 4 + extra) + addend;
         hostBuf.writeInt32LE(disp, patchOff);
       } else if (rel.type === 1) {
+
         const addend = hostBuf.readBigInt64LE(patchOff);
         hostBuf.writeBigUInt64LE(IMAGE_BASE + BigInt(targetRva) + BigInt(addend), patchOff);
         dir64Relocs.push(patchRva);
@@ -333,14 +342,15 @@ function linkCoffToPe64(coffBuf, entrySymbol = 'LauncherEntry') {
   for (const rva of dir64Relocs) {
     const page = rva & ~0xfff;
     if (!relocPages.has(page)) relocPages.set(page, []);
-    relocPages.get(page).push((10 << 12) | (rva & 0xfff)); // IMAGE_REL_BASED_DIR64 = 10
+    relocPages.get(page).push((10 << 12) | (rva & 0xfff));
   }
   if (relocPages.size === 0) {
+
     relocPages.set(textRva, [0, 0]);
   }
   const relocBlocks = [];
   for (const [pageRva, entries] of relocPages.entries()) {
-    if (entries.length % 2 === 1) entries.push(0); // 32-bit align block size
+    if (entries.length % 2 === 1) entries.push(0);
     const blockSize = 8 + entries.length * 2;
     const blk = Buffer.alloc(blockSize, 0);
     blk.writeUInt32LE(pageRva, 0);
@@ -364,57 +374,62 @@ function linkCoffToPe64(coffBuf, entrySymbol = 'LauncherEntry') {
   }
   if (entryRva === null) throw new Error(`Entry symbol ${entrySymbol} not found`);
 
-  const headersSize = FILE_ALIGN;
+  const headersSize = alignUp(0x40 + 4 + 20 + 240 + 8 * 40, FILE_ALIGN);
   const headerBuf = Buffer.alloc(headersSize, 0);
+
   headerBuf.write('MZ', 0, 'ascii');
-  headerBuf.writeUInt32LE(0x40, 0x3c); // e_lfanew = 0x40
+  headerBuf.writeUInt32LE(0x40, 0x3c);
 
   let p = 0x40;
   headerBuf.write('PE\0\0', p, 'ascii'); p += 4;
-  headerBuf.writeUInt16LE(0x8664, p + 0);      // Machine = AMD64
-  headerBuf.writeUInt16LE(4, p + 2);           // NumberOfSections = 4 (.text, .rdata, .idata, .reloc)
-  headerBuf.writeUInt32LE(1765500000, p + 4);  // Non-zero deterministic TimeDateStamp (avoids AV packer=0 heuristic)
+
+  headerBuf.writeUInt16LE(0x8664, p + 0);
+  headerBuf.writeUInt16LE(4, p + 2);
+  headerBuf.writeUInt32LE(1765500000, p + 4);
   headerBuf.writeUInt32LE(0, p + 8);
   headerBuf.writeUInt32LE(0, p + 12);
-  headerBuf.writeUInt16LE(240, p + 16);        // SizeOfOptionalHeader (PE32+)
-  headerBuf.writeUInt16LE(0x0022, p + 18);     // EXECUTABLE_IMAGE | LARGE_ADDRESS_AWARE (ASLR enabled)
+  headerBuf.writeUInt16LE(240, p + 16);
+  headerBuf.writeUInt16LE(0x0022, p + 18);
   p += 20;
 
   const sizeOfImage = relocRva + alignUp(relocLen, SECTION_ALIGN);
-  headerBuf.writeUInt16LE(0x020b, p + 0); // Magic = PE32+
+
+  headerBuf.writeUInt16LE(0x020b, p + 0);
   headerBuf.writeUInt8(14, p + 2);
   headerBuf.writeUInt8(0, p + 3);
-  headerBuf.writeUInt32LE(textRawSize, p + 4); // SizeOfCode
-  headerBuf.writeUInt32LE(rdataRawSize + idataRawSize + relocRawSize, p + 8); // SizeOfInitializedData
+  headerBuf.writeUInt32LE(textRawSize, p + 4);
+  headerBuf.writeUInt32LE(rdataRawSize + idataRawSize + relocRawSize, p + 8);
   headerBuf.writeUInt32LE(0, p + 12);
-  headerBuf.writeUInt32LE(entryRva, p + 16); // AddressOfEntryPoint
-  headerBuf.writeUInt32LE(textRva, p + 20);  // BaseOfCode
+  headerBuf.writeUInt32LE(entryRva, p + 16);
+  headerBuf.writeUInt32LE(textRva, p + 20);
   headerBuf.writeBigUInt64LE(IMAGE_BASE, p + 24);
   headerBuf.writeUInt32LE(SECTION_ALIGN, p + 32);
   headerBuf.writeUInt32LE(FILE_ALIGN, p + 36);
-  headerBuf.writeUInt16LE(6, p + 40); // MajorOperatingSystemVersion (Win 7+/10/11)
+  headerBuf.writeUInt16LE(6, p + 40);
   headerBuf.writeUInt16LE(0, p + 42);
   headerBuf.writeUInt16LE(0, p + 44);
   headerBuf.writeUInt16LE(0, p + 46);
-  headerBuf.writeUInt16LE(6, p + 48); // MajorSubsystemVersion
+  headerBuf.writeUInt16LE(6, p + 48);
   headerBuf.writeUInt16LE(0, p + 50);
   headerBuf.writeUInt32LE(0, p + 52);
   headerBuf.writeUInt32LE(sizeOfImage, p + 56);
   headerBuf.writeUInt32LE(headersSize, p + 60);
-  headerBuf.writeUInt32LE(0, p + 64); // CheckSum (computed later)
-  headerBuf.writeUInt16LE(2, p + 68); // Subsystem = IMAGE_SUBSYSTEM_WINDOWS_GUI (zero console window!)
-  headerBuf.writeUInt16LE(0x8160, p + 70); // HIGH_ENTROPY_VA | DYNAMIC_BASE | NX_COMPAT | TERMINAL_SERVER_AWARE
-  headerBuf.writeBigUInt64LE(0x100000n, p + 72); // SizeOfStackReserve = 1 MB
-  headerBuf.writeBigUInt64LE(0x10000n, p + 80);  // SizeOfStackCommit = 64 KB
-  headerBuf.writeBigUInt64LE(0x100000n, p + 88); // SizeOfHeapReserve = 1 MB
-  headerBuf.writeBigUInt64LE(0x10000n, p + 96);  // SizeOfHeapCommit = 64 KB
+  headerBuf.writeUInt32LE(0, p + 64);
+  headerBuf.writeUInt16LE(2, p + 68);
+  headerBuf.writeUInt16LE(0x8160, p + 70);
+  headerBuf.writeBigUInt64LE(0x100000n, p + 72);
+  headerBuf.writeBigUInt64LE(0x10000n, p + 80);
+  headerBuf.writeBigUInt64LE(0x100000n, p + 88);
+  headerBuf.writeBigUInt64LE(0x10000n, p + 96);
   headerBuf.writeUInt32LE(0, p + 104);
-  headerBuf.writeUInt32LE(16, p + 108); // NumberOfRvaAndSizes = 16
+  headerBuf.writeUInt32LE(16, p + 108);
 
   headerBuf.writeUInt32LE(idataRva + descOffset, p + 112 + 1 * 8);
   headerBuf.writeUInt32LE(descSize, p + 112 + 1 * 8 + 4);
+
   headerBuf.writeUInt32LE(relocRva, p + 112 + 5 * 8);
   headerBuf.writeUInt32LE(relocLen, p + 112 + 5 * 8 + 4);
+
   headerBuf.writeUInt32LE(idataRva + iatOffset, p + 112 + 12 * 8);
   headerBuf.writeUInt32LE(iatSize, p + 112 + 12 * 8 + 4);
   p += 240;
@@ -439,7 +454,71 @@ function linkCoffToPe64(coffBuf, entrySymbol = 'LauncherEntry') {
   writeSec('.idata', idataLen, idataRva, idataRawSize, idataFilePtr, 0xC0000040);
   writeSec('.reloc', relocLen, relocRva, relocRawSize, relocFilePtr, 0x42000040);
 
-  return Buffer.concat([headerBuf, textBuf, rdataBuf, idataBuf, relocBuf]);
+  return {
+    pe: Buffer.concat([headerBuf, textBuf, rdataBuf, idataBuf, relocBuf]),
+    sections: { '.text': textBuf, '.rdata': rdataBuf, '.idata': idataBuf, '.reloc': relocBuf },
+  };
+}
+
+function verifyGeneratedPe64(buf, expectedSections) {
+  if (buf.length < 0x400 || buf.subarray(0, 2).toString('ascii') !== 'MZ') {
+    throw new Error('Invalid PE32+ DOS header');
+  }
+  const peOff = buf.readUInt32LE(0x3c);
+  if (buf.subarray(peOff, peOff + 4).toString('ascii') !== 'PE\0\0') {
+    throw new Error('Invalid PE32+ signature');
+  }
+  const numSec = buf.readUInt16LE(peOff + 6);
+  const optSize = buf.readUInt16LE(peOff + 20);
+  const optOff = peOff + 24;
+  const entryRva = buf.readUInt32LE(optOff + 16);
+  const sizeOfHeaders = buf.readUInt32LE(optOff + 60);
+  const secTableOff = optOff + optSize;
+  const secTableEnd = secTableOff + numSec * 40;
+  if (secTableEnd > sizeOfHeaders) {
+    throw new Error(`PE section headers (${secTableEnd}B) overflow SizeOfHeaders (${sizeOfHeaders}B)`);
+  }
+  const parsed = [];
+  for (let i = 0; i < numSec; i++) {
+    const off = secTableOff + i * 40;
+    const name = buf.subarray(off, off + 8).toString('ascii').replace(/\0+$/, '');
+    const vsize = buf.readUInt32LE(off + 8);
+    const rva = buf.readUInt32LE(off + 12);
+    const rsize = buf.readUInt32LE(off + 16);
+    const fptr = buf.readUInt32LE(off + 20);
+    if (rsize > 0 && fptr < sizeOfHeaders) {
+      throw new Error(`Section ${name} raw pointer 0x${fptr.toString(16)} overlaps PE headers (0x${sizeOfHeaders.toString(16)})`);
+    }
+    if (fptr + rsize > buf.length) {
+      throw new Error(`Section ${name} exceeds PE file bounds`);
+    }
+    for (const prev of parsed) {
+      if (rsize > 0 && prev.rsize > 0 && fptr < prev.fptr + prev.rsize && prev.fptr < fptr + rsize) {
+        throw new Error(`Sections ${prev.name} and ${name} overlap in file offsets`);
+      }
+      const vEnd = rva + alignUp(Math.max(vsize, 1), 0x1000);
+      const pEnd = prev.rva + alignUp(Math.max(prev.vsize, 1), 0x1000);
+      if (rva < pEnd && prev.rva < vEnd) {
+        throw new Error(`Sections ${prev.name} and ${name} overlap in virtual RVA space`);
+      }
+    }
+    if (expectedSections[name]) {
+      const exp = expectedSections[name];
+      const actual = buf.subarray(fptr, fptr + exp.length);
+      if (!actual.equals(exp)) {
+        throw new Error(`Section ${name} payload corrupted during PE resource generation`);
+      }
+    }
+    parsed.push({ name, vsize, rva, rsize, fptr });
+  }
+  const textSec = parsed.find((s) => s.name === '.text');
+  if (!textSec || entryRva < textSec.rva || entryRva >= textSec.rva + textSec.vsize) {
+    throw new Error('EntryPoint RVA outside .text section');
+  }
+  const entryOff = textSec.fptr + (entryRva - textSec.rva);
+  if (buf[entryOff] === 0 && buf[entryOff + 1] === 0) {
+    throw new Error('EntryPoint machine code starts with 0x00 0x00');
+  }
 }
 
 function buildWin32ManifestXml(version) {
@@ -497,9 +576,9 @@ export async function buildWindowsStubLauncher({
     ], { stdio: 'pipe' });
 
     const coff = await readFile(objPath);
-    const rawPe = linkCoffToPe64(coff, 'LauncherEntry');
+    const linked = linkCoffToPe64(coff, 'LauncherEntry');
 
-    const exe = NtExecutable.from(rawPe);
+    const exe = NtExecutable.from(linked.pe);
     const res = NtExecutableResource.from(exe);
 
     const icoBytes = await readFile(iconPath);
@@ -544,6 +623,7 @@ export async function buildWindowsStubLauncher({
     const generatedAb = exe.generate();
     calculateCheckSumForPE(generatedAb, true);
     const finalBytes = Buffer.from(generatedAb);
+    verifyGeneratedPe64(finalBytes, linked.sections);
 
     await writeFile(outFile, finalBytes, { mode: 0o755 });
     return { outFile, bytes: finalBytes.length };
