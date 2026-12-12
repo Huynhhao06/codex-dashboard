@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import {dirname,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {buildWindowsStubLauncher} from './scripts/build-win-launcher.mjs';
+import {signWindowsExecutable} from './scripts/authenticode-sign.mjs';
 
 const root=dirname(fileURLToPath(import.meta.url));
 const files=['release-notes.json','update-events.cjs','trash-monitor.cjs','uninstall.cjs','uninstall-helpers/remove-mac.sh','uninstall-helpers/remove-windows.ps1','uninstall-helpers/stop-windows.ps1','app-identity.cjs','assets/app-icon.png','assets/app-icon.ico','main.cjs','local-logs.cjs','request-detail.cjs','request-detail-ipc.cjs','log-worker.cjs','journal-report.cjs','preload.cjs','wallet.cjs','device-signer.cjs','proxy-connector.cjs','updates.cjs','update-installer.cjs','zip-extract.cjs','update-helpers/apply-mac.sh','update-helpers/apply-windows.ps1','codex-profile.cjs','release-config.json','ui/index.html','ui/desktop.css','ui/desktop.js','ui/notifications.js','ui/admin.js','ui/request-details.js','ui/pickers.js','ui/rail.js',
@@ -56,7 +57,6 @@ try{
      execFileSync('/usr/bin/codesign',['--force','--deep','--sign','-',bundle],{stdio:'inherit'});
      execFileSync('/usr/bin/codesign',['--verify','--deep','--strict',bundle],{stdio:'inherit'});
    }else if(selected==='windows'){
-
      const tempPayload=location+'.payload-'+process.pid;
      await rm(tempPayload,{recursive:true,force:true});
      await rename(location,tempPayload);
@@ -69,6 +69,8 @@ try{
        iconPath:join(root,'assets','app-icon.ico'),
        sourcePath:join(root,'native','win-launcher.c'),
      });
+     signWindowsExecutable(join(location,'app-'+version,productName+'.exe'));
+     signWindowsExecutable(join(location,productName+'.exe'));
      await writeFile(join(location,'current.json'),JSON.stringify({version},null,2)+'\n');
      await mkdir(join(location,'resources'),{recursive:true});
      await writeFile(join(location,'resources','app.asar'),buildCompatShimAsar(version,name));

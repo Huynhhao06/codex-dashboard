@@ -189,4 +189,28 @@ test('Windows uninstaller tolerates case-divergent APPDATA and never invokes Con
   assert.doesNotMatch(stopSrc,/\[Console\]::OutputEncoding/);
   assert.doesNotMatch(remSrc,/\[Console\]::OutputEncoding/);
  }finally{await fs.rm(plan.dir,{recursive:true,force:true});}
+
+ const nativeUninst=path.join(installRoot,'Uninstall.exe');
+ await fs.writeFile(nativeUninst,'nsis-uninstaller');
+ const execBins=[],spawnBins=[];
+ const uNative=appUninstaller({
+  platform:'win32',
+  home,
+  appData,
+  userData,
+  resourcesPath:path.join(verDir,'resources'),
+  executablePath:path.join(verDir,'Quản lí token Codex.exe'),
+  exec:async(bin)=>{execBins.push(bin);return {stdout:''};},
+  spawnProcess:(bin,args)=>{
+   spawnBins.push({bin,args});
+   return {once:(ev,cb)=>{if(ev==='spawn')setImmediate(cb);},unref(){}};
+  },
+ });
+ const nativePlan=await uNative.prepare();
+ assert.equal(execBins.length,0,'must not invoke powershell.exe during prepare when Uninstall.exe is present');
+ assert.equal(nativePlan.nativeUninstaller,nativeUninst);
+ await uNative.launch(nativePlan);
+ assert.equal(spawnBins.length,1);
+ assert.equal(spawnBins[0].bin,nativeUninst);
+ assert.deepEqual(spawnBins[0].args,['/S']);
 });

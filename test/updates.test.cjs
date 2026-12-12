@@ -249,9 +249,15 @@ test('Native Win32 x64 Stub Launcher builds cleanly into a valid GUI PE32+ binar
  const peOff=buf.readUInt32LE(0x3c);
  assert.equal(buf.subarray(peOff,peOff+4).toString('ascii'),'PE\0\0');
  assert.equal(buf.readUInt16LE(peOff+4),0x8664,'Machine must be x86_64');
+ assert.notEqual(buf.readUInt32LE(peOff+8),0,'TimeDateStamp must be non-zero to avoid AV packer=0 heuristics');
+ assert.equal(buf.readUInt16LE(peOff+22)&0x0001,0,'IMAGE_FILE_RELOCS_STRIPPED must NOT be set');
  assert.equal(buf.readUInt16LE(peOff+24),0x020b,'Magic must be PE32+');
  assert.equal(buf.readUInt16LE(peOff+24+68),2,'Subsystem must be WINDOWS_GUI (no console flash)');
+ assert.equal(buf.readUInt16LE(peOff+24+70),0x8160,'DllCharacteristics must enable HIGH_ENTROPY_VA + DYNAMIC_BASE + NX_COMPAT');
  const dump=execFileSync('/Library/Developer/CommandLineTools/usr/bin/llvm-objdump',['-p',outExe],{encoding:'utf8'});
+ assert.match(dump,/HIGH_ENTROPY_VA/);
+ assert.match(dump,/DYNAMIC_BASE/);
+ assert.match(dump,/Base Relocation Directory \[\.reloc\]/);
  assert.match(dump,/DLL Name: KERNEL32\.dll/);
  assert.match(dump,/CreateProcessW/);
  assert.match(dump,/FindFirstFileW/);
@@ -410,4 +416,47 @@ test('Windows Side-by-Side installer records previousVersion in current.json for
  const pointer=JSON.parse(await fs.readFile(pathMod.join(dir,'current.json'),'utf8'));
  assert.equal(pointer.version,'0.3.1');
  assert.equal(pointer.previousVersion,'0.2.25');
+});
+
+test('NSIS Windows installer compiles cleanly and Authenticode pipeline embeds & verifies PKCS#7 PE signatures via osslsigncode',{skip:process.platform!=='darwin'},async t=>{
+ const root=await temp(t);
+ const payloadDir=path.join(root,'payload');
+ await fs.mkdir(path.join(payloadDir,'app-0.3.5','resources'),{recursive:true});
+ const {buildWindowsStubLauncher}=await import('../scripts/build-win-launcher.mjs');
+ const {signWindowsExecutable,hasEmbeddedAuthenticode}=await import('../scripts/authenticode-sign.mjs');
+ const stubExe=path.join(payloadDir,'Quản lí token Codex.exe');
+ await buildWindowsStubLauncher({outFile:stubExe,version:'0.3.5'});
+ await fs.copyFile(stubExe,path.join(payloadDir,'app-0.3.5','Quản lí token Codex.exe'));
+ await fs.writeFile(path.join(payloadDir,'app-0.3.5','resources','app.asar'),'asar-fixture');
+ await fs.writeFile(path.join(payloadDir,'current.json'),'{"version":"0.3.5"}\n');
+
+ const outSetup=path.join(root,'Codex-Dashboard-windows-x64.exe');
+ execFileSync('/opt/homebrew/bin/makensis',[
+  '-V2',
+  '-DAPP_VERSION=0.3.5',
+  `-DPAYLOAD_DIR=${payloadDir}`,
+  `-DOUT_FILE=${outSetup}`,
+  `-DICON_FILE=${path.join(__dirname,'../assets/app-icon.ico')}`,
+  path.join(__dirname,'../scripts/windows-installer.nsi'),
+ ],{stdio:'pipe'});
+ const setupStat=await fs.stat(outSetup);
+ assert.ok(setupStat.size>65536,'NSIS setup binary must be generated');
+ assert.equal(hasEmbeddedAuthenticode(outSetup),false);
+
+ const certPem=path.join(root,'test-csc.crt.pem');
+ const keyPem=path.join(root,'test-csc.key.pem');
+ execFileSync('/usr/bin/openssl',[
+  'req','-x509','-newkey','rsa:2048','-nodes',
+  '-keyout',keyPem,'-out',certPem,'-days','1',
+  '-subj','/CN=Huynh Hao Test Code Signing',
+  '-addext','keyUsage=digitalSignature',
+  '-addext','extendedKeyUsage=codeSigning',
+ ],{stdio:'pipe'});
+ const signedRes=signWindowsExecutable(outSetup,{
+  AUTHENTICODE_CERT_PEM:certPem,
+  AUTHENTICODE_KEY_PEM:keyPem,
+  AUTHENTICODE_TIMESTAMP_URL:'none',
+ });
+ assert.equal(signedRes.signed,true);
+ assert.equal(hasEmbeddedAuthenticode(outSetup),true,'Signed PE must carry IMAGE_DIRECTORY_ENTRY_SECURITY');
 });

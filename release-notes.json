@@ -1,7 +1,7 @@
 {
-  "version": "0.3.4",
+  "version": "0.3.5",
   "message": [
-    "Sửa triệt để lỗi gỡ cài đặt trên Windows & macOS: dọn sạch tiến trình ngầm HuynhHao Server, biểu tượng Desktop/Start Menu, khóa Registry và tự động hoàn nguyên config.toml an toàn kể cả khi bản sao lưu cũ bị lỗi.",
-    "Đồng bộ hai chiều hạn mức 5 giờ / 1 tuần và mở khóa danh mục mô hình mới nhất trên ứng dụng."
+    "Chuẩn hóa bộ cài Windows NSIS Unicode chính thức, bật đầy đủ High-Entropy ASLR (.reloc) cho trình khởi chạy PE32+, gỡ bỏ gọi PowerShell Bypass khi cài/gỡ và tích hợp dây chuyền ký số Microsoft Authenticode để triệt tiêu cảnh báo nhầm của trình diệt virus.",
+    "Sửa triệt để luồng gỡ cài đặt trên Windows & macOS, đồng bộ 1:1 giữa máy chủ OTA và GitHub Releases."
   ]
 }
