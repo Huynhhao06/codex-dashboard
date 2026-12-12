@@ -32,5 +32,3 @@ npm start
 Tại https://codex.huynhhao.site, 1 tỉ token có giá 36.000 đồng, tương đương 36 đồng cho 1 triệu token.
 
 <img src="docs/images/posters/03-gia-token.png" alt="Giá 1 tỉ token là 36.000 đồng, tương đương 36 đồng mỗi triệu token." width="720">
-
-Biểu tượng Blossom và tên ChatGPT là thương hiệu của OpenAI.
