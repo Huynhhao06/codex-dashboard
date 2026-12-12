@@ -63,8 +63,45 @@ def find_makensis() -> str | None:
     return None
 
 
-def build_windows_nsis_installer(win_dir: str, version: str, out_exe: str) -> None:
+def normalize_tree_nfc(root_dir: str) -> str:
+    """Forces two-step rename on macOS APFS so directory entries are stored as strict UTF-8 NFC (required by Windows NTFS)."""
+    for entry in list(os.listdir(root_dir)):
+        full = os.path.join(root_dir, entry)
+        nfc_entry = unicodedata.normalize('NFC', entry)
+        if entry != nfc_entry:
+            tmp = os.path.join(root_dir, f'.nfc-{os.getpid()}-{time.time_ns()}')
+            os.rename(full, tmp)
+            full = os.path.join(root_dir, nfc_entry)
+            os.rename(tmp, full)
+        if os.path.isdir(full) and not os.path.islink(full):
+            normalize_tree_nfc(full)
+    parent = os.path.dirname(root_dir)
+    base = os.path.basename(root_dir)
+    nfc_base = unicodedata.normalize('NFC', base)
+    if base != nfc_base:
+        tmp_root = os.path.join(parent, f'.nfc-root-{os.getpid()}-{time.time_ns()}')
+        os.rename(root_dir, tmp_root)
+        nfc_root = os.path.join(parent, nfc_base)
+        os.rename(tmp_root, nfc_root)
+        return nfc_root
+    return root_dir
+
+
+def verify_nsis_archive_nfc(out_exe: str, version: str, product_name: str) -> None:
+    seven_zip = next((p for p in ('/opt/homebrew/bin/7zz', '/opt/homebrew/bin/7z', '/usr/local/bin/7zz', '/usr/local/bin/7z') if os.path.isfile(p)), None)
+    if not seven_zip:
+        raise RuntimeError('7zz is required to verify NFC filenames inside Windows NSIS installer')
+    listing = subprocess.check_output([seven_zip, 'l', out_exe], text=True)
+    bad_lines = [ascii(ln) for ln in listing.splitlines() if not unicodedata.is_normalized('NFC', ln)]
+    assert not bad_lines, f'NFD filename leaked into Windows NSIS installer (breaks NTFS lookup): {bad_lines}'
+    nfc_exe = unicodedata.normalize('NFC', f'{product_name}.exe')
+    for required in (nfc_exe, f'app-{version}/{nfc_exe}', f'app-{version}/resources/app.asar', 'current.json'):
+        assert required in listing, f'Missing NFC entry {required!r} inside NSIS installer'
+
+
+def build_windows_nsis_installer(win_dir: str, version: str, product_name: str, out_exe: str) -> None:
     """Compiles a standard Unicode Win32 NSIS installer (.exe) recognized natively by Windows Defender & AV engines."""
+    win_dir = normalize_tree_nfc(win_dir)
     makensis = find_makensis()
     if not makensis:
         raise RuntimeError('makensis (NSIS v3) is required to build the standard Windows installer')
@@ -83,6 +120,7 @@ def build_windows_nsis_installer(win_dir: str, version: str, out_exe: str) -> No
         nsi_script,
     ])
     subprocess.check_call(['node', os.path.join(APP_DIR, 'scripts', 'authenticode-sign.mjs'), out_exe], cwd=APP_DIR)
+    verify_nsis_archive_nfc(out_exe, version, product_name)
     total_written = os.path.getsize(out_exe)
     with open(out_exe, 'rb') as f:
         hdr = f.read(2)
@@ -96,12 +134,15 @@ def main() -> None:
 
     entries = os.listdir(DIST_DIR)
     mac_dir = next(os.path.join(DIST_DIR, e) for e in entries if e.endswith('-darwin-arm64'))
-    win_dir = next(os.path.join(DIST_DIR, e) for e in entries if e.endswith('-win32-x64'))
+    win_dir = normalize_tree_nfc(next(os.path.join(DIST_DIR, e) for e in entries if e.endswith('-win32-x64')))
     mac_app = next(os.path.join(mac_dir, e) for e in os.listdir(mac_dir) if e.endswith('.app'))
 
     win_app_dir = os.path.join(win_dir, f'app-{version}')
     assert os.path.isdir(win_app_dir), f'Missing Windows side-by-side folder: {win_app_dir}'
-    win_stub_exe = os.path.join(win_dir, f'{pkg["productName"]}.exe')
+    nfc_prod = unicodedata.normalize('NFC', pkg['productName'])
+    assert f'{nfc_prod}.exe' in os.listdir(win_dir), f'Root Windows stub is not NFC in {os.listdir(win_dir)}'
+    assert f'{nfc_prod}.exe' in os.listdir(win_app_dir), f'Nested Windows Electron binary is not NFC in {os.listdir(win_app_dir)}'
+    win_stub_exe = os.path.join(win_dir, f'{nfc_prod}.exe')
     assert os.path.isfile(win_stub_exe) and os.path.getsize(win_stub_exe) < 512 * 1024, f'Expected lightweight Win32 Stub Launcher at {win_stub_exe}'
     win_cur = json.load(open(os.path.join(win_dir, 'current.json'), 'r', encoding='utf-8'))
     assert win_cur.get('version') == version, f'Expected current.json version {version}, got {win_cur}'
@@ -125,7 +166,7 @@ def main() -> None:
 
     subprocess.check_call(['/usr/bin/ditto', '-c', '-k', '--sequesterRsrc', '--keepParent', mac_app, mac_zip])
     build_windows_utf8_zip(win_dir, win_zip)
-    build_windows_nsis_installer(win_dir, version, win_exe)
+    build_windows_nsis_installer(win_dir, version, nfc_prod, win_exe)
 
     subprocess.check_call(['node', os.path.join(APP_DIR, 'scripts', 'sign-update.cjs')], cwd=APP_DIR)
 

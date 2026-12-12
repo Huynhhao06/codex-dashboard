@@ -2,7 +2,7 @@ Unicode True
 SetCompressor zlib
 
 !ifndef APP_VERSION
-  !define APP_VERSION "0.3.7"
+  !define APP_VERSION "0.3.8"
 !endif
 !ifndef PAYLOAD_DIR
   !error "PAYLOAD_DIR is required"

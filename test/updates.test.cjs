@@ -446,14 +446,19 @@ test('Windows Side-by-Side installer records previousVersion in current.json for
 test('NSIS Windows installer compiles cleanly and Authenticode pipeline embeds & verifies PKCS#7 PE signatures via osslsigncode',{skip:process.platform!=='darwin'},async t=>{
  const root=await temp(t);
  const payloadDir=path.join(root,'payload');
- await fs.mkdir(path.join(payloadDir,'app-0.3.5','resources'),{recursive:true});
+ await fs.mkdir(path.join(payloadDir,'app-0.3.8','resources'),{recursive:true});
  const {buildWindowsStubLauncher}=await import('../scripts/build-win-launcher.mjs');
  const {signWindowsExecutable,hasEmbeddedAuthenticode}=await import('../scripts/authenticode-sign.mjs');
- const stubExe=path.join(payloadDir,'Quản lí token Codex.exe');
- await buildWindowsStubLauncher({outFile:stubExe,version:'0.3.5'});
- await fs.copyFile(stubExe,path.join(payloadDir,'app-0.3.5','Quản lí token Codex.exe'));
- await fs.writeFile(path.join(payloadDir,'app-0.3.5','resources','app.asar'),'asar-fixture');
- await fs.writeFile(path.join(payloadDir,'current.json'),'{"version":"0.3.5"}\n');
+ const stubExe=path.join(payloadDir,'Quản lí token Codex.exe'.normalize('NFC'));
+ await buildWindowsStubLauncher({outFile:stubExe,version:'0.3.8'});
+
+ const nfdExe=path.join(payloadDir,'app-0.3.8','Quản lí token Codex.exe'.normalize('NFD'));
+ await fs.copyFile(stubExe,nfdExe);
+ const tmpNfc=path.join(payloadDir,'app-0.3.8','.nfc-tmp');
+ await fs.rename(nfdExe,tmpNfc);
+ await fs.rename(tmpNfc,path.join(payloadDir,'app-0.3.8','Quản lí token Codex.exe'.normalize('NFC')));
+ await fs.writeFile(path.join(payloadDir,'app-0.3.8','resources','app.asar'),'asar-fixture');
+ await fs.writeFile(path.join(payloadDir,'current.json'),'{"version":"0.3.8"}\n');
 
  const nsiSrc=await fs.readFile(path.join(__dirname,'../scripts/windows-installer.nsi'),'utf8');
  assert.match(nsiSrc,/GetCurrentProcessId\(\)i\s+\.r2/,'NSIS installer must query its own PID');
@@ -464,12 +469,17 @@ test('NSIS Windows installer compiles cleanly and Authenticode pipeline embeds &
  execFileSync('/opt/homebrew/bin/makensis',[
   '-WX',
   '-V2',
-  '-DAPP_VERSION=0.3.7',
+  '-DAPP_VERSION=0.3.8',
   `-DPAYLOAD_DIR=${payloadDir}`,
   `-DOUT_FILE=${outSetup}`,
   `-DICON_FILE=${path.join(__dirname,'../assets/app-icon.ico')}`,
   path.join(__dirname,'../scripts/windows-installer.nsi'),
  ],{stdio:'pipe'});
+ const listing=execFileSync('/opt/homebrew/bin/7zz',['l',outSetup],{encoding:'utf8'});
+ for(const ln of listing.split('\n')){
+  assert.equal(ln,ln.normalize('NFC'),`NFD entry leaked into NSIS installer (breaks Windows NTFS): ${JSON.stringify(ln)}`);
+ }
+ assert.ok(listing.includes('app-0.3.8/'+'Quản lí token Codex.exe'.normalize('NFC')));
  const setupStat=await fs.stat(outSetup);
  assert.ok(setupStat.size>65536,'NSIS setup binary must be generated');
  assert.equal(hasEmbeddedAuthenticode(outSetup),false);

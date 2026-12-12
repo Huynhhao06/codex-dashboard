@@ -322,6 +322,10 @@ static const wchar_t DEFAULT_EXE[] = {
   L'Q', L'u', 0x1EA3, L'n', L' ', L'l', 0x00ED, L' ',
   L't', L'o', L'k', L'e', L'n', L' ', L'C', L'o', L'd', L'e', L'x', L'.', L'e', L'x', L'e', 0
 };
+static const wchar_t DEFAULT_EXE_NFD[] = {
+  L'Q', L'u', L'a', 0x0309, L'n', L' ', L'l', L'i', 0x0301, L' ',
+  L't', L'o', L'k', L'e', L'n', L' ', L'C', L'o', L'd', L'e', L'x', L'.', L'e', L'x', L'e', 0
+};
 static const wchar_t SHORTCUT_LNK[] = {
   L'\\', L'Q', L'u', 0x1EA3, L'n', L' ', L'l', 0x00ED, L' ',
   L't', L'o', L'k', L'e', L'n', L' ', L'C', L'o', L'd', L'e', L'x', L'.', L'l', L'n', L'k', 0
@@ -1104,6 +1108,11 @@ static BOOL resolve_version_exe(
   wcopy(outExe, outDir);
   wappend(outExe, L"\\");
   wappend(outExe, DEFAULT_EXE);
+  if (is_regular_file(outExe)) return 1;
+
+  wcopy(outExe, outDir);
+  wappend(outExe, L"\\");
+  wappend(outExe, DEFAULT_EXE_NFD);
   if (is_regular_file(outExe)) return 1;
 
   wcopy(outExe, outDir);

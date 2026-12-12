@@ -1,6 +1,6 @@
 import {BUNDLE_ID} from './app-identity.cjs';
 import {packager} from '@electron/packager';
-import {mkdtemp,rm,copyFile,mkdir,readFile,rename,writeFile,lstat} from 'node:fs/promises';
+import {mkdtemp,rm,copyFile,mkdir,readFile,readdir,rename,writeFile,lstat} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import {dirname,join} from 'node:path';
@@ -30,6 +30,21 @@ function buildCompatShimAsar(version,name){
  return Buffer.concat([header,payload]);
 }
 
+async function normalizeTreeNfc(dirPath){
+ for(const entry of await readdir(dirPath,{withFileTypes:true})){
+  let curName=entry.name;
+  const nfcName=curName.normalize('NFC');
+  let fullPath=join(dirPath,curName);
+  if(curName!==nfcName){
+   const tmpPath=join(dirPath,`.nfc-${process.pid}-${Math.random().toString(36).slice(2,8)}`);
+   await rename(fullPath,tmpPath);
+   fullPath=join(dirPath,nfcName);
+   await rename(tmpPath,fullPath);
+  }
+  if(entry.isDirectory())await normalizeTreeNfc(fullPath);
+ }
+}
+
 const dir=await mkdtemp(join(tmpdir(),'codex-public-app-'));
 const packagerTemp=await mkdtemp(join(tmpdir(),'codex-packager-'));
 try{
@@ -57,23 +72,27 @@ try{
      execFileSync('/usr/bin/codesign',['--force','--deep','--sign','-',bundle],{stdio:'inherit'});
      execFileSync('/usr/bin/codesign',['--verify','--deep','--strict',bundle],{stdio:'inherit'});
    }else if(selected==='windows'){
+
      const tempPayload=location+'.payload-'+process.pid;
      await rm(tempPayload,{recursive:true,force:true});
      await rename(location,tempPayload);
-     await mkdir(location,{recursive:true});
-     await rename(tempPayload,join(location,'app-'+version));
+     await normalizeTreeNfc(tempPayload);
+     const nfcLocation=join(dirname(location), (productName+'-win32-x64').normalize('NFC'));
+     await mkdir(nfcLocation,{recursive:true});
+     await rename(tempPayload,join(nfcLocation,'app-'+version));
      await buildWindowsStubLauncher({
-       outFile:join(location,productName+'.exe'),
+       outFile:join(nfcLocation,productName.normalize('NFC')+'.exe'),
        version,
-       productName,
+       productName:productName.normalize('NFC'),
        iconPath:join(root,'assets','app-icon.ico'),
        sourcePath:join(root,'native','win-launcher.c'),
      });
-     signWindowsExecutable(join(location,'app-'+version,productName+'.exe'));
-     signWindowsExecutable(join(location,productName+'.exe'));
-     await writeFile(join(location,'current.json'),JSON.stringify({version},null,2)+'\n');
-     await mkdir(join(location,'resources'),{recursive:true});
-     await writeFile(join(location,'resources','app.asar'),buildCompatShimAsar(version,name));
+     await normalizeTreeNfc(nfcLocation);
+     signWindowsExecutable(join(nfcLocation,'app-'+version,productName.normalize('NFC')+'.exe'));
+     signWindowsExecutable(join(nfcLocation,productName.normalize('NFC')+'.exe'));
+     await writeFile(join(nfcLocation,'current.json'),JSON.stringify({version},null,2)+'\n');
+     await mkdir(join(nfcLocation,'resources'),{recursive:true});
+     await writeFile(join(nfcLocation,'resources','app.asar'),buildCompatShimAsar(version,name));
    }
  }
  console.log(locations.join('\n'));

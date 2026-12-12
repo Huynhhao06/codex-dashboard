@@ -1,7 +1,7 @@
 {
-  "version": "0.3.7",
+  "version": "0.3.8",
   "message": [
-    "Khắc phục triệt để lỗi bộ cài Windows tự đóng đột ngột ngay khi mở (do trùng tên tệp tải về với lệnh taskkill dọn tiến trình cũ) và bổ sung màn hình Hoàn tất cài đặt chuẩn.",
-    "Khắc phục lỗi tràn bảng Section Header PE32+ trên trình khởi chạy Windows, đồng bộ 1:1 giữa máy chủ OTA và GitHub Releases."
+    "Khắc phục triệt để lỗi bảng mã tên tệp Unicode NFD (macOS APFS) sang NFC (Windows NTFS) cho app-0.3.8/Quản lí token Codex.exe khiến bản 0.3.7 báo 'Không khởi tạo được thư mục ứng dụng' trên Windows.",
+    "Chuẩn hóa bộ cài Windows NSIS Unicode có trang Hoàn tất, chống tự đóng tiến trình và đồng bộ 1:1 giữa máy chủ OTA và GitHub Releases."
   ]
 }
