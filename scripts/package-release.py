@@ -48,6 +48,7 @@ def build_windows_utf8_zip(src_dir: str, out_zip: str) -> None:
                             break
                         dst_f.write(chunk)
 
+    # Verify every entry is NFC-normalized, carries UTF-8 EFS bit 11 (0x800), and zero AppleDouble files exist
     with zipfile.ZipFile(out_zip, 'r') as zf:
         for info in zf.infolist():
             assert not os.path.basename(info.filename.rstrip('/')).startswith('._'), f'AppleDouble leaked: {info.filename}'
@@ -73,6 +74,7 @@ def build_windows_nsis_installer(win_dir: str, version: str, out_exe: str) -> No
         os.remove(out_exe)
     subprocess.check_call([
         makensis,
+        '-WX',
         '-V2',
         f'-DAPP_VERSION={version}',
         f'-DPAYLOAD_DIR={win_dir}',

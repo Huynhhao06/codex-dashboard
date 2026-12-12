@@ -455,10 +455,16 @@ test('NSIS Windows installer compiles cleanly and Authenticode pipeline embeds &
  await fs.writeFile(path.join(payloadDir,'app-0.3.5','resources','app.asar'),'asar-fixture');
  await fs.writeFile(path.join(payloadDir,'current.json'),'{"version":"0.3.5"}\n');
 
+ const nsiSrc=await fs.readFile(path.join(__dirname,'../scripts/windows-installer.nsi'),'utf8');
+ assert.match(nsiSrc,/GetCurrentProcessId\(\)i\s+\.r2/,'NSIS installer must query its own PID');
+ assert.match(nsiSrc,/\/FI\s+"PID ne \$2"/,'NSIS taskkill must exclude its own PID so installer never self-terminates');
+ assert.doesNotMatch(nsiSrc,/taskkill\.exe"\s+\/F\s+\/T/,'NSIS taskkill must not use /T tree-kill which can kill child installer/uninstaller');
+ assert.match(nsiSrc,/MUI_PAGE_FINISH/,'NSIS installer must show Finish page instead of abruptly closing');
  const outSetup=path.join(root,'Codex-Dashboard-windows-x64.exe');
  execFileSync('/opt/homebrew/bin/makensis',[
+  '-WX',
   '-V2',
-  '-DAPP_VERSION=0.3.5',
+  '-DAPP_VERSION=0.3.7',
   `-DPAYLOAD_DIR=${payloadDir}`,
   `-DOUT_FILE=${outSetup}`,
   `-DICON_FILE=${path.join(__dirname,'../assets/app-icon.ico')}`,

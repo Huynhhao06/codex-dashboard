@@ -2,7 +2,7 @@ Unicode True
 SetCompressor zlib
 
 !ifndef APP_VERSION
-  !define APP_VERSION "0.3.6"
+  !define APP_VERSION "0.3.7"
 !endif
 !ifndef PAYLOAD_DIR
   !error "PAYLOAD_DIR is required"
@@ -22,9 +22,9 @@ Name "${PRODUCT_NAME}"
 OutFile "${OUT_FILE}"
 InstallDir "$LOCALAPPDATA\Programs\CodexDashboard"
 RequestExecutionLevel user
-ShowInstDetails nevershow
-ShowUnInstDetails nevershow
-AutoCloseWindow true
+ShowInstDetails hide
+ShowUnInstDetails hide
+AutoCloseWindow false
 CRCCheck on
 
 VIProductVersion "${APP_VERSION}.0"
@@ -42,12 +42,16 @@ VIAddVersionKey "OriginalFilename" "Codex-Dashboard-windows-x64.exe"
 !define MUI_ABORTWARNING
 
 !insertmacro MUI_PAGE_INSTFILES
+!define MUI_FINISHPAGE_RUN "$INSTDIR\${PRODUCT_NAME}.exe"
+!insertmacro MUI_PAGE_FINISH
+
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "Vietnamese"
 
 Section "Install"
   SetShellVarContext current
-  nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /F /T /IM "${PRODUCT_NAME}.exe"'
+  System::Call 'kernel32::GetCurrentProcessId()i .r2'
+  nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /F /FI "PID ne $2" /IM "${PRODUCT_NAME}.exe"'
   Pop $0
   Pop $1
   nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /F /IM "chrome_crashpad_handler.exe"'
@@ -73,16 +77,15 @@ Section "Install"
   WriteRegStr HKCU "${UNINSTALL_REG_KEY}" "QuietUninstallString" '"$INSTDIR\Uninstall.exe" /S'
   WriteRegDWORD HKCU "${UNINSTALL_REG_KEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINSTALL_REG_KEY}" "NoRepair" 1
-
-  IfSilent +2 0
-    Exec '"$INSTDIR\${PRODUCT_NAME}.exe"'
+  SetOutPath "$INSTDIR"
 SectionEnd
 
 Section "Uninstall"
   SetShellVarContext current
   Sleep 650
 
-  nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /F /T /IM "${PRODUCT_NAME}.exe"'
+  System::Call 'kernel32::GetCurrentProcessId()i .r2'
+  nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /F /FI "PID ne $2" /IM "${PRODUCT_NAME}.exe"'
   Pop $0
   Pop $1
   nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /F /IM "chrome_crashpad_handler.exe"'
