@@ -1,6 +1,6 @@
 # “Nửa tỏi ” token ChatGPT miễn phí
 
-<img src="docs/images/posters/01-nua-toi-astra.png" alt="Nửa tỏi token ChatGPT miễn phí — GPT 6.3 Astra Ultra x1.5" width="720">
+<img src="docs/images/posters/01-nua-toi-gpt-6-3.png" alt="Nửa tỏi token ChatGPT miễn phí — GPT-6.3 Astra Ultra" width="720">
 
 [Tải cho macOS (Apple Silicon, .zip)](https://github.com/Huynhhao06/codex-dashboard/releases/latest/download/Codex-Dashboard-mac-arm64.zip) · [Tải cho Windows (x64, .exe)](https://github.com/Huynhhao06/codex-dashboard/releases/latest/download/Codex-Dashboard-windows-x64.exe)
 
