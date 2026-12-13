@@ -102,6 +102,18 @@ function isConfigRoutedToLocalProxy(tomlText,port){
   return hasProvider && hasBase;
 }
 
+function detectMachineHardwareSpecs(){
+  const cpuCores=Math.max(1,(os.cpus()||[]).length||1);
+  const ramGb=Math.max(1,Math.round((os.totalmem()||0)/(1024**3)));
+  let recommended=8;
+  if(ramGb<6 || cpuCores<=2)recommended=4;
+  else if(ramGb<=10 || cpuCores<=4)recommended=8;
+  else if(ramGb<=20 || cpuCores<=6)recommended=16;
+  else if(ramGb<=40)recommended=24;
+  else recommended=32;
+  return {cpuCores,ramGb,recommended};
+}
+
 async function discoverOrcaHomes(homeDir,primaryCodexDir){
   let orcaRoot=null;
   if(process.env.BCX_ORCA_APP_DIR){
@@ -219,6 +231,8 @@ function proxyConnector({
   const signingKeyFile=path.join(proxyRoot,'signing-key-v2');
   const licenseFile=path.join(proxyRoot,'license');
   const webSessionFile=path.join(proxyRoot,'web-session.json');
+  const agentSettingsFile=path.join(proxyRoot,'agent-settings.json');
+  const legacyAgentSettingsFile=path.join(legacyProxyRoot,'agent-settings.json');
   const configTomlFile=path.join(codexRoot,'config.toml');
   const vaultFile=path.join(stateDir,'proxy-vault.enc');
   const isWin=platform==='win32';
@@ -827,8 +841,48 @@ function proxyConnector({
       accountState:hasDs?(ds.state||'active'):(serverAccount?.state || null),
       remainingSeconds:hasDs?(ds.remainingSeconds??null):(serverAccount?.remainingSeconds ?? null),
       codexProfile:ds?.codexProfile||null,
+      multiAgent:health?.multiAgent||await getMultiAgentSettings(),
       lastError:lastError||null,
     };
+  }
+
+  async function getMultiAgentSettings(){
+    const specs=detectMachineHardwareSpecs();
+    for(const candidate of [agentSettingsFile,legacyAgentSettingsFile]){
+      try{
+        const st=await assertNotSymlink(candidate);
+        if(!st?.isFile() || st.size>8192)continue;
+        const raw=JSON.parse(await fs.readFile(candidate,'utf8'));
+        const mode=['auto','custom','off'].includes(raw?.mode)?raw.mode:'auto';
+        const customThreads=Number.isSafeInteger(Number(raw?.maxThreads))?Math.max(1,Math.min(64,Number(raw.maxThreads))):specs.recommended;
+        const maxThreads=mode==='custom'?customThreads:specs.recommended;
+        return {mode,enabled:mode!=='off',maxThreads,...specs};
+      }catch{}
+    }
+    return {mode:'auto',enabled:true,maxThreads:specs.recommended,...specs};
+  }
+
+  async function setMultiAgentSettings(input={}){
+    const specs=detectMachineHardwareSpecs();
+    const mode=['auto','custom','off'].includes(input?.mode)?input.mode:'auto';
+    const maxThreads=mode==='custom'
+      ? (Number.isSafeInteger(Number(input?.maxThreads))?Math.max(1,Math.min(64,Number(input.maxThreads))):specs.recommended)
+      : specs.recommended;
+    await fs.mkdir(proxyRoot,{recursive:true,mode:0o700});
+    await atomicWrite(agentSettingsFile,JSON.stringify({mode,maxThreads,updatedAt:Date.now()}),0o600);
+    if(await readConfigSynced()){
+      const activeConn=existsSync(connectorFile)?connectorFile:(existsSync(legacyConnectorFile)?legacyConnectorFile:null);
+      const legacyNodeFile=path.join(legacyProxyRoot,nodeFileName);
+      const nodeBin=nodeBinOverride || (existsSync(bundledNodeFile)?bundledNodeFile:(existsSync(legacyNodeFile)?legacyNodeFile:null));
+      if(activeConn && nodeBin){
+        await exec(nodeBin,[activeConn,'--sync','--skip-cli-download','--port',String(port)],{
+          timeout:25000,
+          windowsHide:true,
+          env:cleanEnv(homeDir),
+        }).catch(()=>{});
+      }
+    }
+    return getMultiAgentSettings();
   }
 
   async function connect({automatic=false}={}){
@@ -846,6 +900,10 @@ function proxyConnector({
       }
       if(automatic && currentHealth?.ok && currentSynced){
         let needsConnectorUpgrade=false;
+        try{
+          const curToml=await fs.readFile(configTomlFile,'utf8');
+          if(/^[ \t]*chatgpt_base_url[ \t]*=[ \t]*["']https:\/\//m.test(curToml))needsConnectorUpgrade=true;
+        }catch{}
         const activeDiskConnector=existsSync(connectorFile)?connectorFile:(existsSync(legacyConnectorFile)?legacyConnectorFile:null);
         if(activeDiskConnector && isAllowedOrigin(origin)){
           try{
@@ -1048,9 +1106,11 @@ function proxyConnector({
     connect,
     disconnect,
     activateKey,
+    getMultiAgentSettings,
+    setMultiAgentSettings,
     async prepareUninstall(){retiring=true;if(connectPromise)await connectPromise.catch(()=>{});await vaultChain;},
     cancelUninstall(){retiring=false;},
   };
 }
 
-module.exports={proxyConnector,isConfigRoutedToLocalProxy,readDeveloperDisplay,deriveDeviceCodeFromUuid,discoverOrcaHomes};
+module.exports={proxyConnector,isConfigRoutedToLocalProxy,readDeveloperDisplay,deriveDeviceCodeFromUuid,discoverOrcaHomes,detectMachineHardwareSpecs};

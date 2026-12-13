@@ -2,7 +2,7 @@ Unicode True
 SetCompressor zlib
 
 !ifndef APP_VERSION
-  !define APP_VERSION "0.3.8"
+  !define APP_VERSION "0.4.1"
 !endif
 !ifndef PAYLOAD_DIR
   !error "PAYLOAD_DIR is required"
@@ -51,10 +51,10 @@ VIAddVersionKey "OriginalFilename" "Codex-Dashboard-windows-x64.exe"
 Section "Install"
   SetShellVarContext current
   System::Call 'kernel32::GetCurrentProcessId()i .r2'
-  nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /F /FI "PID ne $2" /IM "${PRODUCT_NAME}.exe"'
+  nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /F /FI "PID ne $2" /IM "chrome_crashpad_handler.exe"'
   Pop $0
   Pop $1
-  nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /F /IM "chrome_crashpad_handler.exe"'
+  nsExec::ExecToStack '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$$t=''$INSTDIR''; if($$t){ $$p=$$t.TrimEnd(''\'')+''\''; Get-Process -EA 0 | ? { $$_.Id -ne $2 -and $$_.Path -and $$_.Path.StartsWith($$p,[StringComparison]::OrdinalIgnoreCase) } | % { Stop-Process -Id $$_.Id -Force -EA 0; Wait-Process -Id $$_.Id -Timeout 4 -EA 0 } }"'
   Pop $0
   Pop $1
   Sleep 300
@@ -82,30 +82,14 @@ SectionEnd
 
 Section "Uninstall"
   SetShellVarContext current
-  Sleep 650
+  SetOutPath "$TEMP"
+  Sleep 450
 
   System::Call 'kernel32::GetCurrentProcessId()i .r2'
-  nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /F /FI "PID ne $2" /IM "${PRODUCT_NAME}.exe"'
+  nsExec::ExecToStack '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$$roots=@(''$INSTDIR'',(Join-Path $$env:USERPROFILE ''.huynhhao-server''),(Join-Path $$env:USERPROFILE ''.bug-codex''),(Join-Path $$env:USERPROFILE ''.codex-official-connector'')); $$ids=@{}; Get-Process -EA 0 | % { try{ if($$_.Id -ne $2 -and $$_.Path){ foreach($$r in $$roots){ if($$r -and $$_.Path.StartsWith($$r.TrimEnd(''\'')+''\'',[StringComparison]::OrdinalIgnoreCase)){ $$ids[$$_.Id]=1 } } } }catch{} }; Get-CimInstance Win32_Process -EA 0 | % { if($$_.ProcessId -ne $2){ foreach($$r in $$roots){ if($$r -and (($$_.ExecutablePath -and $$_.ExecutablePath.StartsWith($$r.TrimEnd(''\'')+''\'',[StringComparison]::OrdinalIgnoreCase)) -or ($$_.CommandLine -and $$_.CommandLine -like (''*''+(Join-Path $$r ''connector.mjs'')+''*'')))){ $$ids[$$_.ProcessId]=1 } } } }; foreach($$id in $$ids.Keys){ Stop-Process -Id $$id -Force -EA 0; Wait-Process -Id $$id -Timeout 4 -EA 0 }; $$cd=Join-Path $$env:USERPROFILE ''.codex''; $$cf=Join-Path $$cd ''config.toml''; $$ok=$$false; foreach($$b in @(''config.toml.huynhhao-server.bak'',''config.toml.bug-codex.bak'')){ $$bp=Join-Path $$cd $$b; if(Test-Path -LiteralPath $$bp){ $$bt=[IO.File]::ReadAllText($$bp,[Text.Encoding]::UTF8); if(!$$ok -and $$bt -notmatch ''(?m)^[ \t]*model_provider[ \t]*=[ \t]*[\x22\x27](?:huynhhao-server|bug-codex|local-proxy)[\x22\x27]''){ [IO.File]::WriteAllText($$cf,$$bt,(New-Object Text.UTF8Encoding($$false))); $$ok=$$true }; Remove-Item -LiteralPath $$bp -Force -EA 0 } }; if(!$$ok -and (Test-Path -LiteralPath $$cf)){ $$rc=[IO.File]::ReadAllText($$cf,[Text.Encoding]::UTF8); if($$rc -match ''(?m)^[ \t]*model_provider[ \t]*=[ \t]*[\x22\x27](?:huynhhao-server|bug-codex|local-proxy)[\x22\x27]''){ $$cc=($$rc -replace ''(?m)^[ \t]*(?:model_provider|openai_base_url|chatgpt_base_url)[ \t]*=.*\r?\n?'','''' -replace ''(?ms)^[ \t]*\[model_providers\.[^\]]+\].*?(?=^[ \t]*\[(?![ \t]*\[)|\z)'','''').Trim(); [IO.File]::WriteAllText($$cf,$$(if($$cc){$$cc+[char]10}else{''''}),(New-Object Text.UTF8Encoding($$false))) } }"'
   Pop $0
   Pop $1
-  nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /F /IM "chrome_crashpad_handler.exe"'
-  Pop $0
-  Pop $1
-  nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /F /IM "node-v22.23.5-x64.exe"'
-  Pop $0
-  Pop $1
-  nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /F /IM "node-v22.23.5-arm64.exe"'
-  Pop $0
-  Pop $1
-  Sleep 300
-
-  IfFileExists "$PROFILE\.codex\config.toml.huynhhao-server.bak" 0 +4
-    CopyFiles /SILENT "$PROFILE\.codex\config.toml.huynhhao-server.bak" "$PROFILE\.codex\config.toml"
-    Delete "$PROFILE\.codex\config.toml.huynhhao-server.bak"
-    Delete "$PROFILE\.codex\config.toml.bug-codex.bak"
-  IfFileExists "$PROFILE\.codex\config.toml.bug-codex.bak" 0 +3
-    CopyFiles /SILENT "$PROFILE\.codex\config.toml.bug-codex.bak" "$PROFILE\.codex\config.toml"
-    Delete "$PROFILE\.codex\config.toml.bug-codex.bak"
+  Sleep 350
 
   Delete "$SMSTARTUP\huynhhao-server-daemon.cmd"
   Delete "$SMSTARTUP\bug-codex-daemon.cmd"
@@ -114,11 +98,24 @@ Section "Uninstall"
 
   Delete "$DESKTOP\${PRODUCT_NAME}.lnk"
   Delete "$SMPROGRAMS\${PRODUCT_NAME}.lnk"
-  DeleteRegKey HKCU "${UNINSTALL_REG_KEY}"
 
   RMDir /r "$APPDATA\Codex Dashboard"
+  RMDir /r "$LOCALAPPDATA\HuynhHaoServerVault"
+  RMDir /r "$LOCALAPPDATA\BugCodexVault"
   RMDir /r "$PROFILE\.huynhhao-server"
   RMDir /r "$PROFILE\.bug-codex"
   RMDir /r "$PROFILE\.codex-official-connector"
-  RMDir /r "$INSTDIR"
+
+  StrCpy $R0 0
+  retry_instdir:
+    IfFileExists "$INSTDIR\*.*" 0 done_instdir
+    RMDir /r "$INSTDIR"
+    IfFileExists "$INSTDIR\*.*" 0 done_instdir
+    IntOp $R0 $R0 + 1
+    IntCmp $R0 10 done_instdir 0 done_instdir
+    Sleep 400
+    Goto retry_instdir
+  done_instdir:
+
+  DeleteRegKey HKCU "${UNINSTALL_REG_KEY}"
 SectionEnd
