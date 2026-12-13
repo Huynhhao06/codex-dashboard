@@ -902,7 +902,7 @@ function proxyConnector({
         let needsConnectorUpgrade=false;
         try{
           const curToml=await fs.readFile(configTomlFile,'utf8');
-          if(/^[ \t]*chatgpt_base_url[ \t]*=[ \t]*["']https:\/\//m.test(curToml))needsConnectorUpgrade=true;
+          if(/^https:\/\//i.test(origin) && /^[ \t]*chatgpt_base_url[ \t]*=[ \t]*["']http:\/\//m.test(curToml))needsConnectorUpgrade=true;
         }catch{}
         const activeDiskConnector=existsSync(connectorFile)?connectorFile:(existsSync(legacyConnectorFile)?legacyConnectorFile:null);
         if(activeDiskConnector && isAllowedOrigin(origin)){
