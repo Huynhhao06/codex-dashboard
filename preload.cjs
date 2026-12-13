@@ -20,7 +20,5 @@ contextBridge.exposeInMainWorld('desktop',Object.freeze({
   onUpdateState:callback=>{ipcRenderer.on('update-state',(_event,state)=>callback(state));},
   onUninstallError:callback=>ipcRenderer.on('uninstall-error',(_event,message)=>callback(message)),
   uninstall:()=>ipcRenderer.invoke('uninstall'),
-  setUpdateChannel:channel=>ipcRenderer.invoke('setUpdateChannel',channel),
-  setMultiAgent:config=>ipcRenderer.invoke('setMultiAgent',config),
   installUpdate:()=>ipcRenderer.invoke('installUpdate'), updates:()=>ipcRenderer.invoke('updates'), exportLog:()=>ipcRenderer.invoke('exportLog')
 }));

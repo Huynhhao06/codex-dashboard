@@ -193,7 +193,7 @@ function renderSnapshot(s){
   $('account-source').textContent=p.email||status;$('codex-plan').hidden=!p.plan;$('codex-plan').textContent=p.plan?'ChatGPT '+p.plan.charAt(0).toUpperCase()+p.plan.slice(1):'';
   $('status-dot').classList.toggle('online',p.status==='connected' || pr.state==='active');$('status-dot').title=status;
   $('role-badge').textContent=accountLabel;$('role-badge').dataset.role=isBlocked?'blocked':isDev?'developer':isPaid?'licensed':'trial';
-  $('current-version').textContent=(s.version||'—')+(s.releaseNotes?.channel==='beta'?' Beta':'');
+  $('current-version').textContent=s.version||'—';
   $('release-message').replaceChildren(...(s.releaseNotes?.message||[]).map(text=>node('p',text)));
   $('speed').textContent=p.speed===1.5?'x1.5':p.speed===1?'x1':'—';
   $('speed').title=p.speed?'Chế độ tốc độ được cấu hình trong Codex.':'Chưa đọc được chế độ tốc độ từ Codex.';
@@ -210,53 +210,7 @@ function renderSnapshot(s){
   const remainingLabel=isUnlimited?'Vô Hạn':(authBalance!==null && authBalance>0?tokenText(authBalance):'0');
   const facts=[['Mã thiết bị',deviceCode||'Chưa xác minh'],['Loại tài khoản',accountLabel],['Token còn lại',remainingLabel]];
   $('device-facts').replaceChildren(...facts.flatMap(([k,v])=>[node('dt',k),node('dd',v)]));
-  renderMultiAgentSettings(pr.multiAgent);
-  renderUpdateSettings(s.update);
-}
 
-function renderMultiAgentSettings(ma){
-  if(!ma)return;
-  const specsEl=$('multi-agent-specs');
-  const sel=$('multi-agent-select');
-  const statusEl=$('multi-agent-status');
-  if(specsEl){
-    specsEl.textContent=`Cấu hình máy: ${ma.cpuCores||'—'} nhân CPU · ${ma.ramGb||'—'} GB RAM (Mức khuyên dùng tự động: ${ma.recommended||8} tác nhân con)`;
-  }
-  if(sel && !sel.disabled){
-    const val=ma.mode==='off'?'off':(ma.mode==='custom'?String(ma.maxThreads):'auto');
-    if([...sel.options].some(o=>o.value===val))sel.value=val;
-    else{
-      const opt=document.createElement('option');
-      opt.value=String(ma.maxThreads);
-      opt.textContent=`${ma.maxThreads} tác nhân con (Tuỳ chỉnh)`;
-      sel.append(opt);
-      sel.value=opt.value;
-    }
-  }
-  if(statusEl){
-    statusEl.textContent=ma.enabled===false
-      ? 'Đang tắt chế độ Đa tác nhân (Multi-Agent) trong Codex.'
-      : `Đang bật tối đa ${ma.maxThreads} tác nhân con song song · Đã kích hoạt bộ điều phối chống rò hạn mức.`;
-  }
-}
-
-function renderUpdateSettings(u){
-  if(!u)return;
-  const ch=u.channel==='beta'?'beta':'stable';
-  const btnStable=$('channel-stable');
-  const btnBeta=$('channel-beta');
-  const statusEl=$('update-channel-status');
-  const applyBtn=$('apply-update-now');
-  if(btnStable)btnStable.setAttribute('aria-pressed',String(ch==='stable'));
-  if(btnBeta)btnBeta.setAttribute('aria-pressed',String(ch==='beta'));
-  if(applyBtn){
-    applyBtn.hidden=!u.ready;
-    if(u.ready && u.version)applyBtn.textContent='Cập nhật ngay lên '+u.version;
-  }
-  if(statusEl){
-    const prefix=ch==='beta'?'Beta: ':'Bản thường: ';
-    statusEl.textContent=prefix+(u.status||'Tự cập nhật ngầm đang bật.');
-  }
 }
 async function refresh(){
   if(checking)return;checking=true;
@@ -377,7 +331,7 @@ plot.onkeydown=e=>{
 function clearPoint(){chosenPoint=null;chartHover=null;logPage=0;void range();}
 $('clear-point').onclick=clearPoint;
 
-for(const b of document.querySelectorAll('button:not([data-action]):not(#modes button):not(#journal-filter button):not(#update-channel-group button):not(#row-menu button):not(#nav-toggle)'))b.dataset.action='neutral';
+for(const b of document.querySelectorAll('button:not([data-action]):not(#modes button):not(#journal-filter button):not(#row-menu button):not(#nav-toggle)'))b.dataset.action='neutral';
 for(const id of ['buy-tokens','wallet-login'])$(id).dataset.action='primary';
 document.querySelector('#add-tokens button').dataset.action='primary';document.querySelector('#ban-user button').dataset.action='danger';
 
@@ -402,51 +356,13 @@ document.addEventListener('pointerdown',e=>{if(!$('tabs').contains(e.target)&&!$
 
 $('support-group').onclick=()=>window.desktop.support('group');
 $('support-developer').onclick=()=>window.desktop.support('developer');
-function showRequiredUpdate(state){
+function showRequiredUpdate(){
  // Silent background updates (Chrome / Discord Side-by-Side model): never show blocking update popups.
  const d=$('required-update');
  if(d?.open)d.close();
  $('desk').inert=false;
  delete document.body.dataset.updateRequired;
- if(state)renderUpdateSettings(state);
 }
-for(const btn of ['channel-stable','channel-beta']){
- $(btn)?.addEventListener('click',async e=>{
-  const next=e.currentTarget.dataset.channel==='beta'?'beta':'stable';
-  $('channel-stable').disabled=true;$('channel-beta').disabled=true;
-  try{
-   const s=await window.desktop.setUpdateChannel(next);
-   renderSnapshot(s);
-   notify(next==='beta'?'Đã chuyển sang kênh Beta.':'Đã chuyển về kênh Bản thường.','success');
-  }catch(err){notify(err.message||'Chưa đổi được kênh cập nhật.','error');}
-  finally{$('channel-stable').disabled=false;$('channel-beta').disabled=false;}
- });
-}
-$('check-updates')?.addEventListener('click',async()=>{
- const btn=$('check-updates');btn.disabled=true;
- try{
-  await window.desktop.updates();
-  await refresh();
-  notify('Đã kiểm tra phiên bản mới nhất.','success');
- }catch(err){notify(err.message||'Chưa kiểm tra được bản cập nhật.','error');}
- finally{btn.disabled=false;}
-});
-$('apply-update-now')?.addEventListener('click',async()=>{
- const btn=$('apply-update-now');btn.disabled=true;
- try{await window.desktop.installUpdate();}
- catch(err){btn.disabled=false;notify(err.message||'Chưa áp dụng được bản cập nhật.','error');}
-});
-$('multi-agent-select')?.addEventListener('change',async e=>{
- const sel=e.currentTarget,val=sel.value;
- sel.disabled=true;
- try{
-  const payload=val==='off'?{mode:'off'}:(val==='auto'?{mode:'auto'}:{mode:'custom',maxThreads:Number(val)});
-  const s=await window.desktop.setMultiAgent(payload);
-  renderSnapshot(s);
-  notify('Đã cập nhật cấu hình Đa tác nhân (Multi-Agent) cho Codex.','success');
- }catch(err){notify(err.message||'Chưa lưu được cấu hình Đa tác nhân.','error');}
- finally{sel.disabled=false;}
-});
 $('required-update').addEventListener('cancel',e=>e.preventDefault());
 $('update-cancel').onclick=async()=>{
  const r=await window.desktop.quitForUpdate();

@@ -15,9 +15,6 @@ if($parentId -gt 0 -and (Get-Process -Id $parentId -ErrorAction SilentlyContinue
  }
 }
 $targets=@($target,$data,(Join-Path $base '.huynhhao-server'),(Join-Path $base '.bug-codex'),(Join-Path $base '.codex-official-connector'))
-if($env:LOCALAPPDATA){
- $targets+=@((Join-Path $env:LOCALAPPDATA 'HuynhHaoServerVault'),(Join-Path $env:LOCALAPPDATA 'BugCodexVault'))
-}
 foreach($item in $targets){
  try {
   if((Test-Path -LiteralPath $item) -and ((Get-Item -LiteralPath $item -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)){exit 4}
@@ -60,32 +57,6 @@ function Stop-OwnedProcesses {
 }
 Stop-OwnedProcesses
 
-# Fallback config.toml cleanup in case helper was run standalone without prior restoreConfig
-try {
- $codexDir=Join-Path $base '.codex'
- $cfgFile=Join-Path $codexDir 'config.toml'
- $restoredBak=$false
- foreach($bn in @('config.toml.huynhhao-server.bak','config.toml.bug-codex.bak')){
-  $bp=Join-Path $codexDir $bn
-  if(Test-Path -LiteralPath $bp){
-   $btxt=[IO.File]::ReadAllText($bp,[Text.Encoding]::UTF8)
-   if(!$restoredBak -and $btxt -notmatch '(?m)^[ \t]*model_provider[ \t]*=[ \t]*["''](?:huynhhao-server|bug-codex|local-proxy)["'']'){
-    [IO.File]::WriteAllText($cfgFile,$btxt,(New-Object Text.UTF8Encoding($false)))
-    $restoredBak=$true
-   }
-   Remove-Item -LiteralPath $bp -Force -ErrorAction SilentlyContinue
-  }
- }
- if(!$restoredBak -and (Test-Path -LiteralPath $cfgFile)){
-  $rawCfg=[IO.File]::ReadAllText($cfgFile,[Text.Encoding]::UTF8)
-  if($rawCfg -match '(?m)^[ \t]*model_provider[ \t]*=[ \t]*["''](?:huynhhao-server|bug-codex|local-proxy)["'']'){
-   $cleanCfg=($rawCfg -replace '(?m)^[ \t]*(?:model_provider|openai_base_url|chatgpt_base_url)[ \t]*=.*\r?\n?','' -replace '(?ms)^[ \t]*\[model_providers\.["'']?(?:huynhhao-server|bug-codex|local-proxy)["'']?\][^\r\n]*\r?\n.*?(?=^[ \t]*\[(?![ \t]*\[)|\z)','').Trim()
-   [IO.File]::WriteAllText($cfgFile,$(if($cleanCfg){$cleanCfg+"`n"}else{''}),(New-Object Text.UTF8Encoding($false)))
-  }
- }
-} catch {}
-
-# Delete our named CNG key only; DPAPI master keys belong to Windows and must be preserved.
 try {
  $name='CodexPortal-Official-Key-v1'
  $provider=[Security.Cryptography.CngProvider]::new('Microsoft Platform Crypto Provider')
@@ -101,9 +72,9 @@ $regExe=Join-Path $sysRoot 'System32\reg.exe'
 $attribExe=Join-Path $sysRoot 'System32\attrib.exe'
 
 foreach($item in $targets){
- for($try=0; $try -lt 30; $try++){
+ for($try=0; $try -lt 25; $try++){
   if(!(Test-Path -LiteralPath $item)){break}
-  if($try -eq 3 -or $try -eq 10 -or $try -eq 20){Stop-OwnedProcesses}
+  if($try -eq 3 -or $try -eq 10){Stop-OwnedProcesses}
   try {
    if(Test-Path -LiteralPath $attribExe){& $attribExe -R "$item\*" /S /D 2>$null | Out-Null; & $attribExe -R "$item" 2>$null | Out-Null}
   } catch {}
@@ -121,17 +92,7 @@ try { if(Test-Path -LiteralPath $regExe){& $regExe delete 'HKCU\Software\Microso
 
 $shortcutDirs=@()
 if($env:USERPROFILE){$shortcutDirs+=(Join-Path $env:USERPROFILE 'Desktop')}
-if($env:OneDrive){$shortcutDirs+=(Join-Path $env:OneDrive 'Desktop')}
-if($env:OneDriveConsumer){$shortcutDirs+=(Join-Path $env:OneDriveConsumer 'Desktop')}
-if($env:OneDriveCommercial){$shortcutDirs+=(Join-Path $env:OneDriveCommercial 'Desktop')}
-if($env:APPDATA){
- $shortcutDirs+=(Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs')
- $startupDir=Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Startup'
- foreach($stName in @('huynhhao-server-daemon.cmd','bug-codex-daemon.cmd','BugCodexConnector.vbs','CodexShareConnector.vbs')){
-  $stPath=Join-Path $startupDir $stName
-  if(Test-Path -LiteralPath $stPath){Remove-Item -LiteralPath $stPath -Force -ErrorAction SilentlyContinue}
- }
-}
+if($env:APPDATA){$shortcutDirs+=(Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs')}
 foreach($special in @('Desktop','Programs')) {
  try {
   $sdir=[Environment]::GetFolderPath($special)

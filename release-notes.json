@@ -1,9 +1,7 @@
 {
-  "version": "0.4.1",
-  "channel": "beta",
+  "version": "0.3.8",
   "message": [
-    "Hỗ trợ Đa tác nhân (Multi-Agent) tự động tối ưu số tác nhân con theo số nhân CPU & dung lượng RAM của máy, kèm cơ chế điều phối luồng chống rò hạn mức.",
-    "Thêm tuỳ chọn Kênh cập nhật Bản thường (Ổn định) và Bản Beta ngay trong Cài đặt — giữ an toàn ở Bản thường trừ khi bạn chủ động bật Bản Beta.",
-    "Khắc phục triệt để lỗi gỡ cài đặt trên Windows, lỗi kết nối ChatGPT Work / Connectors (CD-B97E48) và tự động đồng bộ model GPT-6.3 Astra cho tài khoản trả phí."
+    "Khắc phục triệt để lỗi bảng mã tên tệp Unicode NFD (macOS APFS) sang NFC (Windows NTFS) cho app-0.3.8/Quản lí token Codex.exe khiến bản 0.3.7 báo 'Không khởi tạo được thư mục ứng dụng' trên Windows.",
+    "Chuẩn hóa bộ cài Windows NSIS Unicode có trang Hoàn tất, chống tự đóng tiến trình và đồng bộ 1:1 giữa máy chủ OTA và GitHub Releases."
   ]
 }

@@ -1,5 +1,5 @@
 .desk-page{--proxy-banner-height:0px}
-/* Keep Dashboard geometry in shared assets; only desktop-specific adaptations live here. */
+
 .desk-page,.desk-page :is(button,input,select,textarea,summary){font-family:var(--neo-sans);font-synthesis:none}
 .desk-page .proxy-usage output{font-size:clamp(1.35rem,2.35vw,2.15rem);letter-spacing:-.02em;max-width:100%;overflow-wrap:anywhere;white-space:normal}
 .desk-page button:active:enabled{transform:none}
@@ -31,7 +31,6 @@
 @media(prefers-reduced-motion:reduce){.field-popup{animation:none}}
 @media(max-width:640px){#private-settings .account-facts,#log-facts{grid-template-columns:minmax(7rem,1fr) minmax(0,1.5fr)}}
 
-/* Compact navigation inherits the Dashboard trigger and its focus ring. */
 .desk-page #nav-toggle{background:transparent;border:0;box-shadow:none;translate:none}
 .desk-page #desk #nav-toggle:enabled:is(:hover,:active){box-shadow:none;translate:none}
 #usage table{table-layout:auto}
@@ -48,24 +47,15 @@
 .dialog-actions,.support-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
 @media(prefers-reduced-motion:no-preference){:is(#required-update,#uninstall-confirm)[open]{animation:dashboard-arrive 240ms ease-out}}
 
-/* Labels use the UI face; technical values use the monospace face. */
 .desk-page #journal-details .field-section dt{font-family:var(--neo-sans);font-size:.89rem;font-weight:500}
 .desk-page #journal-details .field-section dd{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.84rem;font-weight:500}
-.multi-agent-settings,.release-notes{margin-top:24px;padding-top:16px;border-top:1px dashed var(--neo-ink)}
-.multi-agent-settings h3,.release-notes h3{font-size:1rem;margin:0 0 10px}.release-notes h4{font-size:.85rem;margin:12px 0 4px}.release-notes ul{margin:0;padding-left:20px;font-size:.85rem;line-height:1.65}
-.settings-subtext{margin:0 0 10px;font-size:.86rem;color:#4a4d52}
-.settings-control-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-bottom:8px}
-.settings-control-row label{font-size:.88rem;font-weight:700}
-.settings-control-row select{min-width:min(320px,100%);padding:7px 10px;border:2px solid var(--neo-ink);border-radius:var(--neo-radius);background:#fff;font-weight:600}
-.settings-status-note{display:block;font-size:.83rem;color:#3d4047;margin:4px 0 10px}
-.update-channel-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
-.update-channel-actions{display:flex;flex-wrap:wrap;gap:8px}
+.release-notes{margin-top:24px;padding-top:16px;border-top:1px dashed var(--neo-ink)}
+.release-notes h3{font-size:1rem;margin:0 0 12px}.release-notes h4{font-size:.85rem;margin:12px 0 4px}.release-notes ul{margin:0;padding-left:20px;font-size:.85rem;line-height:1.65}
 #current-version{font-variant-numeric:tabular-nums}
 
 #release-message{width:100%;font-size:.875rem;line-height:1.6;text-align:start;text-wrap:pretty}#release-message p{margin:0 0 .5rem}#release-message p:last-child{margin-top:.75rem;margin-bottom:0}
 .journal-point-selection{font-size:.8rem;font-variant-numeric:tabular-nums}.journal-actions{flex-wrap:wrap}#activity-chart{cursor:crosshair}
 
-/* Desktop press policy: shared web tokens stay intact; hover never spends the shadow. */
 .desk-page .proxy-layout button:enabled:hover:not(:active),
 .desk-page .proxy-layout .journal-table-tools>details>summary:hover:not(:active){translate:none;transform:none;box-shadow:var(--button-x,var(--neo-depth)) var(--button-y,var(--neo-depth)) 0 var(--neo-ink)}
 .desk-page :is(#desk,#log-drawer,#account-dialog,#required-update,#uninstall-confirm,.field-popup) [data-action]:enabled:hover:not(:active){translate:none;transform:none;box-shadow:var(--action-offset) var(--action-offset) 0 var(--action-ink)}
@@ -73,7 +63,6 @@
 .desk-page #usage .journal-request-link:enabled:hover:not(:active){translate:none;transform:none;box-shadow:none}
 
 .desk-page #desk #usage .request-link:is(:enabled,:hover,:active){box-shadow:none;translate:none;background:none}
-
 
 :is(#required-update,#uninstall-confirm) {
   width:min(410px,calc(100vw - 32px));

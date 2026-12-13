@@ -71,7 +71,6 @@ test('Windows preflight validates resources/app.asar via original-fs even when E
 
  const vm=require('node:vm');
  const src=await fs.readFile(path.join(__dirname,'../uninstall.cjs'),'utf8');
- // Simulate Electron: node:fs/promises treats .asar as a directory, while original-fs sees the real file
  const electronPatchedFs={
   ...fs,
   lstat:async p=>{
@@ -191,7 +190,6 @@ test('Windows uninstaller tolerates case-divergent APPDATA and never invokes Con
   assert.doesNotMatch(remSrc,/\[Console\]::OutputEncoding/);
  }finally{await fs.rm(plan.dir,{recursive:true,force:true});}
 
- // Even when NSIS Uninstall.exe is present inside $INSTDIR, Windows uninstaller stages remove-windows.ps1 into %TEMP% (outside $INSTDIR) and stops background daemons first
  const nativeUninst=path.join(installRoot,'Uninstall.exe');
  await fs.writeFile(nativeUninst,'nsis-uninstaller');
  const execBins=[],spawnBins=[];
@@ -203,23 +201,16 @@ test('Windows uninstaller tolerates case-divergent APPDATA and never invokes Con
   resourcesPath:path.join(verDir,'resources'),
   executablePath:path.join(verDir,'Quản lí token Codex.exe'),
   exec:async(bin)=>{execBins.push(bin);return {stdout:''};},
-  spawnProcess:(bin,args,opts)=>{
-   spawnBins.push({bin,args,cwd:opts?.cwd});
+  spawnProcess:(bin,args)=>{
+   spawnBins.push({bin,args});
    return {once:(ev,cb)=>{if(ev==='spawn')setImmediate(cb);},unref(){}};
   },
  });
  const nativePlan=await uNative.prepare();
- try{
-  assert.equal(execBins.length,1,'must invoke stop-windows.ps1 to stop background connector before removal');
-  assert.ok(nativePlan.helper && !nativePlan.helper.startsWith(installRoot),'staged helper must reside outside $INSTDIR');
-  const helperSrc=await fs.readFile(nativePlan.helper,'utf8');
-  assert.ok(helperSrc.startsWith('\uFEFF'),'staged remove-windows.ps1 must carry UTF-8 BOM');
-  assert.match(helperSrc,/OneDrive/,'remove-windows.ps1 must also clean OneDrive Desktop shortcuts');
-  await uNative.launch(nativePlan);
-  assert.equal(spawnBins.length,1);
-  assert.match(spawnBins[0].bin,/powershell\.exe$/i);
-  assert.ok(spawnBins[0].args.includes(nativePlan.helper));
- }finally{
-  if(nativePlan.dir)await fs.rm(nativePlan.dir,{recursive:true,force:true});
- }
+ assert.equal(execBins.length,0,'must not invoke powershell.exe during prepare when Uninstall.exe is present');
+ assert.equal(nativePlan.nativeUninstaller,nativeUninst);
+ await uNative.launch(nativePlan);
+ assert.equal(spawnBins.length,1);
+ assert.equal(spawnBins[0].bin,nativeUninst);
+ assert.deepEqual(spawnBins[0].args,['/S']);
 });

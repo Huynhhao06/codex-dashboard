@@ -1,5 +1,4 @@
 'use strict';
-// Public, offline uninstall: restore only settings owned by this app. Never delete Codex history/account.
 const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os');
 let rawFs=fs;
 try{const orig=require('original-fs');if(orig?.promises?.lstat)rawFs=orig.promises;}catch{}
@@ -184,6 +183,7 @@ function appUninstaller({platform=process.platform,home=os.homedir(),userData,re
      }
     }catch{}
    }
+   if(await safe(path.join(destination,'Uninstall.exe'),{optional:true,max:Infinity}))return;
    const tmpDir=await fs.mkdtemp(path.join(os.tmpdir(),'codex-stop-'));
    try{
     const stopFile=path.join(tmpDir,'stop.ps1');
@@ -195,8 +195,9 @@ function appUninstaller({platform=process.platform,home=os.homedir(),userData,re
  }
  async function prepare(){
   const plan=await preflight();
-  // Restore routing before stopping the listener, so Codex never points at a dead proxy.
   await restoreConfig(home);await stopBackground();
+  const nativeWinUninst=platform==='win32'?await safe(path.join(plan.destination||destination,'Uninstall.exe'),{optional:true,max:Infinity}):null;
+  if(nativeWinUninst)return {...plan,nativeUninstaller:path.join(plan.destination||destination,'Uninstall.exe'),helper:null,dir:null};
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),'codex-uninstall-'));await fs.chmod(dir,0o700);
   const helper=path.join(dir,platform==='darwin'?'remove.sh':'remove.ps1');
   if(platform==='darwin'){
@@ -213,6 +214,7 @@ function appUninstaller({platform=process.platform,home=os.homedir(),userData,re
   const env={...process.env,CODEX_UNINSTALL_PID:String(process.pid),CODEX_UNINSTALL_HOME:home,CODEX_UNINSTALL_APP:targetDest,CODEX_UNINSTALL_DATA:userData,CODEX_UNINSTALL_EXE:path.basename(executablePath),...(plan.dir?{CODEX_UNINSTALL_HELPER_DIR:plan.dir}:{}),CODEX_UNINSTALL_APPDATA:appData};
   let command,args;
   if(platform==='darwin'){command='/bin/bash';args=[plan.helper,String(process.pid),home,targetDest,userData];}
+  else if(plan.nativeUninstaller){command=plan.nativeUninstaller;args=['/S'];}
   else{command=ps;args=['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',plan.helper];}
   const child=spawnProcess(command,args,{cwd:os.tmpdir(),env,detached:true,stdio:'ignore',windowsHide:true});
   await new Promise((resolve,reject)=>{child.once('spawn',resolve);child.once('error',reject);});child.unref();

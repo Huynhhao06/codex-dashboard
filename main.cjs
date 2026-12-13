@@ -20,7 +20,7 @@ const {appUninstaller}=require('./uninstall.cjs');
 const {registerTrashMonitor}=require('./trash-monitor.cjs');
 const release=require('./release-config.json');
 const releaseNotes=require('./release-notes.json');
-let window,pending,snapshot,wallet,proxy,updates,journalMasks,quitAllowed=false,quitPreparing=false,uninstaller,uninstalling=false,updateApplying=false,updateTimer,updateRetry,updatePoll,stopUpdateEvents,activeUpdateChannel=releaseNotes?.channel==='beta'?'beta':'stable';
+let window,pending,snapshot,wallet,proxy,updates,journalMasks,quitAllowed=false,quitPreparing=false,uninstaller,uninstalling=false,updateApplying=false,updateTimer,updateRetry,updatePoll,stopUpdateEvents;
 const {Worker}=require('node:worker_threads');
 let logWorker,sequence=0;
 const logCalls=new Map();
@@ -73,28 +73,13 @@ function confirmUninstallInApp(owner){
   else show();
  });
 }
-async function requestUninstall(opts={}){
+async function requestUninstall(){
  if(uninstalling||updateApplying)return {busy:true};
  uninstalling=true;
  if(!window||window.isDestroyed())openWindow();
- if(window.isMinimized?.())window.restore();
- window.show?.();window.focus?.();
- let confirmed=false;
- if(opts?.cli===true && typeof dialog?.showMessageBox==='function'){
-  const answer=await dialog.showMessageBox(window,{
-   type:'warning',
-   title:productName,
-   message:'Bạn chắc chắn muốn gỡ cài đặt '+productName+'?',
-   detail:'Cấu hình Codex sẽ được khôi phục về mặc định. Tài khoản và lịch sử hội thoại Codex trên máy vẫn được giữ nguyên.',
-   buttons:['Huỷ','Gỡ cài đặt'],
-   defaultId:0,
-   cancelId:0,
-   noLink:true,
-  });
-  confirmed=answer?.response===1;
- }else{
-  confirmed=await confirmUninstallInApp(window);
- }
+ if(window.isMinimized())window.restore();
+ window.show();window.focus();
+ const confirmed=await confirmUninstallInApp(window);
  if(!confirmed){uninstalling=false;return {cancelled:true};}
  try{
   await uninstaller.preflight();await proxy.prepareUninstall();
@@ -136,7 +121,7 @@ function inspect(){
 async function checkForUpdates(){
  if(uninstalling)return;await updates.check();notifyUpdate();clearTimeout(updateRetry);
 }
-function updateState(){return {silent:true,required:false,channel:updates?.channel||activeUpdateChannel,stagedChannel:updates?.stagedChannel||null,available:updates?.available||false,ready:updates?.ready||false,failed:updates?.failed||false,error:updates?.lastError||'',version:updates?.requiredVersion||updates?.version,status:updates?.status||''};}
+function updateState(){return {silent:true,required:false,available:updates?.available||false,ready:updates?.ready||false,failed:updates?.failed||false,error:updates?.lastError||'',version:updates?.requiredVersion||updates?.version,status:updates?.status||''};}
 function notifyUpdate(){if(window&&!window.isDestroyed())window.webContents.send('update-state',updateState());}
 async function applyUpdate(){
  if(uninstalling||updateApplying)return;updateApplying=true;clearTimeout(updateTimer);
@@ -239,14 +224,9 @@ if(handoffToNewerSideBySideIfPresent()){app.quit();}else if(!app.requestSingleIn
   proxy=proxyConnector({origin,stateDir:app.getPath('userData'),storage});
   const installer=appInstaller({resourcesPath:process.resourcesPath,executablePath:app.getPath('exe'),userData:app.getPath('userData'),packaged:app.isPackaged});
   void installer.cleanup(app.getVersion()).catch(()=>{});
-  const updatePrefsFile=join(app.getPath('userData'),'update-preferences.json');
-  try{
-    const savedPrefs=JSON.parse(await fs.readFile(updatePrefsFile,'utf8'));
-    if(savedPrefs?.channel==='beta')activeUpdateChannel='beta';
-  }catch{}
   updates=updateClient({origin,feed:release.updateFeed,directory:join(app.getPath('userData'),'updates'),
     resultPath:join(app.getPath('userData'),'update-result.json'),
-    target:{version:app.getVersion(),platform:process.platform,arch:process.arch,getChannel:()=>activeUpdateChannel},prepareInstaller:installer.prepare,openInstaller:installer.launch,
+    target:{version:app.getVersion(),platform:process.platform,arch:process.arch},prepareInstaller:installer.prepare,openInstaller:installer.launch,
     onStatus:()=>notifyUpdate(),
     onAvailable:async manifest=>{
       notifyUpdate();
@@ -257,7 +237,6 @@ if(handoffToNewerSideBySideIfPresent()){app.quit();}else if(!app.requestSingleIn
       notifyUpdate();
     },
     onReady:async()=>{
-      // Silent Side-by-Side model: never interrupt user work or drop active HuynhHao Server connections.
       notifyUpdate();
     }
   });
@@ -269,21 +248,7 @@ if(handoffToNewerSideBySideIfPresent()){app.quit();}else if(!app.requestSingleIn
    ]);
    await Promise.race([bgStartup,new Promise(r=>setTimeout(r,1500).unref?.())]);
   }
-  bind('uninstall',()=>requestUninstall());
-  bind('setUpdateChannel',async channel=>{
-    const next=channel==='beta'?'beta':'stable';
-    activeUpdateChannel=next;
-    await fs.mkdir(app.getPath('userData'),{recursive:true});
-    await fs.writeFile(updatePrefsFile,JSON.stringify({channel:next,updatedAt:Date.now()}),{mode:0o600});
-    await updates?.setChannel?.(next);
-    notifyUpdate();
-    return inspect();
-  },1);
-  bind('setMultiAgent',async config=>{
-    if(!config||typeof config!=='object')throw Error('Cấu hình đa tác nhân không hợp lệ.');
-    await proxy.setMultiAgentSettings?.(config);
-    return inspect();
-  },1);
+  bind('uninstall',requestUninstall);
   bind('support',target=>{const urls={group:'https://zalo.me/g/zshjzh025',developer:'https://zalo.me/0862356353'};if(!Object.hasOwn(urls,target))throw Error('Liên kết không hợp lệ.');return shell.openExternal(urls[target]);},1);
   bind('quitForUpdate',async()=>{
     clearTimeout(updateTimer);updateTimer=null;
@@ -428,11 +393,11 @@ if(handoffToNewerSideBySideIfPresent()){app.quit();}else if(!app.requestSingleIn
     stopUpdateEvents=subscribeUpdates({origin,onRevision:async()=>{if(!uninstalling)await checkForUpdates();}});
   });
   app.on('second-instance',(_event,args)=>{
-    if(args.includes('--uninstall'))void requestUninstall({cli:true});
+    if(args.includes('--uninstall'))void requestUninstall();
     else if(window && !window.isDestroyed()){if(window.isMinimized?.())window.restore();window.show();window.focus();}
   });
   if(process.argv.includes('--uninstall'))window.webContents.once('did-finish-load',async()=>{
-   const res=await requestUninstall({cli:true});
+   const res=await requestUninstall();
    if(res?.cancelled){quitAllowed=true;app.quit();}
   });
   app.on('activate',()=>{if(!BrowserWindow.getAllWindows().length)openWindow();});
