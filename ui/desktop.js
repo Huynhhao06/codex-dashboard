@@ -193,7 +193,7 @@ function renderSnapshot(s){
   $('account-source').textContent=p.email||status;$('codex-plan').hidden=!p.plan;$('codex-plan').textContent=p.plan?'ChatGPT '+p.plan.charAt(0).toUpperCase()+p.plan.slice(1):'';
   $('status-dot').classList.toggle('online',p.status==='connected' || pr.state==='active');$('status-dot').title=status;
   $('role-badge').textContent=accountLabel;$('role-badge').dataset.role=isBlocked?'blocked':isDev?'developer':isPaid?'licensed':'trial';
-  $('current-version').textContent=s.version||'—';
+  $('current-version').textContent=(s.version||'—')+(s.releaseNotes?.channel==='beta'?' Beta':'');
   $('release-message').replaceChildren(...(s.releaseNotes?.message||[]).map(text=>node('p',text)));
   $('speed').textContent=p.speed===1.5?'x1.5':p.speed===1?'x1':'—';
   $('speed').title=p.speed?'Chế độ tốc độ được cấu hình trong Codex.':'Chưa đọc được chế độ tốc độ từ Codex.';
@@ -254,7 +254,7 @@ function renderUpdateSettings(u){
     if(u.ready && u.version)applyBtn.textContent='Cập nhật ngay lên '+u.version;
   }
   if(statusEl){
-    const prefix=ch==='beta'?'Kênh Beta: ':'Kênh Ổn định (Bản thường): ';
+    const prefix=ch==='beta'?'Beta: ':'Bản thường: ';
     statusEl.textContent=prefix+(u.status||'Tự cập nhật ngầm đang bật.');
   }
 }
@@ -417,7 +417,7 @@ for(const btn of ['channel-stable','channel-beta']){
   try{
    const s=await window.desktop.setUpdateChannel(next);
    renderSnapshot(s);
-   notify(next==='beta'?'Đã chuyển sang kênh Bản Beta.':'Đã giữ ở kênh Bản thường (Ổn định).','success');
+   notify(next==='beta'?'Đã chuyển sang kênh Beta.':'Đã chuyển về kênh Bản thường.','success');
   }catch(err){notify(err.message||'Chưa đổi được kênh cập nhật.','error');}
   finally{$('channel-stable').disabled=false;$('channel-beta').disabled=false;}
  });

@@ -20,7 +20,7 @@ const {appUninstaller}=require('./uninstall.cjs');
 const {registerTrashMonitor}=require('./trash-monitor.cjs');
 const release=require('./release-config.json');
 const releaseNotes=require('./release-notes.json');
-let window,pending,snapshot,wallet,proxy,updates,journalMasks,quitAllowed=false,quitPreparing=false,uninstaller,uninstalling=false,updateApplying=false,updateTimer,updateRetry,updatePoll,stopUpdateEvents,activeUpdateChannel='stable';
+let window,pending,snapshot,wallet,proxy,updates,journalMasks,quitAllowed=false,quitPreparing=false,uninstaller,uninstalling=false,updateApplying=false,updateTimer,updateRetry,updatePoll,stopUpdateEvents,activeUpdateChannel=releaseNotes?.channel==='beta'?'beta':'stable';
 const {Worker}=require('node:worker_threads');
 let logWorker,sequence=0;
 const logCalls=new Map();

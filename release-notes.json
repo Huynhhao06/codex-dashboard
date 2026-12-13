@@ -1,5 +1,6 @@
 {
   "version": "0.4.1",
+  "channel": "beta",
   "message": [
     "Hỗ trợ Đa tác nhân (Multi-Agent) tự động tối ưu số tác nhân con theo số nhân CPU & dung lượng RAM của máy, kèm cơ chế điều phối luồng chống rò hạn mức.",
     "Thêm tuỳ chọn Kênh cập nhật Bản thường (Ổn định) và Bản Beta ngay trong Cài đặt — giữ an toàn ở Bản thường trừ khi bạn chủ động bật Bản Beta.",
