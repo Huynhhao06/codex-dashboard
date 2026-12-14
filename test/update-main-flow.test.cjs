@@ -160,3 +160,82 @@ test('Windows startup handoff redirects old pinned app-<old> shortcut to root St
  vm.runInNewContext(await fs.readFile(path.join(dir,'main.cjs'),'utf8'),{...context});
  assert.equal(spawned.length,2,'an old beta shortcut returns to the pinned stable release');
 });
+
+test('Windows destroyed window never leaves an unopenable headless zombie: second-instance reopens window and headless before-quit exits cleanly even if restore fails',async t=>{
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'win-zombie-guard-'));t.after(()=>fs.rm(root,{recursive:true,force:true}));
+ const dir=path.resolve(__dirname,'..'),calls=[];let activeWin=null,createdCount=0;
+ const app=new EventEmitter();
+ Object.assign(app,{
+  isPackaged:true,setName(){},setPath(){},setAppUserModelId(){},setAboutPanelOptions(){},
+  requestSingleInstanceLock:()=>true,whenReady:()=>Promise.resolve(),
+  getPath:k=>k==='exe'?path.join(root,'CodexDashboard','Quản lí token Codex.exe'):root,
+  getVersion:()=>'0.4.5',quit:()=>calls.push('quit'),exit:()=>calls.push('exit'),
+ });
+ class BrowserWindow extends EventEmitter{
+  constructor(){
+   super();createdCount++;activeWin=this;this._destroyed=false;
+   this.webContents=new EventEmitter();
+   Object.assign(this.webContents,{setWindowOpenHandler(){},setZoomFactor(){},send(){}});
+  }
+  setAppDetails(){} removeMenu(){}
+  loadFile(){setImmediate(()=>this.webContents.emit('did-finish-load'));}
+  show(){calls.push('show');} focus(){calls.push('focus');}
+  isMinimized(){return false;} restore(){}
+  isDestroyed(){return this._destroyed;}
+  static getAllWindows(){return activeWin&&!activeWin._destroyed?[activeWin]:[];}
+ }
+ let failShutdown=true;
+ const proxy={
+  inspect:async()=>({state:'connected',accountState:'active',autoConnect:true}),
+  shutdown:async()=>{calls.push('shutdown');if(failShutdown)throw Error('Bản sao config.toml không còn khớp.');},
+  cancelShutdown:()=>calls.push('cancel'),
+  resume:async()=>{},connect:async()=>{},disconnect:async()=>{},journalSession:async()=>null,
+ };
+ const fakeElectron={
+  app,BrowserWindow,
+  session:{defaultSession:{setPermissionRequestHandler(){}}},
+  ipcMain:{handle(){}},shell:{openExternal(){}},
+  dialog:{showErrorBox:()=>calls.push('errorBox'),showMessageBox:async()=>({response:0})},
+  safeStorage:{},clipboard:{},Menu:{setApplicationMenu(){},buildFromTemplate:()=>[]},
+  powerMonitor:new EventEmitter(),
+ };
+ const mocks={
+  electron:fakeElectron,
+  './wallet.cjs':{walletClient:()=>({inspect:async()=>({state:'active',admin:false,loginReady:true}),adminRequest:async()=>42})},
+  './proxy-connector.cjs':{proxyConnector:()=>proxy},
+  './updates.cjs':{...require('../updates.cjs'),updateClient:()=>({silent:true,available:false,ready:false,failed:false,status:'latest',check:async()=>{}})},
+  './update-installer.cjs':{...require('../update-installer.cjs'),appInstaller:()=>({cleanup:async()=>{},prepare:async()=>{},launch:async()=>{}})},
+  './uninstall.cjs':{appUninstaller:()=>({register:async()=>{}})},
+  './trash-monitor.cjs':{registerTrashMonitor:async()=>{}},
+  './update-events.cjs':{subscribeUpdates:()=>()=>{}},
+  './codex-profile.cjs':{readProfile:async()=>({status:'connected'})},
+  './request-detail-ipc.cjs':{registerRequestDetails(){}},
+ };
+ const customRequire=id=>Object.hasOwn(mocks,id)?mocks[id]:id.startsWith('.')?require(path.join(dir,id)):require(id);
+ const context={
+  require:customRequire,__dirname:dir,
+  process:{platform:'win32',arch:'x64',resourcesPath:path.join(root,'CodexDashboard','resources'),argv:[],env:{}},
+  console,setTimeout:(fn)=>{return {fn,unref(){}};},clearTimeout(){},setImmediate,Buffer,URL,
+ };
+ vm.runInNewContext(await fs.readFile(path.join(dir,'main.cjs'),'utf8'),context);
+ for(let i=0;i<15;i++)await new Promise(r=>setImmediate(r));
+ assert.equal(createdCount,1);
+
+ // Simulate user closing window on Windows -> window becomes destroyed
+ activeWin._destroyed=true;
+
+ // 1) If second-instance arrives while window is destroyed, app MUST reopen a fresh window!
+ app.emit('second-instance',{},['Quản lí token Codex.exe']);
+ for(let i=0;i<10;i++)await new Promise(r=>setImmediate(r));
+ assert.equal(createdCount,2,'second-instance must call openWindow() when previous window was destroyed');
+ assert(calls.includes('show') && calls.includes('focus'),'reopened Windows window must show and focus');
+
+ // 2) Destroy window again and emit before-quit while proxy.shutdown() fails -> headless quit MUST still call finishQuit() without errorBox zombie!
+ activeWin._destroyed=true;
+ calls.length=0;
+ app.emit('before-quit',{preventDefault(){}});
+ for(let i=0;i<10;i++)await new Promise(r=>setImmediate(r));
+ assert(calls.includes('shutdown'));
+ assert(!calls.includes('errorBox'),'headless quit must not trap user behind orphan errorBox');
+ assert(calls.includes('quit'),'headless quit must call finishQuit() instead of leaving zombie process');
+});

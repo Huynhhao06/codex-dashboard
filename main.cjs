@@ -93,8 +93,14 @@ async function leaveApp(restart){
 app.on('before-quit',event=>{
  if(quitAllowed||!proxy)return;
  event.preventDefault();
- void leaveApp(false).catch(err=>dialog.showErrorBox(productName,
-  'Chưa thể thoát an toàn. Hãy kiểm tra quyền ghi cấu hình Codex và thử lại. '+err.message));
+ const headless=!window||window.isDestroyed?.()===true;
+ const guard=headless?setTimeout(()=>finishQuit(),12000):null;
+ guard?.unref?.();
+ void leaveApp(false).catch(err=>{
+  if(headless){finishQuit();return;}
+  dialog.showErrorBox(productName,
+   'Chưa thể thoát an toàn. Hãy kiểm tra quyền ghi cấu hình Codex và thử lại. '+err.message);
+ }).finally(()=>{if(guard)clearTimeout(guard);});
 });
 const STOP_DETAIL='Ngừng cung cấp token sẽ tắt Proxy trên máy. Codex sẽ dùng trực tiếp hạn mức ChatGPT của bạn.';
 const RESET_DETAIL='Đặt lại các tuỳ chọn giao diện, kênh cập nhật và kết nối về mặc định.';
@@ -237,6 +243,10 @@ function openWindow(){
   window.webContents.on('will-navigate',e=>e.preventDefault());
   window.removeMenu();window.loadFile(page);
   try{window.webContents.setZoomFactor((uiPrefs.scale||100)/100);}catch{}
+  const created=window;
+  created.webContents.once?.('did-finish-load',()=>{
+    if(process.platform==='win32'&&created===window&&!created.isDestroyed?.()){created.show?.();created.focus?.();}
+  });
 }
 function handoffToNewerSideBySideIfPresent(){
  if(process.platform!=='win32'||!app.isPackaged||process.argv?.includes('--no-sbs-handoff'))return false;
@@ -592,7 +602,8 @@ if(handoffToNewerSideBySideIfPresent()){app.quit();}else if(!app.requestSingleIn
   });
   app.on('second-instance',(_event,args)=>{
     if(args.includes('--uninstall'))void requestUninstall({cli:true});
-    else if(window && !window.isDestroyed()){if(window.isMinimized?.())window.restore();window.show();window.focus();}
+    else if(!window || window.isDestroyed?.()){if(!quitPreparing&&!quitAllowed)openWindow();}
+    else{if(window.isMinimized?.())window.restore();window.show();window.focus();}
   });
   if(process.argv.includes('--uninstall'))window.webContents.once('did-finish-load',async()=>{
    const res=await requestUninstall({cli:true});

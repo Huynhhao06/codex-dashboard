@@ -601,7 +601,7 @@ async function runDiagnosticAndAutoFix({
   fetcher=fetch,
   autoFix=true,
   uploadReport=false,
-  appVersion='0.4.4',
+  appVersion='0.4.5',
 }={}){
   const codexRoot=path.join(homeDir,'.codex');
   const checks=[];
@@ -632,12 +632,20 @@ async function runDiagnosticAndAutoFix({
   const allCodexDirs=[codexRoot,...orcaHomes];
   let fixedHttpsCount=0;
   let fixedBrowserPluginCount=0;
+  let fixedDuplicateTomlCount=0;
   for(const dir of allCodexDirs){
     const cfg=path.join(dir,'config.toml');
     const st=await safeLstat(cfg);
     if(!st?.isFile() || st.size>1048576 || !(await safeLstat(dir))?.isDirectory())continue;
     const txt=await fs.readFile(cfg,'utf8').catch(()=>null);
     let workingTxt=txt;
+    if(workingTxt!==null && /^[ \t]*multi_agent_v2[ \t]*=/m.test(workingTxt) && /^[ \t]*\[features\.multi_agent_v2\][ \t]*(?:#.*)?$/m.test(workingTxt)){
+      const deduped=workingTxt.replace(/^[ \t]*\[features\.multi_agent_v2\][ \t]*(?:#.*)?\r?\n[\s\S]*?(?=^[ \t]*\[(?![ \t]*\[)|(?![\s\S]))/gm,'').trim()+'\n';
+      if(autoFix && await atomicWriteText(cfg,deduped).then(()=>true,()=>false)){
+        fixedDuplicateTomlCount++;
+        workingTxt=deduped;
+      }
+    }
     if(workingTxt===null || !isValidChatgptBase(workingTxt)){
       const fixed=workingTxt===null?null:withHttpsBase(workingTxt);
       if(autoFix && isValidChatgptBase(fixed) && await atomicWriteText(cfg,fixed).then(()=>true,()=>false)){
@@ -669,6 +677,16 @@ async function runDiagnosticAndAutoFix({
         }
       }
     }
+  }
+  if(fixedDuplicateTomlCount>0){
+    actionsTaken.push('Đã chuẩn hoá các mục thiết lập bị trùng trong tệp cấu hình Codex.');
+    checks.push({
+      id:'toml_duplicate_key',
+      code:'ERR-CFG-UNSYNCED',
+      status:'auto_fixed',
+      title:'Cấu trúc tệp thiết lập Codex',
+      detail:'Đã tự động làm sạch các mục cấu hình bị trùng khoá.',
+    });
   }
   if(fixedHttpsCount>0){
     actionsTaken.push('Đã chuẩn hoá địa chỉ đồng bộ HTTPS cho Codex.');

@@ -1,9 +1,9 @@
 {
-  "version": "0.4.4",
+  "version": "0.4.5",
   "channel": "stable",
   "message": [
-    "Tinh gọn mục Cài đặt với nút Gỡ lỗi tự động 1 chạm, tự động đồng bộ kết nối ứng dụng mà không cần thao tác thủ công.",
-    "Tương thích hoàn chỉnh với Codex trên điện thoại (Mobile), trợ lý Dot và tiện ích điều khiển trình duyệt (@Browser).",
-    "Nâng độ ổn định kết nối và tự động cập nhật danh sách mô hình mới nhất."
+    "Khắc phục triệt để tình trạng đóng cửa sổ trên Windows nhưng tiến trình nền vẫn giữ phiên khiến không mở lại được giao diện.",
+    "Tự động làm sạch các mục khoá bị trùng trong tệp cấu hình Codex khi bấm Quét và gỡ lỗi tự động.",
+    "Nâng độ ổn định khởi động lại cửa sổ và đồng bộ kết nối trên cả Windows lẫn macOS."
   ]
 }
