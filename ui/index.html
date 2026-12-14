@@ -190,66 +190,29 @@
 <section data-panel="support" class="proxy-account" hidden><div class="support-intro"><img src="assets/dot.svg" alt="" width="86" height="86"><h2>Huynh Hảo</h2><p>Bạn muốn kết nối với ai?</p></div><div class="support-actions"><button id="support-group" data-symbol="people">Tham gia nhóm</button><button id="support-developer" data-symbol="bubble">Liên hệ nhà phát triển</button></div></section>
 <section data-panel="settings" class="proxy-account settings-hub" hidden>
   <div id="settings-subnav" class="prefs-segment" role="group" aria-label="Nhóm cài đặt">
-    <button type="button" data-settings-tab="diag" aria-pressed="true">Tự sửa lỗi</button>
-    <button type="button" data-settings-tab="errors" aria-pressed="false">Mã lỗi</button>
+    <button type="button" data-settings-tab="diag" aria-pressed="true">Gỡ lỗi tự động</button>
     <button type="button" data-settings-tab="account" aria-pressed="false">Tài khoản</button>
     <button type="button" data-settings-tab="appearance" aria-pressed="false">Giao diện</button>
     <button type="button" data-settings-tab="system" aria-pressed="false">Hệ thống</button>
-    <button type="button" id="settings-tab-admin" data-settings-tab="admin" aria-pressed="false" hidden>Thuật toán</button>
+    <button type="button" id="settings-tab-admin" data-settings-tab="admin" aria-pressed="false" hidden>Điều phối</button>
   </div>
 
   <section id="diag-section" data-settings-group="diag" aria-labelledby="diag-heading">
     <div class="health-card">
       <div class="prefs-row">
         <div>
-          <h2 id="diag-heading">Chẩn đoán và tự sửa lỗi</h2>
-          <p>Kiểm tra kết nối, cấu hình Codex và số dư token trên máy.</p>
+          <h2 id="diag-heading">Gỡ lỗi tự động</h2>
+          <p>Tự động kiểm tra và đồng bộ lại trạng thái kết nối ứng dụng.</p>
         </div>
         <span id="diag-badge" class="prefs-status" data-state="idle" role="status">Sẵn sàng</span>
       </div>
       <div class="prefs-actions">
-        <button id="run-auto-diagnose" type="button" data-action="primary">Quét và tự sửa</button>
-        <button id="run-check-only" type="button">Chỉ kiểm tra</button>
-        <button id="send-diag-report" type="button">Gửi báo cáo cho Hỗ trợ</button>
+        <button id="run-auto-diagnose" type="button" data-action="primary">Quét và gỡ lỗi</button>
       </div>
     </div>
     <div id="diag-result-box" hidden>
       <p id="diag-summary-text" role="status"></p>
-      <output id="diag-report-code" hidden></output>
-      <details id="diag-details">
-        <summary>Chi tiết kiểm tra</summary>
-        <ul id="diag-check-list"></ul>
-      </details>
     </div>
-    <h3>Sửa nhanh</h3>
-    <div class="repair-list" aria-label="Sửa nhanh">
-      <button type="button" data-repair-action="restart_proxy" data-symbol="refresh">Khởi động lại kết nối</button>
-      <button type="button" data-repair-action="resync_config" data-symbol="sliders">Làm mới cấu hình Codex</button>
-      <button type="button" data-repair-action="sync_balance" data-symbol="plus">Đồng bộ số dư token</button>
-      <button type="button" data-repair-action="refresh_models" data-symbol="bubble">Hiện lại GPT-6.3 Astra</button>
-      <button type="button" data-repair-action="clean_project_overrides" data-symbol="settings">Gỡ xung đột dự án</button>
-      <button type="button" data-repair-action="tune_multi_agent" data-symbol="users">Tối ưu đa tác nhân</button>
-    </div>
-  </section>
-
-  <section id="error-catalog-section" data-settings-group="errors" aria-labelledby="error-catalog-heading" hidden>
-    <div class="prefs-row">
-      <h2 id="error-catalog-heading">Tra cứu mã lỗi</h2>
-      <output id="error-catalog-count" role="status"></output>
-    </div>
-    <label class="prefs-search" data-symbol="search">
-      <input id="error-catalog-search" type="search" placeholder="Tìm mã lỗi hoặc triệu chứng" aria-label="Tìm mã lỗi hoặc triệu chứng" autocomplete="off">
-    </label>
-    <div id="error-catalog-filters" role="group" aria-label="Lọc theo nhóm lỗi">
-      <button type="button" data-err-group="all" aria-pressed="true">Tất cả</button>
-      <button type="button" data-err-group="connection" aria-pressed="false">Kết nối</button>
-      <button type="button" data-err-group="config" aria-pressed="false">Cấu hình</button>
-      <button type="button" data-err-group="model" aria-pressed="false">Tài khoản và mô hình</button>
-      <button type="button" data-err-group="billing" aria-pressed="false">Thanh toán</button>
-      <button type="button" data-err-group="system" aria-pressed="false">Hệ thống</button>
-    </div>
-    <div id="error-catalog-list"></div>
-    <button id="catalog-retry" type="button" hidden>Tải lại danh mục</button>
   </section>
 
   <section id="account-supply-section" data-settings-group="account" aria-labelledby="settings-email" hidden>
@@ -403,21 +366,21 @@
   </section>
 
   <section id="admin-algo-section" data-settings-group="admin" aria-labelledby="admin-algo-heading" hidden>
-    <h2 id="admin-algo-heading">Thuật toán và định tuyến</h2>
+    <h2 id="admin-algo-heading">Điều phối và định tuyến</h2>
     <div class="prefs-box" id="proxy-mode-section">
       <div class="prefs-row">
-        <div><strong>Định tuyến Proxy</strong><output id="proxy-target-status" role="status"></output></div>
-        <div id="proxy-target-group" class="prefs-segment" role="group" aria-label="Định tuyến Proxy">
+        <div><strong>Định tuyến kết nối</strong><output id="proxy-target-status" role="status"></output></div>
+        <div id="proxy-target-group" class="prefs-segment" role="group" aria-label="Định tuyến kết nối">
           <button type="button" id="proxy-target-local" data-proxy-target="local" aria-pressed="false">Local</button>
           <button type="button" id="proxy-target-server" data-proxy-target="server" aria-pressed="false">Server</button>
-          <button type="button" id="proxy-target-off" data-proxy-target="off" aria-pressed="false">Tắt Proxy</button>
+          <button type="button" id="proxy-target-off" data-proxy-target="off" aria-pressed="false">Tắt</button>
         </div>
       </div>
     </div>
-    <h3>Thuật toán Proxy Local</h3>
+    <h3>Cấu hình nội bộ</h3>
     <form id="algo-form">
       <fieldset id="algo-controls" disabled class="prefs-box">
-        <legend class="sr">Tham số thuật toán</legend>
+        <legend class="sr">Tham số vận hành</legend>
         <label class="prefs-row"><span>Autopilot</span><input type="checkbox" role="switch" id="algo-autopilot"></label>
         <label class="prefs-row"><span>Phản hồi nhanh</span><input type="checkbox" role="switch" id="algo-stream-profile"></label>
         <label class="prefs-row"><span>Phiên độc lập</span><input type="checkbox" role="switch" id="algo-stateless-mode"></label>

@@ -62,7 +62,7 @@ function setup(hostConfirmsSensitive = false) {
   window.desktop = {
     hostConfirmsSensitive,
     onUiPreferences() {}, getUiPreferences: async () => null,
-    onUpdateState() {}, getErrorCatalog: async () => [],
+    onUpdateState() {},
     getAlgorithmConfig: () => new Promise(resolve => pending.push(resolve)),
     setProxyTarget: operation, repairAction: operation, disconnectProxy: () => operation('stop')
   };

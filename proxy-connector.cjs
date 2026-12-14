@@ -794,7 +794,7 @@ function proxyConnector({
                 active:false,
                 failClosed:true,
                 reason:'trial_exhausted',
-                message:'Gói dùng thử 500M token đã sử dụng hết. Hệ thống đã tự động chặn kết nối đi thẳng để bảo vệ thanh hạn mức ChatGPT gốc của bạn.',
+                message:'Gói dùng thử 500M token đã sử dụng hết. Vui lòng nạp thêm token trong ứng dụng để tiếp tục sử dụng.',
               }
             : {active:false};
           const syncRes=await fetcher(`http://127.0.0.1:${port}/local/sync-session`,{

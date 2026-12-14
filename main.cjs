@@ -200,7 +200,7 @@ async function isVerifiedAdmin(walletOnly=false){
   return latest.wallet?.admin===true || (!walletOnly && latest.proxy?.developerVerified===true);
 }
 async function assertAdminAccess(walletOnly=false){
-  if(!await isVerifiedAdmin(walletOnly))throw Error(walletOnly?'Cần quyền nhà phát triển.':'Chỉ quản trị viên mới được phép chỉnh thuật toán.');
+  if(!await isVerifiedAdmin(walletOnly))throw Error(walletOnly?'Cần quyền nhà phát triển.':'Chỉ quản trị viên mới được phép thay đổi cấu hình này.');
 }
 async function checkForUpdates(){
  if(uninstalling||quitPreparing||quitAllowed)return;
@@ -415,14 +415,17 @@ if(handoffToNewerSideBySideIfPresent()){app.quit();}else if(!app.requestSingleIn
       uploadReport:o.uploadReport===true,
       appVersion:app.getVersion(),
     });
-    if(o.uploadReport===true && res.uploaded===true && res.reportCode){
-      try{clipboard.writeText(res.reportCode);}catch{}
-    }
     const latest=await inspect(true);
-    return {...res,snapshot:latest};
+    return {
+      ok:res.issueCount===0,
+      fixedCount:res.fixedCount,
+      issueCount:res.issueCount,
+      summaryText:res.summaryText,
+      snapshot:latest,
+    };
   },1);
   bind('repairAction',async action=>{
-    if(typeof action!=='string')throw Error('Thao tác sửa lỗi không hợp lệ.');
+    if(typeof action!=='string')throw Error('Thao tác không hợp lệ.');
     if(action==='factory_reset' && !await confirmInApp(window,RESET_DETAIL))return {cancelled:true};
     const res=await runRepairAction(action,{
       proxy,isVerifiedAdmin,
@@ -433,7 +436,7 @@ if(handoffToNewerSideBySideIfPresent()){app.quit();}else if(!app.requestSingleIn
       resetUpdateChannel:()=>saveChannel('stable'),
     });
     const latest=await inspect(true);
-    return {ok:Boolean(res?.ok!==false),message:res?.message||res?.summaryText||'Đã hoàn tất.',report:res?.checks?res:null,snapshot:latest};
+    return {ok:Boolean(res?.ok!==false),message:res?.message||res?.summaryText||'Đã hoàn tất.',snapshot:latest};
   },1);
   bind('getAlgorithmConfig',async()=>{
     await assertAdminAccess();

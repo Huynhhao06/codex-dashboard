@@ -85,70 +85,36 @@
   bridge.onUiPreferences(applyPreferences);
   bridge.getUiPreferences().then(applyPreferences).catch(showError);
 
-  const statusLabels = {ok:'Ổn định', auto_fixed:'Đã sửa', action_needed:'Cần xử lý', warning:'Cảnh báo', info:'Lưu ý'};
   function diagnosticStatus(message, state) {
     $('diag-badge').textContent = message;
     $('diag-badge').dataset.state = state;
   }
-  function renderReport(report, sent = false) {
-    const {issueCount, fixedCount, uploaded, reportCode} = report;
-    diagnosticStatus(issueCount ? issueCount + ' mục cần chú ý' : fixedCount ? 'Đã sửa ' + fixedCount + ' lỗi' : 'Không có lỗi',
+  function renderReport(report) {
+    const {issueCount, fixedCount} = report;
+    diagnosticStatus(issueCount ? 'Cần chú ý' : fixedCount ? 'Đã đồng bộ' : 'Ổn định',
       issueCount ? 'warn' : 'ok');
     $('diag-result-box').hidden = false;
-    $('diag-summary-text').textContent = report.summaryText || 'Đã kiểm tra xong.';
-    const code = $('diag-report-code');
-    code.hidden = !reportCode;
-    const prefix = uploaded ? 'Đã gửi cho Hỗ trợ · ' : sent ? 'Chưa gửi được · ' : 'Mã kiểm tra · ';
-    code.replaceChildren(prefix, node('code', reportCode || ''));
-    const list = $('diag-check-list');
-    list.replaceChildren();
-    for (const item of report.checks || []) {
-      const li = node('li', '');
-      li.dataset.status = item.status;
-      const head = node('div', '', 'check-line');
-      head.append(node('strong', item.title), node('span', statusLabels[item.status] || 'Kiểm tra'));
-      li.append(head);
-      if (item.code) {
-        const link = node('button', item.code, 'check-code');
-        link.type = 'button';
-        link.addEventListener('click', () => {
-          $('error-catalog-search').value = item.code;
-          showGroup('errors');
-          filterCatalog('all');
-          const match = $('error-catalog-list').querySelector('details');
-          if (match) match.open = true;
-          $('error-catalog-search').focus();
-        });
-        li.append(link);
-      }
-      li.append(node('p', item.detail || ''));
-      list.append(li);
-    }
-    $('diag-details').hidden = !list.children.length;
-    $('diag-details').open = issueCount > 0;
+    $('diag-summary-text').textContent = report.summaryText || 'Đã đồng bộ tự động.';
   }
   function setRepairBusy(busy) {
     repairBusy = busy;
     for (const btn of all('[data-repair-action], .health-card button')) btn.disabled = busy;
   }
-  async function diagnose(options) {
+  async function diagnose() {
     if (repairBusy) return;
     setRepairBusy(true);
     $('diag-result-box').hidden = true;
-    diagnosticStatus(options.uploadReport ? 'Đang gửi…' : options.autoFix ? 'Đang quét và sửa…' : 'Đang kiểm tra…', 'running');
+    diagnosticStatus('Đang xử lý…', 'running');
     try {
-      const report = await bridge.diagnoseAndFix(options);
+      const report = await bridge.diagnoseAndFix();
       if (report.snapshot) renderSnapshot(report.snapshot);
-      renderReport(report, options.uploadReport);
-      if (options.uploadReport && !report.uploaded) notify('Chưa gửi được báo cáo. Vui lòng thử lại.', 'warning');
+      renderReport(report);
     } catch (err) {
-      diagnosticStatus('Kiểm tra thất bại', 'warn');
+      diagnosticStatus('Chưa hoàn tất', 'warn');
       showError(err);
     } finally { setRepairBusy(false); }
   }
-  $('run-auto-diagnose').addEventListener('click', () => diagnose({autoFix:true}));
-  $('run-check-only').addEventListener('click', () => diagnose({autoFix:false}));
-  $('send-diag-report').addEventListener('click', () => diagnose({autoFix:false, uploadReport:true}));
+  $('run-auto-diagnose').addEventListener('click', () => void diagnose());
 
   async function repair(action, btn) {
     if (repairBusy) return;
@@ -161,7 +127,6 @@
       const result = await bridge.repairAction(action);
       if (result?.cancelled) return;
       if (result.snapshot) renderSnapshot(result.snapshot);
-      if (result.report) renderReport(result.report);
       notify(result.message || 'Đã hoàn tất.', result.ok === false ? 'warning' : 'success');
     } catch (err) { showError(err); }
     finally {
@@ -173,61 +138,6 @@
     const btn = event.target.closest('[data-repair-action]');
     if (btn) void repair(btn.dataset.repairAction, btn);
   });
-
-  let errors = [], errorGroup = 'all';
-  const normalize = text => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
-  function filterCatalog(group) {
-    errorGroup = group;
-    const query = normalize($('error-catalog-search').value.trim());
-    for (const btn of all('[data-err-group]')) pressed(btn, btn.dataset.errGroup === group);
-    const matches = errors.filter(({item, text}) => (group === 'all' || item.group === group) && text.includes(query));
-    $('error-catalog-count').textContent = matches.length + ' / ' + errors.length + ' mã lỗi';
-    const list = $('error-catalog-list');
-    list.replaceChildren();
-    if (!matches.length) {
-      list.append(node('p', 'Không có kết quả. Hãy thử từ khóa khác hoặc chọn Tất cả.'));
-      return;
-    }
-    for (const {item} of matches) {
-      const detail = node('details', '');
-      detail.name = 'catalog';
-      const head = node('summary', '');
-      head.append(node('code', item.code), node('span', item.title));
-      const body = node('dl', '');
-      for (const [name, value] of [['Biểu hiện', item.symptom], ['Nguyên nhân', item.cause], ['Cách khắc phục', item.fixSummary]]) {
-        body.append(node('dt', name), node('dd', value));
-      }
-      detail.append(head, body);
-      if (item.autoFixable && item.fixAction) {
-        const fix = node('button', 'Tự sửa lỗi này');
-        fix.type = 'button';
-        fix.dataset.action = 'primary';
-        fix.dataset.repairAction = item.fixAction;
-        fix.disabled = repairBusy;
-        detail.append(fix);
-      }
-      list.append(detail);
-    }
-  }
-  async function loadCatalog() {
-    $('catalog-retry').hidden = true;
-    $('error-catalog-count').textContent = 'Đang tải…';
-    try {
-      const catalog = await bridge.getErrorCatalog();
-      errors = catalog.map(item => ({
-        item, text:normalize([item.code, item.groupLabel, item.title, item.symptom, item.cause, item.fixSummary].join(' '))
-      }));
-      filterCatalog(errorGroup);
-    } catch (err) {
-      $('catalog-retry').hidden = false;
-      $('error-catalog-count').textContent = 'Chưa tải được mã lỗi';
-      showError(err);
-    }
-  }
-  $('error-catalog-search').addEventListener('input', () => filterCatalog(errorGroup));
-  for (const btn of all('[data-err-group]')) btn.addEventListener('click', () => filterCatalog(btn.dataset.errGroup));
-  $('catalog-retry').addEventListener('click', loadCatalog);
-  void loadCatalog();
 
   const service = $('service-link'), code = $('service-code'), activate = $('service-activate');
   const serviceStatus = $('service-status');
@@ -434,7 +344,7 @@
       }
       algorithmReady = true;
       status.textContent = config.liveLocalProxy ? 'Cấu hình đang áp dụng trên máy.' : 'Cấu hình có hiệu lực khi bật Proxy Local.';
-      if (action !== 'read') notify(action === 'save' ? 'Đã lưu thuật toán.' : 'Đã khôi phục thuật toán.', 'success');
+      if (action !== 'read') notify(action === 'save' ? 'Đã lưu cấu hình.' : 'Đã khôi phục cấu hình.', 'success');
     } catch (err) {
       if (!canManage(snapshot) || revision !== adminRevision) return;
       status.textContent = err.message || 'Chưa cập nhật được cấu hình.';

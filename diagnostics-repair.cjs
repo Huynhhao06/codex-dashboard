@@ -15,10 +15,10 @@ const ERROR_CATALOG=Object.freeze([
     group:'connection',
     groupLabel:'Kết nối',
     severity:'error',
-    title:'Cổng kết nối nội bộ 127.0.0.1:8787 đang tắt',
-    symptom:'Codex báo ECONNREFUSED 127.0.0.1:8787 hoặc không gửi được tin nhắn.',
-    cause:'Tiến trình nền bị hệ điều hành tắt, phần mềm diệt virus chặn, hoặc vừa khởi động máy chưa kịp mở cổng.',
-    fixSummary:'Khởi động lại tiến trình cổng 127.0.0.1:8787 và kiểm tra lại kết nối.',
+    title:'Dịch vụ kết nối nền trên máy đang tạm dừng',
+    symptom:'Codex báo lỗi kết nối cục bộ hoặc không gửi được tin nhắn mới.',
+    cause:'Tiến trình kết nối nền chưa kịp khởi động cùng hệ thống hoặc bị phần mềm bảo mật trên máy tạm dừng.',
+    fixSummary:'Khởi động lại dịch vụ kết nối nền và đồng bộ lại trạng thái ứng dụng.',
     autoFixable:true,
     fixAction:'restart_proxy',
   },
@@ -27,10 +27,10 @@ const ERROR_CATALOG=Object.freeze([
     group:'connection',
     groupLabel:'Kết nối',
     severity:'warning',
-    title:'Lệch cổng kết nối IPv6 [::1]:8787',
-    symptom:'Có lúc gửi được chat, có lúc báo lỗi kết nối ngẫu nhiên trên một số bản Codex.',
-    cause:'Máy gọi qua địa chỉ localhost dạng IPv6 ([::1]) nhưng cầu nối nền mới chỉ mở nhánh IPv4.',
-    fixSummary:'Làm mới lại tiến trình cổng 8787 để mở đồng thời cả IPv4 và IPv6.',
+    title:'Kết nối mạng nội bộ IPv6 chưa đồng bộ',
+    symptom:'Có lúc gửi được tin nhắn, có lúc báo lỗi kết nối gián đoạn trên một số thiết bị.',
+    cause:'Hệ điều hành ưu tiên gọi qua giao thức IPv6 nhưng nhánh kết nối này chưa được làm mới đồng thời.',
+    fixSummary:'Làm mới dịch vụ kết nối để đồng bộ đồng thời cả hai giao thức IPv4 và IPv6.',
     autoFixable:true,
     fixAction:'restart_proxy',
   },
@@ -39,10 +39,10 @@ const ERROR_CATALOG=Object.freeze([
     group:'connection',
     groupLabel:'Kết nối',
     severity:'error',
-    title:'Lỗi 502 Bad Gateway sau khi gập máy hoặc đổi mạng Wi-Fi',
-    symptom:'Codex hiện thông báo "unexpected status 502 Bad Gateway: Upstream request failed".',
-    cause:'Sau khi máy tính thức dậy từ chế độ ngủ (Sleep) hoặc chuyển sang mạng Wi-Fi mới, kết nối mạng cũ bị kẹt.',
-    fixSummary:'Xả sạch kết nối mạng cũ bị kẹt và khởi động lại cầu nối 127.0.0.1:8787.',
+    title:'Kết nối tạm gián đoạn sau khi máy ngủ hoặc đổi mạng Wi-Fi',
+    symptom:'Codex hiện thông báo lỗi mạng tạm thời (502 Bad Gateway) khi gửi yêu cầu.',
+    cause:'Sau khi mở máy từ chế độ nghỉ hoặc đổi mạng Wi-Fi, phiên kết nối cũ chưa kịp làm mới.',
+    fixSummary:'Làm mới lại phiên mạng và khởi động lại dịch vụ kết nối nền.',
     autoFixable:true,
     fixAction:'restart_proxy',
   },
@@ -51,10 +51,10 @@ const ERROR_CATALOG=Object.freeze([
     group:'connection',
     groupLabel:'Kết nối',
     severity:'error',
-    title:'Lệch phiên đồng bộ giữa App và cổng nền (HTTP 403)',
-    symptom:'Đã mở App nhưng trạng thái vẫn ở chế độ chờ hoặc chưa nhận gói token mới.',
-    cause:'Tệp kết nối nền cũ trên máy chưa cập nhật theo tên miền máy chủ mới nhất.',
-    fixSummary:'Tải lại bộ kết nối mới nhất từ máy chủ và đồng bộ lại phiên thiết bị.',
+    title:'Phiên đồng bộ giữa ứng dụng và dịch vụ nền chưa khớp',
+    symptom:'Đã mở ứng dụng nhưng trạng thái vẫn đang chờ đồng bộ hoặc chưa cập nhật số dư mới.',
+    cause:'Tệp dịch vụ nền trên máy thuộc bản cũ chưa đồng bộ theo cấu hình máy chủ hiện tại.',
+    fixSummary:'Tải lại bản dịch vụ mới nhất từ máy chủ và làm mới phiên thiết bị.',
     autoFixable:true,
     fixAction:'restart_proxy',
   },
@@ -63,10 +63,10 @@ const ERROR_CATALOG=Object.freeze([
     group:'connection',
     groupLabel:'Kết nối',
     severity:'warning',
-    title:'Chưa kết nối được tới máy chủ huynhhao.site',
-    symptom:'Không kiểm tra được số dư mới hoặc không tải được bản cập nhật.',
-    cause:'Mạng Internet bị ngắt, Wi-Fi yêu cầu đăng nhập trang chào (captive portal), hoặc DNS nhà mạng chặn tạm thời.',
-    fixSummary:'Kiểm tra lại kết nối Internet / đổi DNS 1.1.1.1 hoặc 8.8.8.8 rồi bấm Quét & Tự sửa.',
+    title:'Chưa kết nối được tới máy chủ dịch vụ',
+    symptom:'Không kiểm tra được số dư mới hoặc chưa kiểm tra được bản cập nhật.',
+    cause:'Mạng Internet đang gián đoạn, Wi-Fi yêu cầu đăng nhập trang chào, hoặc DNS nhà mạng phản hồi chậm.',
+    fixSummary:'Kiểm tra lại kết nối Internet hoặc DNS rồi bấm Quét và gỡ lỗi.',
     autoFixable:true,
     fixAction:'sync_balance',
   },
@@ -75,10 +75,10 @@ const ERROR_CATALOG=Object.freeze([
     group:'config',
     groupLabel:'Cấu hình Codex',
     severity:'error',
-    title:'Cấu hình Codex (config.toml) chưa trỏ qua cổng bảo vệ',
-    symptom:'Dùng Codex thấy thanh hạn mức 5 giờ / 1 tuần của ChatGPT bị tụt nhanh bất thường.',
-    cause:'Tệp ~/.codex/config.toml (hoặc hồ sơ Orca) bị phần mềm khác ghi đè hoặc bị xoá mất dòng kết nối.',
-    fixSummary:'Sao lưu tệp hiện tại và ghi lại cấu hình chuẩn cho toàn bộ hồ sơ Codex trên máy.',
+    title:'Thiết lập kết nối của Codex chưa đồng bộ với ứng dụng',
+    symptom:'Trạng thái hiển thị trên Codex chưa cập nhật theo tài khoản dịch vụ đang bật.',
+    cause:'Tệp thiết lập của Codex bị ứng dụng khác thay đổi hoặc chưa hoàn tất bước đồng bộ.',
+    fixSummary:'Sao lưu thiết lập hiện tại và đồng bộ lại cấu hình chuẩn cho các hồ sơ Codex trên máy.',
     autoFixable:true,
     fixAction:'resync_config',
   },
@@ -87,10 +87,10 @@ const ERROR_CATALOG=Object.freeze([
     group:'config',
     groupLabel:'Cấu hình Codex',
     severity:'error',
-    title:'Đang tạm ngừng cung cấp token nhưng config.toml vẫn trỏ vào cổng 8787',
-    symptom:'Đã tắt Proxy nhưng mở Codex lại báo không kết nối được mạng.',
-    cause:'Tệp config.toml chưa được trả về mặc định khi tiến trình nền dừng đột ngột.',
-    fixSummary:'Trả tệp config.toml về trạng thái kết nối trực tiếp OpenAI nguyên bản.',
+    title:'Đang tắt cung cấp token nhưng Codex chưa chuyển về mặc định',
+    symptom:'Đã chọn ngừng cung cấp token nhưng mở Codex vẫn báo chờ kết nối dịch vụ.',
+    cause:'Thiết lập của Codex chưa kịp khôi phục về mặc định khi ứng dụng đóng đột ngột.',
+    fixSummary:'Khôi phục thiết lập của Codex về trạng thái mặc định ban đầu.',
     autoFixable:true,
     fixAction:'resync_config',
   },
@@ -99,10 +99,10 @@ const ERROR_CATALOG=Object.freeze([
     group:'config',
     groupLabel:'Cấu hình Codex',
     severity:'error',
-    title:'Lỗi chatgpt_base_url làm ngắt Codex Mobile, Dot, @Browser hoặc báo lỗi HTTPS origin',
-    symptom:'Codex báo "workspace backend must use an HTTPS origin", bản Mobile không tìm thấy máy, hoặc Dot / Apps MCP bị ngắt.',
-    cause:'Dòng chatgpt_base_url trong tệp config.toml bị trỏ sai tên miền hoặc dùng http:// thay vì https://chatgpt.com/backend-api/.',
-    fixSummary:'Tự động chuẩn hoá chatgpt_base_url về https://chatgpt.com/backend-api/ (vẫn giữ nguyên bảo vệ hạn mức qua cổng 8787).',
+    title:'Địa chỉ đồng bộ tài khoản chưa đúng định dạng HTTPS chuẩn',
+    symptom:'Bản Mobile chưa tìm thấy máy tính, trợ lý Dot tạm ngưng hoặc Codex báo lỗi định dạng HTTPS.',
+    cause:'Địa chỉ dịch vụ phụ trợ trong thiết lập cũ chưa được cập nhật về địa chỉ HTTPS tiêu chuẩn.',
+    fixSummary:'Tự động chuẩn hoá địa chỉ đồng bộ HTTPS cho Codex Mobile, Dot và tiện ích mở rộng.',
     autoFixable:true,
     fixAction:'resync_config',
   },
@@ -111,10 +111,10 @@ const ERROR_CATALOG=Object.freeze([
     group:'config',
     groupLabel:'Cấu hình Codex',
     severity:'warning',
-    title:'Đường dẫn plugin trình duyệt (@Browser / Chrome) trong config.toml bị cũ sau khi Codex cập nhật',
-    symptom:'Gọi @Browser hoặc điều khiển trình duyệt trong Codex báo "Cannot find module .../browser/.../browser-service.mjs".',
-    cause:'Tệp config.toml còn lưu đường dẫn phiên bản plugin trình duyệt cũ đã bị Codex xoá khi tự cập nhật.',
-    fixSummary:'Tự động cập nhật NODE_REPL_TRUSTED_SERVICES khớp đúng phiên bản plugin trình duyệt hiện có trên máy.',
+    title:'Tiện ích điều khiển trình duyệt (@Browser) chưa cập nhật theo bản Codex mới',
+    symptom:'Khi dùng @Browser trong Codex xuất hiện thông báo không tìm thấy tệp tiện ích trình duyệt.',
+    cause:'Sau khi Codex tự cập nhật phiên bản mới, đường dẫn tiện ích trình duyệt đi kèm chưa được làm mới.',
+    fixSummary:'Tự động đồng bộ đường dẫn tiện ích trình duyệt khớp với bản Codex đang cài trên máy.',
     autoFixable:true,
     fixAction:'auto_fix_all',
   },
@@ -123,10 +123,10 @@ const ERROR_CATALOG=Object.freeze([
     group:'config',
     groupLabel:'Cấu hình Codex',
     severity:'warning',
-    title:'Thư mục dự án có cấu hình .codex/config.toml riêng đè lên cấu hình chung',
-    symptom:'Các dự án khác dùng bình thường nhưng cứ mở riêng 1 thư mục dự án là bị lỗi hoặc tụt hạn mức.',
-    cause:'Bên trong thư mục dự án đó có tệp .codex/config.toml riêng ghi đè nhà cung cấp mô hình.',
-    fixSummary:'Tự động gỡ dòng ghi đè xung đột trong .codex/config.toml của dự án (có giữ bản sao lưu).',
+    title:'Thư mục dự án có tệp cấu hình riêng gây xung đột kết nối',
+    symptom:'Các thư mục khác hoạt động bình thường nhưng riêng một thư mục dự án bị lệch thiết lập.',
+    cause:'Bên trong thư mục dự án đó có tệp thiết lập cục bộ ghi đè lên thiết lập chung của máy.',
+    fixSummary:'Sao lưu tệp cũ và gỡ bỏ dòng thiết lập gây xung đột trong thư mục dự án.',
     autoFixable:true,
     fixAction:'clean_project_overrides',
   },
@@ -135,10 +135,10 @@ const ERROR_CATALOG=Object.freeze([
     group:'config',
     groupLabel:'Cấu hình Codex',
     severity:'info',
-    title:'Lỗi "ChatGPT backend changed; start a new thread"',
-    symptom:'Gõ tiếp vào đoạn chat cũ thì Codex báo "ChatGPT backend changed; start a new thread before sending more content".',
-    cause:'Đoạn chat đó được mở từ trước khi bạn bật hoặc đổi chế độ kết nối nên vẫn giữ phiên máy chủ cũ.',
-    fixSummary:'Bấm nút dấu + (Trò chuyện mới / New thread) trong Codex Desktop để bắt đầu luồng mới.',
+    title:'Đoạn hội thoại cũ cần mở phiên trò chuyện mới',
+    symptom:'Nhắn tiếp vào đoạn hội thoại cũ thì Codex yêu cầu mở cuộc trò chuyện mới.',
+    cause:'Đoạn hội thoại đó được tạo trước khi bạn thay đổi trạng thái kết nối nên còn lưu phiên cũ.',
+    fixSummary:'Bấm nút dấu + (Trò chuyện mới) trong Codex để tiếp tục làm việc.',
     autoFixable:false,
     fixAction:null,
   },
@@ -147,10 +147,10 @@ const ERROR_CATALOG=Object.freeze([
     group:'model',
     groupLabel:'Tài khoản & Mô hình',
     severity:'warning',
-    title:'Chưa đăng nhập tài khoản ChatGPT trong Codex hoặc phiên đã hết hạn',
-    symptom:'Codex báo 401 Unauthorized hoặc mục Tổng quan hiện "Chưa đăng nhập Codex".',
-    cause:'Bạn chưa đăng nhập tài khoản ChatGPT vào ứng dụng Codex Desktop, hoặc phiên đăng nhập lâu ngày đã hết hạn.',
-    fixSummary:'Mở ứng dụng Codex Desktop và đăng nhập lại tài khoản ChatGPT của bạn (App không thu mật khẩu).',
+    title:'Chưa đăng nhập tài khoản trong Codex hoặc phiên đã hết hạn',
+    symptom:'Codex yêu cầu xác thực lại tài khoản hoặc mục Tổng quan báo chưa đăng nhập.',
+    cause:'Ứng dụng Codex trên máy chưa đăng nhập tài khoản hoặc phiên đăng nhập lâu ngày đã hết hạn.',
+    fixSummary:'Mở ứng dụng Codex và đăng nhập lại tài khoản của bạn.',
     autoFixable:false,
     fixAction:null,
   },
@@ -159,10 +159,10 @@ const ERROR_CATALOG=Object.freeze([
     group:'model',
     groupLabel:'Tài khoản & Mô hình',
     severity:'warning',
-    title:'Không thấy mô hình GPT-6.3 Astra trong danh sách chọn của Codex',
-    symptom:'Mở menu chọn model trong Codex Desktop chỉ thấy các model cũ, không thấy GPT-6.3 Astra.',
-    cause:'Bộ nhớ đệm danh sách mô hình (models_cache.json) của Codex lưu bản cũ từ trước khi kết nối.',
-    fixSummary:'Xoá bộ nhớ đệm model cũ và nạp lại danh sách mô hình mới nhất, sau đó tắt mở lại Codex Desktop.',
+    title:'Danh sách mô hình chưa hiển thị bản GPT-6.3 Astra mới nhất',
+    symptom:'Menu chọn mô hình trong Codex vẫn hiển thị danh sách cũ từ lần mở trước.',
+    cause:'Bộ nhớ đệm danh sách mô hình trên máy chưa được làm mới sau khi kết nối.',
+    fixSummary:'Làm mới bộ nhớ đệm mô hình trên máy, sau đó khởi động lại ứng dụng Codex.',
     autoFixable:true,
     fixAction:'refresh_models',
   },
@@ -171,10 +171,10 @@ const ERROR_CATALOG=Object.freeze([
     group:'model',
     groupLabel:'Tài khoản & Mô hình',
     severity:'info',
-    title:'Đầy bộ nhớ cuộc trò chuyện ("ran out of room in the model\'s context window")',
-    symptom:'Đoạn chat kéo dài nhiều giờ báo lỗi đầy context window và không trả lời tiếp được.',
-    cause:'Tổng lượng chữ và tệp đính kèm trong cùng 1 cuộc hội thoại đã vượt giới hạn bộ nhớ tối đa của mô hình AI.',
-    fixSummary:'Bấm dấu + mở Trò chuyện mới (New thread) trong Codex và chia nhỏ yêu cầu theo từng phần.',
+    title:'Cuộc trò chuyện đã đạt giới hạn độ dài ngữ cảnh',
+    symptom:'Đoạn hội thoại kéo dài nhiều giờ báo đầy bộ nhớ ngữ cảnh và không nhận thêm tin nhắn.',
+    cause:'Tổng dung lượng văn bản và tệp đính kèm trong một cuộc hội thoại đã chạm trần xử lý của mô hình.',
+    fixSummary:'Bấm dấu + mở Trò chuyện mới trong Codex để tiếp tục công việc.',
     autoFixable:false,
     fixAction:null,
   },
@@ -183,10 +183,10 @@ const ERROR_CATALOG=Object.freeze([
     group:'model',
     groupLabel:'Tài khoản & Mô hình',
     severity:'warning',
-    title:'Lỗi tham số suy luận ("requires reasoning.context to be all_turns")',
-    symptom:'Codex dừng trả lời kèm thông báo lỗi reasoning.context phải là all_turns.',
-    cause:'Bản kết nối nền trên máy đã cũ so với định dạng suy luận mới của Codex.',
-    fixSummary:'Đồng bộ lại bộ kết nối mới nhất trên cổng 8787 và tạo Trò chuyện mới.',
+    title:'Định dạng tham số hội thoại cần được đồng bộ lại',
+    symptom:'Codex báo cần đồng bộ lại ngữ cảnh suy luận khi gửi tin nhắn.',
+    cause:'Phiên kết nối nền trên máy chưa cập nhật theo định dạng mới của ứng dụng Codex.',
+    fixSummary:'Làm mới dịch vụ kết nối nền và bắt đầu cuộc trò chuyện mới.',
     autoFixable:true,
     fixAction:'restart_proxy',
   },
@@ -195,10 +195,10 @@ const ERROR_CATALOG=Object.freeze([
     group:'model',
     groupLabel:'Tài khoản & Mô hình',
     severity:'warning',
-    title:'Số tác nhân con Multi-Agent đặt vượt quá sức chịu tải RAM của máy',
-    symptom:'Khi chạy tác vụ lớn gọi nhiều tác nhân cùng lúc, máy bị đơ, quạt kêu to hoặc tự ngắt task thứ 4–5.',
-    cause:'Mỗi tác nhân con của Codex tiêu tốn thêm RAM và CPU trên máy tính; đặt số lượng quá cao làm tràn bộ nhớ.',
-    fixSummary:'Đưa số tác nhân Multi-Agent về mức Tự động khuyên dùng theo đúng dung lượng RAM của máy.',
+    title:'Số tác nhân chạy song song đặt cao hơn dung lượng RAM khuyến nghị',
+    symptom:'Khi mở nhiều tác nhân cùng lúc, máy chạy chậm hoặc tác vụ phụ tự dừng sớm.',
+    cause:'Mỗi tác nhân chạy đồng thời sử dụng thêm bộ nhớ RAM và CPU của máy tính.',
+    fixSummary:'Đưa giới hạn đa tác nhân về mức Tự động phù hợp với cấu hình phần cứng của máy.',
     autoFixable:true,
     fixAction:'tune_multi_agent',
   },
@@ -207,10 +207,10 @@ const ERROR_CATALOG=Object.freeze([
     group:'billing',
     groupLabel:'Số dư & Thanh toán',
     severity:'warning',
-    title:'Đã chuyển khoản mua token nhưng trên App chưa cộng số dư mới',
-    symptom:'Quét mã VietQR chuyển khoản thành công trên web nhưng mở App vẫn thấy số dư cũ.',
-    cause:'Phiên thiết bị trên máy chưa kịp làm mới lại với máy chủ, hoặc lúc mua dán nhầm mã TB-... của máy khác.',
-    fixSummary:'Bấm Đồng bộ lại số dư để nhận ngay gói token mới mua; nếu vẫn bằng 0 hãy kiểm tra mã TB-... trên hoá đơn.',
+    title:'Số dư token mới nạp đang chờ đồng bộ về máy',
+    symptom:'Đã hoàn tất thanh toán trên trang web nhưng số dư hiển thị trên ứng dụng chưa cập nhật.',
+    cause:'Ứng dụng trên máy chưa kịp làm mới phiên đồng bộ với máy chủ hoặc nhập sai mã thiết bị khi thanh toán.',
+    fixSummary:'Đồng bộ lại số dư từ máy chủ và kiểm tra mã thiết bị TB-... trên biên nhận.',
     autoFixable:true,
     fixAction:'sync_balance',
   },
@@ -219,10 +219,10 @@ const ERROR_CATALOG=Object.freeze([
     group:'billing',
     groupLabel:'Số dư & Thanh toán',
     severity:'warning',
-    title:'Đã dùng hết số dư token (Lá chắn tự động chặn để bảo vệ hạn mức gốc)',
-    symptom:'Codex dừng và thông báo gói dùng thử 500M hoặc số dư token đã hết (HTTP 403).',
-    cause:'Hệ thống chủ động khoá luồng khi hết token để không âm thầm làm tụt thanh hạn mức ChatGPT gốc của bạn.',
-    fixSummary:'Bấm "Mua token" để nạp thêm, hoặc bấm "Ngừng cung cấp token" nếu muốn quay về dùng trực tiếp ChatGPT gốc.',
+    title:'Số dư token của thiết bị đã sử dụng hết',
+    symptom:'Codex tạm dừng phản hồi và thông báo gói token hiện tại đã hết số dư.',
+    cause:'Thiết bị đã sử dụng hết lượng token hiện có trong tài khoản dịch vụ.',
+    fixSummary:'Bấm "Mua token" để nạp thêm hoặc chọn "Ngừng cung cấp token" trong mục Tài khoản.',
     autoFixable:false,
     fixAction:null,
   },
@@ -231,10 +231,10 @@ const ERROR_CATALOG=Object.freeze([
     group:'system',
     groupLabel:'Cài đặt & Hệ thống',
     severity:'warning',
-    title:'Bản cập nhật tải dở bị kẹt hoặc trình duyệt / Windows cảnh báo khi cài',
-    symptom:'Bấm cập nhật báo lỗi tệp tạm, hoặc Windows hiện bảng xanh SmartScreen khi mở bộ cài mới.',
-    cause:'Mạng chập chờn làm hỏng tệp cập nhật tải dở; hoặc Windows cảnh báo mặc định với bộ cài mới phát hành (không phải virus).',
-    fixSummary:'Dọn sạch thư mục đệm cập nhật bị kẹt và kiểm tra lại bản mới (với bảng Windows bấm More info → Run anyway).',
+    title:'Tệp tải cập nhật tạm thời bị gián đoạn',
+    symptom:'Quá trình tải bản cập nhật mới dừng giữa chừng khi mạng chập chờn.',
+    cause:'Kết nối mạng không ổn định làm tệp tạm trong thư mục cập nhật chưa hoàn chỉnh.',
+    fixSummary:'Dọn sạch tệp cập nhật tạm thời để ứng dụng tải lại gói cài đặt mới.',
     autoFixable:true,
     fixAction:'clean_update_cache',
   },
@@ -349,7 +349,6 @@ async function inspectModelsCache(codexRoot){
   }
 }
 
-// Limit edits to simple root settings. Stop before tables and multiline strings.
 function editRootSettings(text,edit){
   const start=text.search(/^[ \t]*\[|^[^\r\n]*(?:"{3}|'{3})/m);
   return start<0?edit(text):edit(text.slice(0,start))+text.slice(start);
@@ -446,7 +445,7 @@ async function scanRecentSessionSignals(codexRoot,orcaHomes=[]){
 function withHttpsBase(text){
   const base='https://chatgpt.com/backend-api/';
   return editRootSettings(text,root=>root.replace(/^([ \t]*["']?chatgpt_base_url["']?[ \t]*=[ \t]*)(["'])([^"'\r\n]*)\2/gm,
-    (line,prefix,quote)=>prefix+quote+base+quote));
+    (_line,prefix,quote)=>prefix+quote+base+quote));
 }
 
 async function healBundledBrowserPluginPaths(tomlText,codexDir){
@@ -491,7 +490,6 @@ async function anyRoutedConfig(dirs,port){
     const st=await safeLstat(file);
     if(!st?.isFile() || st.size>1048576)continue;
     const text=await fs.readFile(file,'utf8');
-    // Broken HTTPS settings do not change where openai_base_url routes requests.
     if(isConfigRoutedToLocalProxy(withHttpsBase(text),port))return true;
   }
   return false;
@@ -516,7 +514,7 @@ async function cleanProjectConfigOverrides(projectConfigPaths){
       if(await fs.readFile(cfgPath,'utf8')!==cur)continue;
       await atomicWriteText(cfgPath,stripped);
       cleaned++;
-    }catch{ /* Report any unresolved files to the caller. */ }
+    }catch{}
   }
   return cleaned;
 }
@@ -603,7 +601,7 @@ async function runDiagnosticAndAutoFix({
   fetcher=fetch,
   autoFix=true,
   uploadReport=false,
-  appVersion='0.4.1',
+  appVersion='0.4.4',
 }={}){
   const codexRoot=path.join(homeDir,'.codex');
   const checks=[];
@@ -612,13 +610,12 @@ async function runDiagnosticAndAutoFix({
   let snap=await proxy.inspect({force:true});
   const intentionallyOff=snap.autoConnect===false;
 
-  // 1. Hardware Device ID check
   if(validDeviceCode(snap.deviceCode)){
     checks.push({
       id:'hardware_id',
       code:null,
       status:'ok',
-      title:'Mã định danh thiết bị',
+      title:'Định danh thiết bị',
       detail:`Đã xác minh mã thiết bị ${snap.deviceCode}.`,
     });
   }else{
@@ -626,12 +623,11 @@ async function runDiagnosticAndAutoFix({
       id:'hardware_id',
       code:'ERR-ORIGIN-403',
       status:'warning',
-      title:'Mã định danh thiết bị',
-      detail:'Chưa đọc được mã TB-... của máy. Hãy khởi động lại cổng kết nối để cấp lại.',
+      title:'Định danh thiết bị',
+      detail:'Chưa đọc được mã định danh của máy. Hãy làm mới lại kết nối.',
     });
   }
 
-  // 2. HTTPS chatgpt_base_url & bundled browser plugin path check & auto-fix across primary + Orca homes
   const orcaHomes=await discoverOrcaHomes(homeDir,codexRoot);
   const allCodexDirs=[codexRoot,...orcaHomes];
   let fixedHttpsCount=0;
@@ -652,8 +648,8 @@ async function runDiagnosticAndAutoFix({
           id:'https_origin',
           code:'ERR-CFG-HTTPS',
           status:'action_needed',
-          title:'Địa chỉ HTTPS trong config.toml',
-          detail:`Cần chuẩn hoá chatgpt_base_url về https://chatgpt.com/backend-api/ tại ${cfg}.`,
+          title:'Địa chỉ đồng bộ HTTPS',
+          detail:'Cần chuẩn hoá lại địa chỉ đồng bộ HTTPS cho Codex Mobile và tiện ích mở rộng.',
         });
       }
     }
@@ -667,46 +663,45 @@ async function runDiagnosticAndAutoFix({
             id:'browser_plugin_path',
             code:'ERR-BROWSER-PLUGIN',
             status:'action_needed',
-            title:'Đường dẫn plugin trình duyệt (@Browser)',
-            detail:`Cần cập nhật NODE_REPL_TRUSTED_SERVICES trong ${cfg} theo phiên bản Codex mới.`,
+            title:'Tiện ích trình duyệt (@Browser)',
+            detail:'Cần đồng bộ lại đường dẫn tiện ích trình duyệt theo bản Codex mới.',
           });
         }
       }
     }
   }
   if(fixedHttpsCount>0){
-    actionsTaken.push(`Đã chuẩn hoá chatgpt_base_url về https://chatgpt.com/backend-api/ cho ${fixedHttpsCount} tệp config.toml.`);
+    actionsTaken.push('Đã chuẩn hoá địa chỉ đồng bộ HTTPS cho Codex.');
     checks.push({
       id:'https_origin',
       code:'ERR-CFG-HTTPS',
       status:'auto_fixed',
-      title:'Địa chỉ HTTPS trong config.toml',
-      detail:`Đã tự động khôi phục kết nối chuẩn cho Codex Mobile, Dot và Apps MCP (${fixedHttpsCount} tệp).`,
+      title:'Địa chỉ đồng bộ HTTPS',
+      detail:'Đã tự động khôi phục kết nối chuẩn cho Codex Mobile, Dot và tiện ích mở rộng.',
     });
   }
   if(fixedBrowserPluginCount>0){
-    actionsTaken.push(`Đã đồng bộ đường dẫn plugin trình duyệt (@Browser) cho ${fixedBrowserPluginCount} tệp config.toml.`);
+    actionsTaken.push('Đã đồng bộ tiện ích trình duyệt (@Browser).');
     checks.push({
       id:'browser_plugin_path',
       code:'ERR-BROWSER-PLUGIN',
       status:'auto_fixed',
-      title:'Đường dẫn plugin trình duyệt (@Browser)',
-      detail:`Đã cập nhật NODE_REPL_TRUSTED_SERVICES khớp bản Codex hiện tại (${fixedBrowserPluginCount} tệp).`,
+      title:'Tiện ích trình duyệt (@Browser)',
+      detail:'Đã đồng bộ đường dẫn tiện ích trình duyệt khớp bản Codex hiện tại.',
     });
   }
 
-  // 3. Recent session error signals & project-level .codex/config.toml overrides
   const signals=await scanRecentSessionSignals(codexRoot,orcaHomes);
   if(signals.projectOverrides.length>0){
     const cleaned=autoFix && !intentionallyOff?await cleanProjectConfigOverrides(signals.projectOverrides):0;
     if(cleaned>0){
-      actionsTaken.push(`Đã gỡ cấu hình ghi đè xung đột trong ${cleaned} thư mục dự án (.codex/config.toml).`);
+      actionsTaken.push(`Đã gỡ thiết lập xung đột trong ${cleaned} thư mục dự án.`);
       checks.push({
         id:'project_override',
         code:'ERR-CFG-PROJECT',
         status:'auto_fixed',
-        title:'Cấu hình riêng trong thư mục dự án',
-        detail:`Đã tự động dọn ${cleaned} tệp .codex/config.toml dự án bị ghi đè làm rò hạn mức.`,
+        title:'Thiết lập riêng trong thư mục dự án',
+        detail:`Đã tự động đồng bộ lại ${cleaned} tệp thiết lập dự án bị xung đột.`,
       });
     }
     if(cleaned<signals.projectOverrides.length){
@@ -714,13 +709,12 @@ async function runDiagnosticAndAutoFix({
         id:'project_override',
         code:'ERR-CFG-PROJECT',
         status:'warning',
-        title:'Cấu hình riêng trong thư mục dự án',
-        detail:`Phát hiện ${signals.projectOverrides.length-cleaned} dự án có tệp .codex/config.toml riêng đè lên cấu hình bảo vệ.`,
+        title:'Thiết lập riêng trong thư mục dự án',
+        detail:`Phát hiện ${signals.projectOverrides.length-cleaned} dự án có thiết lập riêng gây xung đột kết nối.`,
       });
     }
   }
 
-  // 4. Loopback 127.0.0.1:8787 & [::1]:8787 + config.toml sync check
   let [v4Probe,v6Probe]=await probeLoopbacks(fetcher,port);
 
   if(intentionallyOff){
@@ -728,22 +722,22 @@ async function runDiagnosticAndAutoFix({
     if(stillRouted){
       if(autoFix){
         snap=await proxy.disconnect();
-        if(await anyRoutedConfig(allCodexDirs,port))throw Error('Chưa khôi phục được cấu hình trực tiếp cho tất cả hồ sơ Codex.');
-        actionsTaken.push('Đã trả config.toml về kết nối trực tiếp OpenAI do bạn đang chọn ngừng cung cấp token.');
+        if(await anyRoutedConfig(allCodexDirs,port))throw Error('Chưa khôi phục được thiết lập mặc định cho các hồ sơ Codex.');
+        actionsTaken.push('Đã khôi phục kết nối mặc định theo lựa chọn tạm ngừng cung cấp token.');
         checks.push({
           id:'proxy_port',
           code:'ERR-CFG-DEGRADED',
           status:'auto_fixed',
           title:'Trạng thái ngừng cung cấp token',
-          detail:'Đã tự động trả config.toml về mặc định để Codex không bị kẹt ở cổng 8787 đang tắt.',
+          detail:'Đã tự động trả thiết lập về mặc định.',
         });
       }else{
         checks.push({
           id:'proxy_port',
           code:'ERR-CFG-DEGRADED',
           status:'action_needed',
-          title:'Cấu hình Codex bị kẹt khi tắt Proxy',
-          detail:'Cổng 8787 đang tắt nhưng config.toml vẫn trỏ vào 8787.',
+          title:'Thiết lập kết nối khi tạm dừng dịch vụ',
+          detail:'Dịch vụ đang tạm dừng nhưng thiết lập Codex chưa trở về mặc định.',
         });
       }
     }else{
@@ -752,7 +746,7 @@ async function runDiagnosticAndAutoFix({
         code:null,
         status:'ok',
         title:'Trạng thái cung cấp token',
-        detail:'Đang tạm ngừng cung cấp token theo lựa chọn của bạn (Codex nối thẳng OpenAI).',
+        detail:'Đang tạm ngừng cung cấp token theo lựa chọn của bạn.',
       });
     }
   }else{
@@ -765,21 +759,21 @@ async function runDiagnosticAndAutoFix({
           snap=await proxy.setProxyTarget(desiredTarget);
           [v4Probe,v6Probe]=await probeLoopbacks(fetcher,port);
           if(v4Probe.ok && snap.daemonHealthy && snap.configSynced){
-            actionsTaken.push(`Đã làm mới cổng 127.0.0.1:${port} và đồng bộ lại ~/.codex/config.toml.`);
+            actionsTaken.push('Đã khởi động lại dịch vụ nền và đồng bộ lại thiết lập kết nối.');
             checks.push({
               id:'proxy_port',
               code:reasonCode,
               status:'auto_fixed',
-              title:`Cổng bảo vệ 127.0.0.1:${port} & config.toml`,
-              detail:`Đã tự động khởi động lại cầu nối (${desiredTarget==='local'?'Proxy Local':'Proxy Server'}) và ghi lại config.toml chuẩn.`,
+              title:'Dịch vụ kết nối nền',
+              detail:'Đã tự động làm mới kết nối và đồng bộ lại thiết lập Codex.',
             });
           }else{
             checks.push({
               id:'proxy_port',
               code:reasonCode,
               status:'action_needed',
-              title:`Cổng bảo vệ 127.0.0.1:${port}`,
-              detail:snap.lastError||'Chưa bật lại được cổng 8787 tự động. Hãy kiểm tra phần mềm diệt virus hoặc tường lửa.',
+              title:'Dịch vụ kết nối nền',
+              detail:snap.lastError||'Chưa khởi động lại được dịch vụ kết nối. Vui lòng kiểm tra phần mềm bảo mật hoặc tường lửa.',
             });
           }
         }catch(err){
@@ -787,8 +781,8 @@ async function runDiagnosticAndAutoFix({
             id:'proxy_port',
             code:reasonCode,
             status:'action_needed',
-            title:`Cổng bảo vệ 127.0.0.1:${port}`,
-            detail:err?.message||'Không thể tự khởi động lại cổng 8787.',
+            title:'Dịch vụ kết nối nền',
+            detail:err?.message||'Không thể tự khởi động lại dịch vụ kết nối.',
           });
         }
       }else{
@@ -796,8 +790,8 @@ async function runDiagnosticAndAutoFix({
           id:'proxy_port',
           code:reasonCode,
           status:'action_needed',
-          title:`Cổng bảo vệ 127.0.0.1:${port} & config.toml`,
-          detail:!v4Probe.ok?'Cổng 127.0.0.1:8787 chưa phản hồi.':(!snap.configSynced?'Tệp config.toml chưa đồng bộ với cổng bảo vệ.':'Phát hiện kẹt kết nối 502 trong phiên gần nhất.'),
+          title:'Dịch vụ kết nối nền',
+          detail:!v4Probe.ok?'Dịch vụ kết nối nền chưa phản hồi.':(!snap.configSynced?'Thiết lập Codex chưa đồng bộ với ứng dụng.':'Phát hiện gián đoạn mạng tạm thời trong phiên gần nhất.'),
         });
       }
     }else{
@@ -805,8 +799,8 @@ async function runDiagnosticAndAutoFix({
         id:'proxy_port',
         code:null,
         status:'ok',
-        title:`Cổng bảo vệ 127.0.0.1:${port} & config.toml`,
-        detail:`Hoạt động tốt (${snap.proxyTarget==='local'?'Proxy Local':'Proxy Server'}${v6Probe.ok?' · IPv4 + IPv6':' · IPv4'}).`,
+        title:'Dịch vụ kết nối nền',
+        detail:'Đang hoạt động ổn định.',
       });
     }
     if(v4Probe.ok && !v6Probe.ok){
@@ -814,44 +808,43 @@ async function runDiagnosticAndAutoFix({
         id:'ipv6_loopback',
         code:'ERR-CONN-IPV6',
         status:'warning',
-        title:`Nhánh IPv6 [::1]:${port}`,
-        detail:'Nhánh IPv4 hoạt động bình thường; nhánh IPv6 chưa mở trên hệ thống này.',
+        title:'Giao thức mạng nội bộ IPv6',
+        detail:'Nhánh IPv4 hoạt động bình thường; nhánh IPv6 chưa kích hoạt trên hệ thống này.',
       });
     }
   }
 
-  // 5. ChatGPT Login (auth.json) & GPT-6.3 Astra model cache
   const authInfo=await inspectAuthJson(codexRoot);
   if(!authInfo.present || authInfo.expired){
     checks.push({
       id:'codex_auth',
       code:'ERR-AUTH-MISSING',
       status:'action_needed',
-      title:'Phiên đăng nhập ChatGPT trong Codex',
+      title:'Phiên đăng nhập trong Codex',
       detail:authInfo.expired
-        ? 'Phiên đăng nhập ChatGPT trong Codex đã hết hạn. Hãy mở Codex Desktop và đăng nhập lại.'
-        : 'Chưa thấy tệp đăng nhập ~/.codex/auth.json. Hãy mở Codex Desktop để đăng nhập tài khoản ChatGPT.',
+        ? 'Phiên đăng nhập trong Codex đã hết hạn. Vui lòng mở Codex và đăng nhập lại.'
+        : 'Chưa đăng nhập tài khoản trong ứng dụng Codex.',
     });
   }else{
     checks.push({
       id:'codex_auth',
       code:null,
       status:'ok',
-      title:'Phiên đăng nhập ChatGPT trong Codex',
-      detail:'Đã đăng nhập hợp lệ trên máy (mật khẩu và tệp auth.json luôn giữ riêng trên máy bạn).',
+      title:'Phiên đăng nhập trong Codex',
+      detail:'Đã đăng nhập hợp lệ trên máy.',
     });
   }
 
   const modelCache=await inspectModelsCache(codexRoot);
   if((modelCache.corrupted || modelCache.missingAstra) && !intentionallyOff){
     if(autoFix && snap.daemonHealthy && v4Probe.ok && authInfo.present && !authInfo.expired && await refreshCodexModelsCache({codexRoot,port,fetcher})){
-      actionsTaken.push('Đã làm mới bộ nhớ đệm danh sách mô hình (GPT-6.3 Astra).');
+      actionsTaken.push('Đã làm mới danh sách mô hình (GPT-6.3 Astra).');
       checks.push({
         id:'models_cache',
         code:'ERR-MODEL-HIDDEN',
         status:'auto_fixed',
         title:'Danh sách mô hình (GPT-6.3 Astra)',
-        detail:'Đã nạp lại danh sách mô hình có GPT-6.3 Astra. Hãy tắt/mở lại Codex Desktop nếu đang mở.',
+        detail:'Đã cập nhật danh sách mô hình mới nhất. Vui lòng khởi động lại Codex nếu đang mở.',
       });
     }else{
       checks.push({
@@ -859,7 +852,7 @@ async function runDiagnosticAndAutoFix({
         code:'ERR-MODEL-HIDDEN',
         status:'warning',
         title:'Danh sách mô hình (GPT-6.3 Astra)',
-        detail:'Bộ nhớ đệm models_cache.json đang giữ danh sách cũ thiếu GPT-6.3 Astra.',
+        detail:'Danh sách mô hình lưu đệm trên máy chưa có bản GPT-6.3 Astra mới nhất.',
       });
     }
   }else{
@@ -868,11 +861,10 @@ async function runDiagnosticAndAutoFix({
       code:null,
       status:'ok',
       title:'Danh sách mô hình Codex',
-      detail:'Bộ đệm mô hình sạch, sẵn sàng hiển thị các mô hình mới nhất.',
+      detail:'Sẵn sàng hiển thị các mô hình mới nhất.',
     });
   }
 
-  // 6. Multi-Agent hardware ceiling check
   const ma=await proxy.getMultiAgentSettings();
   const specs=ma.recommended && ma.cpuCores && ma.ramGb?ma:detectMachineHardwareSpecs();
   const safeHardLimit=Math.max(8,Math.min(specs.ramGb*2,specs.recommended*2));
@@ -880,13 +872,13 @@ async function runDiagnosticAndAutoFix({
     const tuned=autoFix?await proxy.setMultiAgentSettings({mode:'auto'}).catch(()=>null):null;
     if(tuned?.mode==='auto' && tuned.maxThreads===specs.recommended){
       snap={...snap,multiAgent:tuned};
-      actionsTaken.push(`Đã cân chỉnh số tác nhân Multi-Agent từ ${ma.maxThreads} về mức khuyên dùng (${specs.recommended}) theo ${specs.ramGb} GB RAM.`);
+      actionsTaken.push(`Đã cân chỉnh số tác nhân về mức khuyên dùng (${specs.recommended}).`);
       checks.push({
         id:'multi_agent',
         code:'ERR-AGENT-OVERLOAD',
         status:'auto_fixed',
         title:'Cân tải Đa tác nhân (Multi-Agent)',
-        detail:`Đã tự hạ từ ${ma.maxThreads} xuống ${specs.recommended} tác nhân để tránh tràn ${specs.ramGb} GB RAM.`,
+        detail:`Đã tự điều chỉnh về ${specs.recommended} tác nhân phù hợp dung lượng ${specs.ramGb} GB RAM.`,
       });
     }else{
       checks.push({
@@ -894,7 +886,7 @@ async function runDiagnosticAndAutoFix({
         code:'ERR-AGENT-OVERLOAD',
         status:'warning',
         title:'Cân tải Đa tác nhân (Multi-Agent)',
-        detail:`Đang đặt ${ma.maxThreads} tác nhân, cao hơn mức an toàn cho máy ${specs.ramGb} GB RAM (khuyên dùng ${specs.recommended}).`,
+        detail:`Đang đặt ${ma.maxThreads} tác nhân, cao hơn mức khuyến nghị cho máy ${specs.ramGb} GB RAM (${specs.recommended}).`,
       });
     }
   }else{
@@ -903,11 +895,10 @@ async function runDiagnosticAndAutoFix({
       code:null,
       status:'ok',
       title:'Đa tác nhân (Multi-Agent)',
-      detail:ma.enabled?`Đang bật tối đa ${ma.maxThreads} tác nhân (phù hợp máy ${specs.cpuCores} nhân · ${specs.ramGb} GB RAM).`:'Đang tắt theo lựa chọn của bạn.',
+      detail:ma.enabled?`Đang bật tối đa ${ma.maxThreads} tác nhân phù hợp cấu hình máy.`:'Đang tắt theo lựa chọn của bạn.',
     });
   }
 
-  // 7. Server reachability & token entitlement check
   if(snap.proxyTarget!=='local'){
     const srvProbe=await probeUrlJson(fetcher,new URL('/health',origin).href,3500);
     if(!srvProbe.ok){
@@ -915,8 +906,8 @@ async function runDiagnosticAndAutoFix({
         id:'server_reachability',
         code:'ERR-SERVER-UNREACHABLE',
         status:'warning',
-        title:'Kết nối máy chủ huynhhao.site',
-        detail:'Chưa kết nối được tới máy chủ huynhhao.site. Hãy kiểm tra mạng Wi-Fi hoặc DNS.',
+        title:'Kết nối máy chủ dịch vụ',
+        detail:'Chưa kết nối được tới máy chủ dịch vụ. Vui lòng kiểm tra mạng Internet hoặc DNS.',
       });
     }else if(!hasFreshBalance(snap)){
       checks.push({
@@ -924,7 +915,7 @@ async function runDiagnosticAndAutoFix({
         code:'ERR-PAY-SYNC',
         status:'warning',
         title:'Đồng bộ số dư token',
-        detail:'Chưa xác nhận được số dư mới nhất từ máy chủ. Hãy kiểm tra kết nối và thử lại.',
+        detail:'Chưa xác nhận được số dư mới nhất từ máy chủ. Vui lòng thử lại sau ít giây.',
       });
     }else{
       const exhausted=!snap.unlimited && snap.balance===0 && !intentionallyOff;
@@ -933,8 +924,8 @@ async function runDiagnosticAndAutoFix({
           id:'token_balance',
           code:'ERR-TOKEN-EXHAUSTED',
           status:'warning',
-          title:'Số dư token & Lá chắn hạn mức',
-          detail:'Số dư token hiện tại bằng 0. Lá chắn đang chặn đi thẳng để bảo vệ hạn mức ChatGPT gốc của bạn.',
+          title:'Số dư token tài khoản',
+          detail:'Số dư token hiện tại đã hết. Vui lòng nạp thêm token để tiếp tục sử dụng.',
         });
       }else{
         checks.push({
@@ -943,8 +934,8 @@ async function runDiagnosticAndAutoFix({
           status:'ok',
           title:'Đồng bộ máy chủ & Số dư token',
           detail:snap.unlimited
-            ? 'Đã kết nối máy chủ huynhhao.site · Quyền sử dụng: Vô hạn.'
-            : `Đã đồng bộ số dư mới nhất từ máy chủ (${Number.isSafeInteger(snap.balance)?snap.balance.toLocaleString('vi-VN'):'—'} token).`,
+            ? 'Đã đồng bộ với máy chủ · Quyền sử dụng: Vô hạn.'
+            : `Đã đồng bộ số dư mới nhất (${Number.isSafeInteger(snap.balance)?snap.balance.toLocaleString('vi-VN'):'—'} token).`,
         });
       }
     }
@@ -953,22 +944,21 @@ async function runDiagnosticAndAutoFix({
       id:'token_balance',
       code:null,
       status:'ok',
-      title:'Chế độ Proxy Local độc lập',
-      detail:'Đang chạy trực tiếp qua bộ Proxy Local nội bộ trên máy Mac.',
+      title:'Chế độ kết nối nội bộ',
+      detail:'Đang hoạt động ở chế độ nội bộ trên máy.',
     });
   }
 
-  // 8. Stale update temp files + informational session tips
   if(userDataDir){
     const cleanedUpd=autoFix?await cleanStaleUpdateCache(userDataDir):0;
     if(cleanedUpd>0){
-      actionsTaken.push(`Đã dọn ${cleanedUpd} tệp cập nhật tải dở trong bộ đệm.`);
+      actionsTaken.push(`Đã dọn ${cleanedUpd} tệp cập nhật tạm.`);
       checks.push({
         id:'update_cache',
         code:'ERR-UPD-STUCK',
         status:'auto_fixed',
         title:'Bộ đệm cập nhật ứng dụng',
-        detail:`Đã tự động xoá ${cleanedUpd} tệp tạm bị kẹt.`,
+        detail:`Đã tự động xoá ${cleanedUpd} tệp cập nhật tạm bị gián đoạn.`,
       });
     }
   }
@@ -977,8 +967,8 @@ async function runDiagnosticAndAutoFix({
       id:'session_backend_changed',
       code:'ERR-BACKEND-CHANGED',
       status:'info',
-      title:'Lưu ý luồng chat cũ trong Codex',
-      detail:'Phát hiện luồng chat cũ từng báo "ChatGPT backend changed". Chỉ cần bấm dấu + mở Trò chuyện mới trong Codex.',
+      title:'Lưu ý đoạn hội thoại cũ',
+      detail:'Nếu đoạn hội thoại cũ yêu cầu làm mới phiên, hãy bấm dấu + mở Trò chuyện mới trong Codex.',
     });
   }
   if(signals.sawContextWindow){
@@ -986,8 +976,8 @@ async function runDiagnosticAndAutoFix({
       id:'session_context_full',
       code:'ERR-CTX-WINDOW',
       status:'info',
-      title:'Lưu ý luồng chat quá dài',
-      detail:'Phát hiện 1 đoạn hội thoại gần đây bị đầy bộ nhớ ngữ cảnh. Hãy mở Trò chuyện mới cho công việc tiếp theo.',
+      title:'Lưu ý hội thoại dài',
+      detail:'Một đoạn hội thoại gần đây đã đầy bộ nhớ ngữ cảnh. Hãy mở Trò chuyện mới cho yêu cầu tiếp theo.',
     });
   }
 
@@ -999,7 +989,6 @@ async function runDiagnosticAndAutoFix({
   let uploaded=false;
   if(uploadReport){
     try{
-      // Keep local paths, login details, logs and raw exceptions on the device.
       const severity={action_needed:'CRITICAL',warning:'WARNING',auto_fixed:'OK',info:'INFO'};
       const payload={
         generatedAt:new Date().toISOString(),
@@ -1033,18 +1022,20 @@ async function runDiagnosticAndAutoFix({
     }catch{}
   }
 
+  const firstPending=checks.find(c=>c.status==='action_needed' || c.status==='warning');
   let summaryText='';
   if(fixedCount>0 && issueCount===0){
-    summaryText=`Đã tự động sửa xong ${fixedCount} lỗi trên máy! Tất cả ${okCount+fixedCount} hạng mục hiện đã hoạt động tốt.`;
+    summaryText='Đã tự động quét và khắc phục xong sự cố kết nối. Mọi dịch vụ hiện hoạt động ổn định.';
   }else if(fixedCount>0 && issueCount>0){
-    summaryText=`Đã tự động sửa ${fixedCount} lỗi; còn ${issueCount} mục cần bạn xem hướng dẫn bên dưới.`;
+    summaryText=firstPending?.detail || 'Đã tự động đồng bộ kết nối. Vui lòng khởi động lại Codex nếu vẫn gặp thông báo cũ.';
   }else if(issueCount===0){
-    summaryText=`Toàn bộ ${okCount} hạng mục trên máy đều đang hoạt động ổn định, không phát hiện lỗi.`;
+    summaryText='Kết nối và dịch vụ ứng dụng đang hoạt động ổn định, không phát hiện lỗi.';
   }else{
-    summaryText=`Phát hiện ${issueCount} mục cần kiểm tra bên dưới.`;
+    summaryText=firstPending?.detail || 'Vui lòng kiểm tra lại kết nối mạng hoặc trạng thái đăng nhập trong Codex.';
   }
 
   return {
+    ok:issueCount===0,
     checkedAt:new Date().toISOString(),
     reportCode,
     uploaded,
@@ -1076,34 +1067,34 @@ async function runRepairAction(action,{
   if(action==='restart_proxy' || action==='resync_config'){
     const cur=await proxy.inspect();
     if(cur.autoConnect===false){
-      if(action==='restart_proxy')return {ok:false,message:'Bạn đã tạm ngừng cung cấp token. Hãy bật lại trước khi khởi động cổng.',snapshot:cur};
+      if(action==='restart_proxy')return {ok:false,message:'Bạn đang chọn tạm ngừng cung cấp token. Hãy bật lại trước khi làm mới kết nối.',snapshot:cur};
       const snap=await proxy.disconnect();
       const homes=[codexRoot,...await discoverOrcaHomes(homeDir,codexRoot)];
-      if(await anyRoutedConfig(homes,port))return {ok:false,message:'Chưa khôi phục được cấu hình trực tiếp cho tất cả hồ sơ Codex.',snapshot:snap};
-      return {ok:true,message:'Đã trả tệp config.toml về kết nối trực tiếp OpenAI nguyên bản.',snapshot:snap};
+      if(await anyRoutedConfig(homes,port))return {ok:false,message:'Chưa khôi phục được thiết lập mặc định cho tất cả hồ sơ Codex.',snapshot:snap};
+      return {ok:true,message:'Đã khôi phục thiết lập kết nối mặc định của Codex.',snapshot:snap};
     }
     const target=await repairTarget(cur,isVerifiedAdmin);
     const snap=await proxy.setProxyTarget(target);
     if(!snap.daemonHealthy || !snap.configSynced || !(await probeLoopbacks(fetcher,port))[0].ok){
-      return {ok:false,message:'Chưa xác nhận được trạng thái cổng và cấu hình Codex.',snapshot:snap};
+      return {ok:false,message:'Chưa xác nhận được trạng thái kết nối và thiết lập Codex.',snapshot:snap};
     }
     return {
       ok:true,
       message:action==='restart_proxy'
-        ? `Đã khởi động lại cổng 127.0.0.1:${port} và làm mới kết nối mạng.`
-        : 'Đã ghi lại cấu hình ~/.codex/config.toml chuẩn.',
+        ? 'Đã khởi động lại dịch vụ nền và làm mới kết nối mạng.'
+        : 'Đã đồng bộ lại thiết lập kết nối chuẩn cho Codex.',
       snapshot:snap,
     };
   }
   if(action==='clean_project_overrides'){
     const signals=await scanRecentSessionSignals(codexRoot,await discoverOrcaHomes(homeDir,codexRoot));
     const cleaned=await cleanProjectConfigOverrides(signals.projectOverrides);
-    if(cleaned<signals.projectOverrides.length)return {ok:false,message:'Chưa thể sao lưu và sửa hết tệp cấu hình dự án.',snapshot:await proxy.inspect()};
+    if(cleaned<signals.projectOverrides.length)return {ok:false,message:'Chưa thể sao lưu và đồng bộ hết tệp thiết lập dự án.',snapshot:await proxy.inspect()};
     return {
       ok:true,
       message:cleaned>0
-        ? `Đã dọn sạch ${cleaned} tệp .codex/config.toml dự án bị xung đột.`
-        : 'Không phát hiện tệp .codex/config.toml dự án nào gây xung đột.',
+        ? `Đã đồng bộ lại ${cleaned} thư mục dự án bị xung đột thiết lập.`
+        : 'Không phát hiện thư mục dự án nào gây xung đột thiết lập.',
       snapshot:await proxy.inspect(),
     };
   }
@@ -1112,7 +1103,7 @@ async function runRepairAction(action,{
     const auth=await inspectAuthJson(codexRoot);
     const ok=snapshot.autoConnect!==false && snapshot.daemonHealthy===true && auth.present && !auth.expired &&
       (await probeLoopbacks(fetcher,port))[0].ok && await refreshCodexModelsCache({codexRoot,port,fetcher});
-    return {ok,snapshot,message:ok?'Đã nạp lại danh sách mô hình mới có GPT-6.3 Astra.':'Chưa thể nạp GPT-6.3 Astra. Hãy kiểm tra kết nối và tài khoản Codex.'};
+    return {ok,snapshot,message:ok?'Đã cập nhật danh sách mô hình mới có GPT-6.3 Astra.':'Chưa thể cập nhật danh sách mô hình. Hãy kiểm tra kết nối và đăng nhập Codex.'};
   }
   if(action==='tune_multi_agent'){
     const tuned=await proxy.setMultiAgentSettings({mode:'auto'});
@@ -1126,8 +1117,8 @@ async function runRepairAction(action,{
     return {
       ok:true,
       message:snap.unlimited
-        ? 'Đã đồng bộ với máy chủ · Tài khoản đang có quyền Vô hạn.'
-        : `Đã đồng bộ lại với máy chủ · Số dư hiện tại: ${snap.balance.toLocaleString('vi-VN')} token.`,
+        ? 'Đã đồng bộ với máy chủ · Quyền sử dụng: Vô hạn.'
+        : `Đã đồng bộ số dư · Hiện có: ${snap.balance.toLocaleString('vi-VN')} token.`,
       snapshot:snap,
     };
   }
@@ -1135,7 +1126,7 @@ async function runRepairAction(action,{
     const removed=await cleanStaleUpdateCache(userDataDir);
     return {
       ok:true,
-      message:removed>0?`Đã xoá ${removed} tệp cập nhật tạm bị kẹt.`:'Bộ đệm cập nhật đã sạch, không có tệp lỗi.',
+      message:removed>0?`Đã dọn ${removed} tệp cập nhật tạm.`:'Bộ đệm cập nhật đã sạch.',
       snapshot:await proxy.inspect(),
     };
   }
@@ -1147,19 +1138,19 @@ async function runRepairAction(action,{
     const snap=await proxy.inspect({force:true});
     return {
       ok:true,
-      message:'Đã đặt lại toàn bộ cài đặt về mặc định và trả config.toml về OpenAI nguyên bản. Số dư token của máy vẫn được giữ an toàn.',
+      message:'Đã khôi phục cài đặt mặc định của ứng dụng. Số dư token của máy vẫn được giữ an toàn.',
       snapshot:snap,
     };
   }
-  throw Error('Thao tác sửa lỗi không hợp lệ.');
+  throw Error('Thao tác không hợp lệ.');
 }
 
 async function readAdminAlgorithmConfig(){
-  throw Error('Tính năng quản trị nội bộ không khả dụng trên bản công khai.');
+  throw Error('Chức năng này không khả dụng trên bản công khai.');
 }
 
 async function writeAdminAlgorithmConfig(){
-  throw Error('Tính năng quản trị nội bộ không khả dụng trên bản công khai.');
+  throw Error('Chức năng này không khả dụng trên bản công khai.');
 }
 
 module.exports={

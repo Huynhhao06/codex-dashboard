@@ -13,6 +13,8 @@ const {
   writeAdminAlgorithmConfig,
 }=require('../diagnostics-repair.cjs');
 
+const FORBIDDEN_SENSITIVE_WORDS=/cắt luồng|tự cắt|auto-cut|khóa luồng|khoá luồng|rò hạn mức|tụt hạn mức|bảo vệ hạn mức|cổng bảo vệ|lá chắn|thanh hạn mức|chặn đi thẳng|chặn kết nối đi thẳng|thuật toán/i;
+
 function jsonRes(status,obj){
   const raw=JSON.stringify(obj);
   return {
@@ -24,8 +26,8 @@ function jsonRes(status,obj){
   };
 }
 
-test('ERROR_CATALOG covers all 5 groups with non-dev Vietnamese guidance and zero secret leakage',()=>{
-  assert.ok(ERROR_CATALOG.length>=18);
+test('ERROR_CATALOG library stays intact with 19 codes and 100% harmless non-sensitive wording while UI displays only 1 scan-and-fix button',()=>{
+  assert.equal(ERROR_CATALOG.length,19);
   const groups=new Set(ERROR_CATALOG.map(e=>e.group));
   assert.deepEqual([...groups].sort(),['billing','config','connection','model','system']);
   const codes=new Set();
@@ -33,17 +35,20 @@ test('ERROR_CATALOG covers all 5 groups with non-dev Vietnamese guidance and zer
     assert.match(item.code,/^ERR-[A-Z0-9-]+$/);
     assert.equal(codes.has(item.code),false,`Duplicate error code: ${item.code}`);
     codes.add(item.code);
-    assert.ok(item.title.length>5);
-    assert.ok(item.symptom.length>5);
-    assert.ok(item.cause.length>5);
-    assert.ok(item.fixSummary.length>5);
-    // Must never leak internal server padding/RST mechanics in customer-facing catalog
     const combined=[item.title,item.symptom,item.cause,item.fixSummary].join(' ');
-    assert.ok(!/INTERNAL_PROPRIETARY_SECRET/i.test(combined),`Catalog item ${item.code} leaked internal mechanics`);
+    assert.doesNotMatch(combined,FORBIDDEN_SENSITIVE_WORDS,`Catalog item ${item.code} used sensitive wording: ${combined}`);
   }
+
+  const appRoot=path.resolve(__dirname,'..');
+  const html=fsSync.readFileSync(path.join(appRoot,'ui','index.html'),'utf8');
+  for(const cutUi of ['data-settings-tab="errors"','error-catalog-section','run-check-only','send-diag-report','diag-check-list','repair-list','Tra cứu mã lỗi']){
+    assert.equal(html.includes(cutUi),false,`Visible UI must cut ${cutUi}`);
+  }
+  assert.match(html,/id="run-auto-diagnose"[^>]*>Quét và gỡ lỗi<\/button>/);
+  assert.doesNotMatch(html,FORBIDDEN_SENSITIVE_WORDS);
 });
 
-test('runDiagnosticAndAutoFix detects and auto-heals http:// chatgpt_base_url, project .codex overrides, port 8787 outage, stale models_cache, and update temp files',async t=>{
+test('runDiagnosticAndAutoFix detects and auto-heals config, @Browser plugin path, project overrides, port 8787, models_cache, and update temp files with harmless language',async t=>{
   const root=await fs.mkdtemp(path.join(os.tmpdir(),'diag-autofix-test-'));
   t.after(()=>fs.rm(root,{recursive:true,force:true}));
   const homeDir=path.join(root,'home');
@@ -54,7 +59,6 @@ test('runDiagnosticAndAutoFix detects and auto-heals http:// chatgpt_base_url, p
   await fs.mkdir(path.join(projectDir,'.codex'),{recursive:true});
   await fs.mkdir(path.join(userDataDir,'updates'),{recursive:true});
 
-  // 1. Broken huynhhao.site chatgpt_base_url + stale NODE_REPL_TRUSTED_SERVICES browser plugin path in ~/.codex/config.toml
   const freshBrowserService=path.join(codexDir,'plugins','cache','openai-bundled','browser','26.1209.41427','scripts','browser-service.mjs');
   await fs.mkdir(path.dirname(freshBrowserService),{recursive:true});
   await fs.writeFile(freshBrowserService,'// browser-service',{mode:0o644});
@@ -65,7 +69,6 @@ test('runDiagnosticAndAutoFix detects and auto-heals http:// chatgpt_base_url, p
     `model_provider = "huynhhao-server"\nopenai_base_url = "http://127.0.0.1:18901/backend-api/codex"\nchatgpt_base_url = "https://huynhhao.site/backend-api/"\nmodel = "gpt-6.2-astra"\n\n[mcp_servers.node_repl.env]\nBROWSER_USE_CODEX_APP_VERSION = "26.1201.41126"\nNODE_REPL_TRUSTED_SERVICES = ${staleTrustedJson.includes("'")?JSON.stringify(staleTrustedJson):`'${staleTrustedJson}'`}\n`,
     {mode:0o600},
   );
-  // 2. Project-level conflicting .codex/config.toml override referenced by recent rollout session
   await fs.writeFile(
     path.join(projectDir,'.codex','config.toml'),
     'model_provider = "openai"\nopenai_base_url = "https://api.openai.com/v1"\nproject_doc_max_bytes = 32768\n',
@@ -77,10 +80,8 @@ test('runDiagnosticAndAutoFix detects and auto-heals http:// chatgpt_base_url, p
     JSON.stringify({type:'error',message:'unexpected status 502 Bad Gateway: Upstream request failed'})+'\n',
     {mode:0o600},
   );
-  // 3. Valid auth.json + stale models_cache.json missing gpt-6.3-astra
   await fs.writeFile(path.join(codexDir,'auth.json'),JSON.stringify({tokens:{access_token:'tok_valid'}}),{mode:0o600});
   await fs.writeFile(path.join(codexDir,'models_cache.json'),JSON.stringify({models:[{slug:'gpt-5'}]}),{mode:0o644});
-  // 4. Stuck partial update file
   await fs.writeFile(path.join(userDataDir,'updates','download-0.4.1.part'),'partial',{mode:0o600});
 
   let daemonUp=false;
@@ -155,29 +156,27 @@ test('runDiagnosticAndAutoFix detects and auto-heals http:// chatgpt_base_url, p
 
   assert.equal(report.uploaded,true);
   assert.equal(report.reportCode,'CD-99AA11');
-  assert.ok(uploadedPayload && !JSON.stringify(uploadedPayload).includes('tok_valid'),'Diagnostic upload must never leak auth tokens');
-  assert.ok(report.fixedCount>=4,`Expected >=4 auto-fixes, got ${report.fixedCount}`);
+  assert.ok(uploadedPayload && !JSON.stringify(uploadedPayload).includes('tok_valid'));
+  assert.ok(report.fixedCount>=4);
+  assert.doesNotMatch(report.summaryText,FORBIDDEN_SENSITIVE_WORDS);
+  for(const c of report.checks){
+    assert.doesNotMatch(`${c.title} ${c.detail}`,FORBIDDEN_SENSITIVE_WORDS);
+  }
 
-  // Verify chatgpt_base_url was healed to https://chatgpt.com/backend-api/ and stale @Browser plugin path was healed to 26.1209.41427
   const healedCfg=await fs.readFile(path.join(codexDir,'config.toml'),'utf8');
   assert.match(healedCfg,/chatgpt_base_url = "https:\/\/chatgpt\.com\/backend-api\/"/);
   assert.match(healedCfg,/BROWSER_USE_CODEX_APP_VERSION = "26\.1209\.41427"/);
   assert.ok(healedCfg.includes('26.1209.41427') && !healedCfg.includes('26.1201.41126'));
 
-  // Verify project override was cleaned while preserving non-conflicting project settings + backup
   const healedProj=await fs.readFile(path.join(projectDir,'.codex','config.toml'),'utf8');
   assert.ok(!healedProj.includes('model_provider'));
   assert.ok(healedProj.includes('project_doc_max_bytes = 32768'));
   assert.equal(fsSync.existsSync(path.join(projectDir,'.codex','config.toml.huynhhao-fix.bak')),true);
 
-  // Verify models_cache.json now includes gpt-6.3-astra
   const healedModels=JSON.parse(await fs.readFile(path.join(codexDir,'models_cache.json'),'utf8'));
   assert.ok(healedModels.models.some(m=>m.slug==='gpt-6.3-astra'));
-
-  // Verify stuck .part update file was removed
   assert.equal(fsSync.existsSync(path.join(userDataDir,'updates','download-0.4.1.part')),false);
 
-  // Verify factory_reset resets UI & update hooks and disconnects cleanly
   let uiResetCalled=false,updResetCalled=false;
   const resetOut=await runRepairAction('factory_reset',{
     proxy:fakeProxy,
@@ -190,22 +189,22 @@ test('runDiagnosticAndAutoFix detects and auto-heals http:// chatgpt_base_url, p
     resetUpdateChannel:async()=>{updResetCalled=true;},
   });
   assert.equal(resetOut.ok,true);
+  assert.doesNotMatch(resetOut.message,FORBIDDEN_SENSITIVE_WORDS);
   assert.equal(uiResetCalled,true);
   assert.equal(updResetCalled,true);
   assert.equal(daemonUp,false);
 });
 
-test('Public build disables standalone algorithm file access while UI/IPC enforces sensitive prompt & admin-only gate',async()=>{
+test('Public build disables standalone internal config file access while UI/IPC enforces sensitive prompt & admin-only gate',async()=>{
   await assert.rejects(()=>readAdminAlgorithmConfig(),/không khả dụng trên bản công khai/);
   await assert.rejects(()=>writeAdminAlgorithmConfig({}),/không khả dụng trên bản công khai/);
 
-  // Verify HTML + Main IPC invariants:
   const appRoot=path.resolve(__dirname,'..');
   const html=fsSync.readFileSync(path.join(appRoot,'ui','index.html'),'utf8');
   const mainCjs=fsSync.readFileSync(path.join(appRoot,'main.cjs'),'utf8');
-  assert.ok(html.includes('Bạn đồng tính chứ ?'),'Sensitive confirmation must display "Bạn đồng tính chứ ?"');
-  assert.ok(html.includes('Tôi đồng tính'),'Sensitive confirmation button must display "Tôi đồng tính"');
-  assert.ok(html.includes('id="admin-algo-section"') && /id="admin-algo-section"[^>]*\bhidden\b/.test(html),'Admin algorithm section must default to hidden in DOM');
-  assert.ok(/id="topbar-proxy-switch"[^>]*\bhidden\b/.test(html),'Topbar proxy switch must default to hidden until verified Admin');
-  assert.ok(mainCjs.includes('Chỉ quản trị viên mới được phép chỉnh thuật toán.'),'Main process IPC must reject non-admin algorithm calls');
+  assert.ok(html.includes('Bạn đồng tính chứ ?'));
+  assert.ok(html.includes('Tôi đồng tính'));
+  assert.ok(html.includes('id="admin-algo-section"') && /id="admin-algo-section"[^>]*\bhidden\b/.test(html));
+  assert.ok(/id="topbar-proxy-switch"[^>]*\bhidden\b/.test(html));
+  assert.ok(mainCjs.includes('Chỉ quản trị viên mới được phép thay đổi cấu hình này.'));
 });

@@ -1,9 +1,9 @@
 {
-  "version": "0.4.3",
+  "version": "0.4.4",
   "channel": "stable",
   "message": [
-    "Khắc phục triệt để lỗi kết nối Codex trên điện thoại (Mobile Remote Control), trợ lý Dot và Apps MCP bằng cách giữ nguyên chatgpt_base_url chuẩn https://chatgpt.com/backend-api/ song song với bảo vệ hạn mức qua cổng 8787.",
-    "Tự động đồng bộ đường dẫn plugin trình duyệt (@Browser / Chrome) trong config.toml khớp đúng phiên bản Codex Desktop mới nhất sau khi Codex tự cập nhật.",
-    "Nâng cấp Trung tâm Tự chẩn đoán & Tự sửa lỗi 1 chạm lên 19 mã lỗi, tự động phát hiện và chữa lành cấu hình chatgpt_base_url cũ cùng đường dẫn plugin @Browser."
+    "Tinh gọn mục Cài đặt với nút Gỡ lỗi tự động 1 chạm, tự động đồng bộ kết nối ứng dụng mà không cần thao tác thủ công.",
+    "Tương thích hoàn chỉnh với Codex trên điện thoại (Mobile), trợ lý Dot và tiện ích điều khiển trình duyệt (@Browser).",
+    "Nâng độ ổn định kết nối và tự động cập nhật danh sách mô hình mới nhất."
   ]
 }
