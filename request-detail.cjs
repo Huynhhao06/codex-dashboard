@@ -1,5 +1,5 @@
 'use strict';
-
+// Local-only, on-demand reading. Renderer supplies a request ID, never a path.
 const fs=require('node:fs');
 const fsp=require('node:fs/promises');
 const {relative,isAbsolute,resolve,join}=require('node:path');
@@ -71,7 +71,7 @@ async function readRequestDetail(source,q={}){
    if(e.payload.response_id&&e.payload.response_id!==row.id)continue;
    if(e.type==='session_meta'||e.type==='compacted'||e.type==='world_state')continue;
    const kind=category(e);
-
+   // Internal transport metadata can carry opaque authorization state, not debug content.
    const {internal_chat_message_metadata_passthrough,...payload}=e.payload;
    events.push(redact({at:e.timestamp??null,type:e.type,category:kind,payload}));
   }
@@ -89,7 +89,7 @@ function page(data,q){
  const text=texts[view]??(texts[view]=view==='response'?responseText(events):JSON.stringify(view==='data'?events:document,null,2));
  const offset=Number.isSafeInteger(q.offset)&&q.offset>=0?q.offset:0;
  if(offset>text.length)throw Error('Vị trí nội dung không hợp lệ.');
-
+ // Avoid splitting a surrogate pair across IPC pages.
  let end=Math.min(text.length,offset+PAGE_SIZE);if(end<text.length&&/[\uD800-\uDBFF]/.test(text[end-1]))end--;
  return {...summary,view,text:text.slice(offset,end),offset,nextOffset:end<text.length?end:null,totalCharacters:text.length};
 }

@@ -1,5 +1,5 @@
 'use strict';
-
+// Public, read-only projection of local Codex logs. Message bodies are loaded locally on demand only.
 const fs=require('node:fs');
 const fsp=require('node:fs/promises');
 const {join}=require('node:path');
@@ -36,7 +36,7 @@ function consume(s,e,location){
   s.seenLegacy.add(signature);
   if(s.previous && total.total_tokens>=s.previous.total_tokens){
    u={};for(const k of FIELDS)u[k]=total[k]!==null&&s.previous[k]!==null?Math.max(0,total[k]-s.previous[k]):null;
-  }else u=last;
+  }else u=last; // Do not import a fork's historical cumulative total as new work.
   s.previous=total;if(!u||!u.total_tokens)return;
   source='token_count_delta';id='legacy:'+s.session+':'+s.epoch+':'+signature;
  }else return;
@@ -81,13 +81,13 @@ class LocalLogs{
      s.offset+=index+1-start;start=index+1;dropping=false;
     }
     tail=data.subarray(start);
-
+    // Large prompt/tool/compacted lines are not usage metadata; bound memory and skip to newline.
     const skipLarge=tail.length>16384&&/"type"\s*:\s*"(?:compacted|response_item|world_state)"/.test(tail.subarray(0,256).toString('utf8'));
     if(skipLarge||tail.length>4*1024*1024||dropping){s.offset+=tail.length;tail=Buffer.alloc(0);dropping=true;}
    }
-
+   // Accept a complete final JSON value without newline; retry incomplete tails on append.
    if(!dropping&&tail.length){try{const event=JSON.parse(tail.toString('utf8'));consume(s,event,{start:s.offset,end:s.offset+tail.length});s.offset+=tail.length;}catch{}}
-
+   // Keep an incomplete final line for next append; never parse partial JSON.
    s.dropping=dropping;s.size=stat.size;s.mtime=stat.mtimeMs;
   }catch{this.errors++;}}
   const unique=new Map();
@@ -140,8 +140,10 @@ class LocalLogs{
     requests.set(e.id,{at:e.at,result:e.result});
    }
   }
-  const series={success:Array(60).fill(0),error:Array(60).fill(0),unknown:Array(60).fill(0)};
-  if(to>from)for(const e of requests.values())series[e.result][Math.min(59,Math.floor((e.at-from)*60/(to-from)))]++;
+  // Calendar views need exact day/week boundaries, not rounded 60-bin samples.
+  const bins=q.trend?7:60;
+  const series={success:Array(bins).fill(0),error:Array(bins).fill(0),unknown:Array(bins).fill(0)};
+  if(to>from)for(const e of requests.values())series[e.result][Math.min(bins-1,Math.floor((e.at-from)*bins/(to-from)))]++;
   const journalRows = q.journal ? [...requests.entries()]
    .filter(([id,event])=>byResponse.has(id)||event.result==='error')
    .map(([id,event])=>{

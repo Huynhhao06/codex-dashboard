@@ -362,7 +362,7 @@ test('inspect and journalSession use unified deviceWallet multi-pack balance and
  assert.equal(snap.deviceUsed,368795793);
 });
 
-test('auto-connect hot-upgrades outdated connector.mjs when bootstrap SHA-256 rotates, coexists with standalone local-proxy, and restores config.toml fallback on disconnect',async t=>{
+test('auto-connect hot-upgrades outdated connector.mjs when bootstrap SHA-256 rotates and restores config.toml fallback on disconnect',async t=>{
  const root=await fs.mkdtemp(path.join(os.tmpdir(),'proxy-upgrade-coexist-'));
  t.after(()=>fs.rm(root,{recursive:true,force:true}));
  const homeDir=path.join(root,'home');
@@ -421,12 +421,7 @@ test('auto-connect hot-upgrades outdated connector.mjs when bootstrap SHA-256 ro
  assert.equal(syncRuns,1);
  assert.equal(await fs.readFile(path.join(homeDir,'.huynhhao-server','connector.mjs'),'utf8'),v2Code);
 
- // 3. Standalone local-proxy coexistence -> automatic connect leaves standalone local-proxy untouched
- serviceType='local-proxy';
- await client.connect({automatic:true});
- assert.equal(syncRuns,1);
-
- // 4. Disconnect restores config.toml directly even if connector.mjs was removed
+ // 3. Disconnect restores config.toml directly even if connector.mjs was removed
  await fs.unlink(path.join(homeDir,'.huynhhao-server','connector.mjs'));
  daemonRunning=false;
  await client.disconnect();
@@ -543,7 +538,7 @@ test('Orca multi-profile drift detection and restore-before-stop on disconnect',
  await fs.writeFile(path.join(orcaProfile,'config.toml'),'model = "gpt-6.2-astra"\n');
 
  let configAtUnsyncExec=null;
- let orcaAtUnsyncExec=null;
+ let orcaAtUnsyncExec=null,daemonAlive=true,allowStop=false;
  const client=proxyConnector({
   origin:'https://codex.huynhhao.site',
   stateDir,
@@ -557,11 +552,12 @@ test('Orca multi-profile drift detection and restore-before-stop on disconnect',
    if(args.includes('--unsync')){
     configAtUnsyncExec=await fs.readFile(path.join(homeDir,'.codex','config.toml'),'utf8');
     orcaAtUnsyncExec=await fs.readFile(path.join(orcaProfile,'config.toml'),'utf8');
+    if(allowStop)daemonAlive=false;
    }
    return {stdout:'',stderr:''};
   },
   fetcher:async(urlInput)=>{
-   if(String(urlInput)==='http://127.0.0.1:18833/health'){
+   if(daemonAlive && String(urlInput)==='http://127.0.0.1:18833/health'){
     return jsonRes(200,{ok:true,service:'bug-codex',mode:'proxy',linked:true,deviceCode:'TB-'+'A'.repeat(24)});
    }
    return jsonRes(404,{});
@@ -581,7 +577,85 @@ test('Orca multi-profile drift detection and restore-before-stop on disconnect',
  assert.equal(stSynced.state,'active');
 
  // 3. disconnect() restores BOTH ~/.codex and Orca config.toml BEFORE invoking `--unsync` to stop daemon
- await client.disconnect();
+ await assert.rejects(client.disconnect(),/Proxy vẫn đang chạy/);
+ assert.equal(configAtUnsyncExec,'model = "gpt-6.2-sol"\n');
+ assert.equal(orcaAtUnsyncExec,'model = "gpt-6.2-astra"\n');
+ allowStop=true;
+ assert.equal((await client.disconnect()).daemonHealthy,false);
  assert.ok(configAtUnsyncExec && !configAtUnsyncExec.includes('18833'),'Primary config.toml must be restored BEFORE daemon stops');
  assert.ok(orcaAtUnsyncExec && !orcaAtUnsyncExec.includes('18833'),'Orca config.toml must be restored BEFORE daemon stops');
+});
+
+test('setProxyTarget switches cleanly between Proxy Server and Off, rejecting internal local mode on public builds',async t=>{
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'proxy-switch-server-off-'));
+ t.after(()=>fs.rm(root,{recursive:true,force:true}));
+ const homeDir=path.join(root,'home');
+ const stateDir=path.join(root,'userdata');
+ await fs.mkdir(path.join(homeDir,'.codex'),{recursive:true});
+ await fs.writeFile(path.join(homeDir,'.codex','config.toml'),'model = "gpt-6.3-astra"\n',{mode:0o600});
+
+ const serverCode='// server connector stub\n';
+ let activeService=null;
+ const commands=[];
+
+ const client=proxyConnector({
+  origin:'https://codex.huynhhao.site',
+  stateDir,
+  storage:mockStorage(),
+  homeDir,
+  platform:'darwin',
+  arch:'arm64',
+  port:18844,
+  nodeBinOverride:process.execPath,
+  fetcher:async u=>{
+   const url=String(u);
+   if(url==='http://127.0.0.1:18844/health'){
+    if(!activeService)throw Error('ECONNREFUSED');
+    return jsonRes(200,{ok:true,service:activeService,mode:'proxy',linked:true,deviceCode:'TB-'+'B'.repeat(24)});
+   }
+   if(url.endsWith('/api/download/bootstrap')){
+    return jsonRes(200,{ok:true,port:18844,connectorPath:'/downloads/connector.mjs',connectorSha256:sha256(serverCode)});
+   }
+   if(url.endsWith('/downloads/connector.mjs')){
+    return {ok:true,status:200,arrayBuffer:async()=>Buffer.from(serverCode,'utf8')};
+   }
+   if(url.endsWith('/local/identity'))return jsonRes(200,{ok:false});
+   return jsonRes(404,{});
+  },
+  exec:async(_bin,args)=>{
+   commands.push(args.join(' '));
+   if(args.includes('--sync')){
+    activeService='huynhhao-server';
+    await fs.writeFile(
+     path.join(homeDir,'.codex','config.toml'),
+     'model_provider = "huynhhao-server"\nopenai_base_url = "http://127.0.0.1:18844/backend-api/codex"\nchatgpt_base_url = "https://codex.huynhhao.site/backend-api/"\nmodel = "gpt-6.3-astra"\n',
+     {mode:0o600},
+    );
+   }else if(args.includes('--unsync')){
+    if(activeService==='huynhhao-server')activeService=null;
+    await fs.writeFile(path.join(homeDir,'.codex','config.toml'),'model = "gpt-6.3-astra"\n',{mode:0o600});
+   }
+   return {stdout:'',stderr:''};
+  },
+ });
+
+ await assert.rejects(()=>client.setProxyTarget('local'),/chỉ dành cho bản nội bộ/);
+
+ const sServer=await client.setProxyTarget('server');
+ assert.equal(sServer.proxyTarget,'server');
+ assert.equal(sServer.preferredTarget,'server');
+ assert.equal(sServer.localProxyAvailable,false);
+ assert.equal(sServer.state,'active');
+
+ commands.length=0;
+ await client.setMultiAgentSettings({mode:'custom',maxThreads:16});
+ assert.ok(commands.some(c=>c.includes('connector.mjs') && c.includes('--sync')));
+
+ const sOff=await client.setProxyTarget('off');
+ assert.equal(sOff.proxyTarget,'off');
+ assert.equal(sOff.preferredTarget,'off');
+ assert.equal(sOff.state,'disconnected');
+ const finalToml=await fs.readFile(path.join(homeDir,'.codex','config.toml'),'utf8');
+ assert.equal(finalToml.includes('model_provider'),false);
+ assert.ok(finalToml.includes('model = "gpt-6.3-astra"'));
 });

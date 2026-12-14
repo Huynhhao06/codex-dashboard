@@ -1,3 +1,8 @@
+/*
+ * Native Win32 x64 Single-File SFX Bootstrapper & Side-by-Side Stub Launcher
+ * for "Quản lí token Codex" — with Neobrutalism Blue First-Run Installer UI.
+ */
+
 #include "inflate_sfx.h"
 
 typedef unsigned short wchar_t;
@@ -234,6 +239,7 @@ typedef struct IPersistFile {
   const IPersistFileVtbl *lpVtbl;
 } IPersistFile;
 
+/* KERNEL32.dll */
 __declspec(dllimport) HANDLE __stdcall GetProcessHeap(void);
 __declspec(dllimport) void *__stdcall HeapAlloc(HANDLE hHeap, DWORD dwFlags, ULONGLONG dwBytes);
 __declspec(dllimport) BOOL __stdcall HeapFree(HANDLE hHeap, DWORD dwFlags, void *lpMem);
@@ -265,6 +271,7 @@ __declspec(dllimport) int __stdcall MultiByteToWideChar(DWORD CodePage, DWORD dw
 __declspec(dllimport) BOOL __stdcall CreateProcessW(LPCWSTR lpApplicationName, LPWSTR lpCommandLine, void *lpProcessAttributes, void *lpThreadAttributes, BOOL bInheritHandles, DWORD dwCreationFlags, void *lpEnvironment, LPCWSTR lpCurrentDirectory, STARTUPINFOW *lpStartupInfo, PROCESS_INFORMATION *lpProcessInformation);
 __declspec(dllimport) __attribute__((noreturn)) void __stdcall ExitProcess(DWORD uExitCode);
 
+/* USER32.dll */
 __declspec(dllimport) int __stdcall MessageBoxW(HWND hWnd, LPCWSTR lpText, LPCWSTR lpCaption, DWORD uType);
 __declspec(dllimport) WORD __stdcall RegisterClassExW(const WNDCLASSEXW *lpwcx);
 __declspec(dllimport) LRESULT __stdcall DefWindowProcW(HWND hWnd, DWORD Msg, WPARAM wParam, LPARAM lParam);
@@ -290,6 +297,7 @@ __declspec(dllimport) BOOL __stdcall TranslateMessage(const MSG *lpMsg);
 __declspec(dllimport) LRESULT __stdcall DispatchMessageW(const MSG *lpMsg);
 __declspec(dllimport) int __stdcall GetSystemMetrics(int nIndex);
 
+/* GDI32.dll */
 __declspec(dllimport) int __stdcall GetDeviceCaps(HDC hdc, int index);
 __declspec(dllimport) HDC __stdcall CreateCompatibleDC(HDC hdc);
 __declspec(dllimport) HBITMAP __stdcall CreateCompatibleBitmap(HDC hdc, int cx, int cy);
@@ -308,12 +316,15 @@ __declspec(dllimport) HFONT __stdcall CreateFontW(int cHeight, int cWidth, int c
 __declspec(dllimport) int __stdcall SetBkMode(HDC hdc, int mode);
 __declspec(dllimport) DWORD __stdcall SetTextColor(HDC hdc, DWORD color);
 
+/* SHELL32.dll */
 __declspec(dllimport) HRESULT __stdcall SHGetFolderPathW(HWND hwnd, int csidl, HANDLE hToken, DWORD dwFlags, LPWSTR pszPath);
 
+/* OLE32.dll */
 __declspec(dllimport) HRESULT __stdcall CoInitializeEx(void *pvReserved, DWORD dwCoInit);
 __declspec(dllimport) void __stdcall CoUninitialize(void);
 __declspec(dllimport) HRESULT __stdcall CoCreateInstance(const GUID *rclsid, void *pUnkOuter, DWORD dwClsContext, const GUID *riid, void **ppv);
 
+/* Vietnamese UI Strings (UTF-16LE, ASCII "..." instead of U+2026 for universal font compatibility) */
 static const wchar_t APP_NAME[] = {
   L'Q', L'u', 0x1EA3, L'n', L' ', L'l', 0x00ED, L' ',
   L't', L'o', L'k', L'e', L'n', L' ', L'C', L'o', L'd', L'e', L'x', 0
@@ -330,13 +341,13 @@ static const wchar_t SHORTCUT_LNK[] = {
   L'\\', L'Q', L'u', 0x1EA3, L'n', L' ', L'l', 0x00ED, L' ',
   L't', L'o', L'k', L'e', L'n', L' ', L'C', L'o', L'd', L'e', L'x', L'.', L'l', L'n', L'k', 0
 };
-
+/* "Đang cài đặt & tạo biểu tượng Desktop..." */
 static const wchar_t SPLASH_SUB[] = {
   0x0110, L'a', L'n', L'g', L' ', L'c', 0x00E0, L'i', L' ', 0x0111, 0x1EB7, L't', L' ',
   L'&', L' ', L't', 0x1EA1, L'o', L' ', L'b', L'i', 0x1EC3, L'u', L' ',
   L't', 0x01B0, 0x1EE3, L'n', L'g', L' ', L'D', L'e', L's', L'k', L't', L'o', L'p', L'.', L'.', L'.', 0
 };
-
+/* "Tiến độ khởi tạo" */
 static const wchar_t SPLASH_PROG_LABEL[] = {
   L'T', L'i', 0x1EBF, L'n', L' ', 0x0111, 0x1ED9, L' ',
   L'k', L'h', 0x1EDF, L'i', L' ', L't', 0x1EA1, L'o', 0
@@ -417,6 +428,7 @@ static void append_u32(LPWSTR dst, DWORD val) {
   dst[pos] = 0;
 }
 
+/* Custom double-buffered Neobrutalism Blue card renderer */
 static LRESULT __stdcall SplashWndProc(HWND hwnd, DWORD msg, WPARAM wParam, LPARAM lParam) {
   if (msg == WM_ERASEBKGND) return 1;
   if (msg == WM_PAINT) {
@@ -436,23 +448,27 @@ static LRESULT __stdcall SplashWndProc(HWND hwnd, DWORD msg, WPARAM wParam, LPAR
       HBITMAP memBmp = CreateCompatibleBitmap(hdc, W, H);
       HGDIOBJ oldBmp = SelectObject(memDC, memBmp);
 
+      /* 1. Clear outside region to chroma-key magenta (100% transparent via LWA_COLORKEY) */
       HBRUSH keyBrush = CreateSolidBrush(WIN_RGB(255, 0, 255));
       RECT fullRc = {0, 0, W, H};
       FillRect(memDC, &fullRc, keyBrush);
       DeleteObject(keyBrush);
 
+      /* 2. Hard Neo-Brutalist offset drop shadow (5px 5px 0 #000000) */
       HBRUSH blackBrush = CreateSolidBrush(WIN_RGB(0, 0, 0));
       HGDIOBJ nullPen = GetStockObject(NULL_PEN_OBJ);
       HGDIOBJ oldPen = SelectObject(memDC, nullPen);
       HGDIOBJ oldBr  = SelectObject(memDC, blackBrush);
       RoundRect(memDC, sh, sh, W, H, rad, rad);
 
+      /* 3. Main paper card (#FFFFFF with 2px solid #000000 border) */
       HPEN borderPen = CreatePen(PS_SOLID, spx(2, d), WIN_RGB(0, 0, 0));
       HBRUSH whiteBrush = CreateSolidBrush(WIN_RGB(255, 255, 255));
       SelectObject(memDC, borderPen);
       SelectObject(memDC, whiteBrush);
       RoundRect(memDC, 0, 0, cardW, cardH, rad, rad);
 
+      /* 4. Footer strip (#F7F8FA with 1px #D8DADF top divider, matching desktop.css dialog footer) */
       int bw = spx(2, d);
       int footY = spx(104, d);
       HBRUSH footBrush = CreateSolidBrush(WIN_RGB(247, 248, 250));
@@ -467,6 +483,7 @@ static LRESULT __stdcall SplashWndProc(HWND hwnd, DWORD msg, WPARAM wParam, LPAR
       MoveToEx(memDC, bw, footY, 0);
       LineTo(memDC, cardW - bw, footY);
 
+      /* 5. Framed App Icon Badge (52x52 with 2px Neo-Brutalist shadow & #EAE6DF canvas fill) */
       int ix = spx(22, d), iy = spx(22, d), isz = spx(52, d), irad = spx(10, d), ish = spx(2, d);
       SelectObject(memDC, nullPen);
       SelectObject(memDC, blackBrush);
@@ -483,6 +500,7 @@ static LRESULT __stdcall SplashWndProc(HWND hwnd, DWORD msg, WPARAM wParam, LPAR
         DrawIconEx(memDC, ix + pad, iy + pad, ui->hIcon, isz - pad * 2, isz - pad * 2, 0, 0, DI_NORMAL_FLAG);
       }
 
+      /* 6. ClearType Typography */
       SetBkMode(memDC, TRANSPARENT_BK);
 
       HGDIOBJ oldFont = SelectObject(memDC, ui->hFontTitle);
@@ -510,6 +528,7 @@ static LRESULT __stdcall SplashWndProc(HWND hwnd, DWORD msg, WPARAM wParam, LPAR
       RECT pctRc = {cardW - spx(90, d), spx(111, d), cardW - spx(22, d), spx(130, d)};
       DrawTextW(memDC, pctText, -1, &pctRc, DT_RIGHT_F | DT_SINGLELINE_F | DT_NOPREFIX_F);
 
+      /* 7. Neobrutalism Blue Progress Bar (#E0EBFF track + #5294FF active fill + 2px black border & shadow) */
       int tx1 = spx(22, d), ty1 = spx(132, d), tx2 = cardW - spx(22, d), ty2 = spx(148, d);
       SelectObject(memDC, nullPen);
       SelectObject(memDC, blackBrush);
@@ -1023,6 +1042,7 @@ static BOOL unpack_sfx_to_install_root(
         move_with_defender_retry(srcApp, dstApp, MOVEFILE_REPLACE_EXISTING);
       }
 
+      /* Only commit current.json pointer AFTER app-<version> payload has moved completely */
       wcopy(srcApp, stageDir);
       wappend(srcApp, L"\\current.json");
       if (is_regular_file(srcApp)) {
@@ -1257,7 +1277,7 @@ static BOOL resolve_active_or_fallback_installed(
             return 1;
           }
         }
-
+        /* Automatic rollback to last-good previousVersion if primary version slot is incomplete */
         if (extract_json_ascii_field(jsonBuf, got, "previousVersion", verStr, sizeof(verStr))) {
           if (try_resolve_semver_slot(installRoot, selfExeName, verStr, bestDir, bestExe, scratch, outMaj, outMin, outPat)) {
             return 1;

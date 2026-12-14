@@ -1,3 +1,4 @@
+/* A quiet placeholder occupies the content area while the first request is pending. */
 #dashboard-loading {
   position:absolute;
   inset:calc(var(--proxy-banner-height) + 5rem) auto auto clamp(1rem, 4vw, 4rem);
@@ -16,12 +17,13 @@
 }
 @media (prefers-reduced-motion:no-preference) {
   #dashboard-loading { animation:dashboard-arrive 360ms ease-out; }
-
+  /* Visibility selects the entering panel, including direct links and browser history. */
   .desk-page:not(:has(> #dashboard-loading)) :is(.proxy-content > [data-panel], #entry):not([hidden]) {
     animation:dashboard-arrive 680ms cubic-bezier(.23,.68,.27,1);
   }
 }
 
+/* Adapt portal controls and live data to the original dashboard theme. */
 .desk-page{font-family:var(--neo-sans);background:var(--page);line-height:1.5}
 .desk-page [hidden]{display:none!important}
 .desk-page main.proxy-layout{width:100%;margin:0}
@@ -59,7 +61,7 @@
 .proxy-layout[data-overview] .overview-report{min-height:0}
 .proxy-layout[data-overview] .journal-axis{margin-top:.35rem}
 .proxy-content .history{width:100%;max-width:100%}
-
+/* In Journal the caption, period selector and plot share one frame. */
 .history .journal-wave {
  margin:0; min-width:0;
  border:2px solid var(--neo-ink); border-radius:var(--neo-radius);
@@ -122,6 +124,7 @@
  .proxy-topbar .proxy-nav a{font-size:clamp(.72rem,3.1vw,.8rem)}
 }
 
+/* A single variable face covers base letters, Vietnamese accents and UI labels. */
 html:root{--neo-sans:"Manrope UI","Segoe UI",system-ui,-apple-system,sans-serif}
 .proxy-content .install-notice label.consent{
  display:inline-flex;align-items:center;gap:.65rem;min-height:44px;
@@ -185,6 +188,7 @@ html:root{--neo-sans:"Manrope UI","Segoe UI",system-ui,-apple-system,sans-serif}
 .calendar-time button{min-height:32px;padding:.2rem .45rem}
 @media(forced-colors:active){.desk-page input[type=checkbox]{appearance:auto}.desk-page input[type=checkbox]::after{display:none}}
 
+/* Account, checkout and request inspection share the dashboard controls. */
 #private-settings .account-facts{display:grid;grid-template-columns:minmax(8rem,1fr) minmax(0,2fr);gap:.65rem 1rem;max-width:48rem;align-items:baseline}
 .account-facts dd{margin:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .account-facts .login-code{display:flex;align-items:baseline;flex-wrap:wrap;gap:.25rem .65rem;min-width:0}
@@ -240,6 +244,8 @@ body:has(dialog[open]){overflow:hidden}
 #row-menu button{width:100%;border:0;background:white;box-shadow:none;text-align:left;font-size:.875rem}
 #row-menu button:is(:focus,:hover){background:#dbe9ff;outline:0}
 
+
+/* Neobrutalism Dialog: 200ms fade, 95% scale and the blue paper surface. */
 .desk-page :is(#purchase,#unlink-dialog,#log-drawer){background:#ddebff;color:#0a0a0a}
 .desk-page :is(#purchase,#unlink-dialog){border:2px solid #080808;border-radius:5px;box-shadow:4px 4px 0 #080808}
 .desk-page dialog::backdrop{background:rgb(0 0 0 / 80%)}
@@ -260,6 +266,7 @@ body:has(dialog[open]){overflow:hidden}
 .proxy-identity:has(#codex-plan)>div{display:flex;flex-direction:column;align-items:flex-start;gap:.2rem;min-width:0}
 #account-source{max-width:100%;overflow-wrap:anywhere}
 #codex-plan:not([hidden]){padding:.06rem .45rem;border:1px solid #101010;background:#fff4c9;border-radius:3px;font-size:.76rem;font-weight:700}
+
 
 #log-drawer header{background:#e1ecff;border-bottom:2px solid var(--neo-ink);padding:.9rem clamp(1rem,4vw,2.2rem)}
 #log-drawer header h2{display:flex;align-items:center;gap:.7rem;font-size:clamp(1.15rem,2.5vw,1.5rem);letter-spacing:-.025em}
@@ -313,6 +320,7 @@ body:has(dialog[open]){overflow:hidden}
  #journal-details .report-fields :is(dt,dd){padding-inline:.1rem}
 }
 
+/* Registry dropdown surface and highlighted menu items. */
 .journal-table-tools .journal-export-menu{
  min-width:9rem;padding:.25rem;margin-top:.5rem;background:var(--neo-bg,#e0ecff);
  border:2px solid var(--neo-ink);border-radius:var(--neo-radius);box-shadow:none;transform-origin:top right
@@ -332,6 +340,7 @@ body:has(dialog[open]){overflow:hidden}
 }
 @media(prefers-reduced-motion:reduce){.proxy-layout .journal-table-tools .journal-export-menu button{transition:none}}
 
+/* Joined buttons share the frame. Their hit targets stay aligned in every state. */
 .proxy-layout :is(#journal-filter,#modes) button:enabled,
 .proxy-layout :is(#journal-filter,#modes) button:enabled:is(:hover,:active),
 .proxy-layout #usage .request-link:is(:enabled,:hover,:active){
@@ -429,6 +438,7 @@ body:has(dialog[open]){overflow:hidden}
 #journal-details .detail-tabs button:hover { background:white; }
 #journal-details .detail-tabs button[aria-selected=true] { border-color:var(--neo-ink); background:var(--neo-main,#5294ff); color:#101318; }
 
+
 #checkout .checkout-actions { display:grid; gap:4px; min-width:0; }
 #checkout .checkout-explanation { margin:0; padding:0; border:2px solid var(--neo-ink,#111); border-radius:4px; background:white; font-size:12px; line-height:1.35; }
 #checkout .checkout-explanation summary { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:26px; padding:2px 8px; box-sizing:border-box; cursor:pointer; font-weight:500; list-style:none; }
@@ -449,6 +459,7 @@ body:has(dialog[open]){overflow:hidden}
 #purchase #receipt-download { margin-top:10px; }
 #purchase #payment-status:empty { display:none; }
 
+/* Keep the paid receipt and its delivery details visible together. */
 #purchase[open]:has(#paid-invoice:not([hidden])) {
  display:grid;
  grid-template-columns:minmax(0,1fr);
@@ -506,6 +517,7 @@ body:has(dialog[open]){overflow:hidden}
 }
 .session-actions .account-actions[open] > div { padding:8px 0 0; }
 
+/* Leave room for the full VietQR print while its image is loading. */
 #purchase:has(#transfer:not([hidden])) { width:min(45rem,calc(100% - 1.5rem)); }
 #purchase #transfer:not([hidden]) { grid-template-columns:minmax(0,1.5fr) minmax(12rem,1fr); gap:clamp(.5rem,2vw,1.25rem); padding:.65rem; }
 #purchase #vietqr-image { display:block; width:100%; max-width:25rem; height:auto; margin:auto; object-fit:contain; }
@@ -534,6 +546,7 @@ body:has(dialog[open]){overflow:hidden}
  to { opacity:1; transform:none; }
 }
 
+/* Joined and menu controls stay in their hit area. Standalone actions use the raised variant. */
 .desk-page :is(.detail-tabs,.quantity-control,#row-menu,#journal-filter,#modes,.journal-export-menu) button:not([data-action]):is(:enabled,:hover,:active),
 .desk-page .invoice-history-row:is(:enabled,:hover,:active) { translate:none; transform:none; box-shadow:none; }
 .desk-page .field-trigger[aria-expanded=true] { background:var(--action-main); }
@@ -594,6 +607,7 @@ body:has(dialog[open]){overflow:hidden}
 .proxy-help-topics .neo-disclosure:not([open]) > summary { background:var(--action-paper); }
 .proxy-help-topics .neo-disclosure[open] > summary { background:var(--action-main); }
 
+/* On phones the page scrolls with the browser toolbar. */
 #nav-toggle { display:none; }
 @media (max-width:700px), (pointer:coarse) and (max-width:1024px) and (max-height:600px) {
   html.proxy-custom-scroll { --proxy-rail-width:0px; }

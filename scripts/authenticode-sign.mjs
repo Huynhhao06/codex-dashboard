@@ -44,7 +44,7 @@ export function loadAuthenticodeConfig(env = process.env) {
   const customCmd = merged.AUTHENTICODE_SIGN_CMD || '';
   const timestampUrl = merged.AUTHENTICODE_TIMESTAMP_URL || 'http://timestamp.digicert.com';
   const appName = merged.AUTHENTICODE_APP_NAME || 'Quản lí token Codex';
-  const appUrl = merged.AUTHENTICODE_APP_URL || 'https://codex.huynhhao.site';
+  const appUrl = merged.AUTHENTICODE_APP_URL || 'https://huynhhao.site';
   return { pfxPath, pfxPassword, certPem, keyPem, customCmd, timestampUrl, appName, appUrl };
 }
 

@@ -1,5 +1,5 @@
 'use strict';
-
+// Invoked by main only. The caller's bind verifies the trusted main frame.
 const fs=require('node:fs/promises');
 const {randomBytes}=require('node:crypto');
 function registerRequestDetails({bind,localLogs,dialog,getWindow}){

@@ -9,7 +9,7 @@ const path=require('node:path');
 const {execFile,spawn}=require('node:child_process');
 const {promisify}=require('node:util');
 const {BUNDLE_ID}=require('./app-identity.cjs');
-const {compare}=require('./updates.cjs');
+const {compare,renameWithRetry,atomicWriteJson}=require('./updates.cjs');
 const {extractZipArchive}=require('./zip-extract.cjs');
 const exec=promisify(execFile);
 const APP_VER_DIR=/^app-((?:0|[1-9]\d{0,7})\.(?:0|[1-9]\d{0,7})\.(?:0|[1-9]\d{0,7}))$/;
@@ -53,33 +53,11 @@ async function safeDirectory(dir){
  if(typeof process.getuid==='function'&&st.uid!==process.getuid())throw Error('Cần đặt app trong thư mục thuộc quyền người dùng để tự cập nhật.');
 }
 
-async function atomicWriteJson(filePath,value){
- const tmp=filePath+'.'+randomUUID();
- await rawFs.writeFile(tmp,JSON.stringify(value,null,2)+'\n',{mode:0o600,flag:'wx'});
- try{
-  await renameWithRetry(tmp,filePath,{replace:true});
- }finally{
-  await rawFs.unlink(tmp).catch(()=>{});
- }
-}
-
-async function renameWithRetry(from,to,{retries=25,delayMs=250,replace=false}={}){
- for(let i=0;;i++){
-  try{
-   if(replace)await rawFs.unlink(to).catch(()=>{});
-   await rawFs.rename(from,to);
-   return;
-  }catch(e){
-   if(i>=retries||!['EPERM','EACCES','EBUSY','ENOTEMPTY'].includes(e?.code))throw e;
-   await new Promise(r=>setTimeout(r,delayMs));
-  }
- }
-}
-
 function appInstaller({platform=process.platform,resourcesPath,executablePath,userData,packaged=true,execImpl=exec,spawnImpl=spawn,extractImpl=extractZipArchive}){
  let prepared;
  const winLayout=platform==='win32'?resolveWindowsLayout(executablePath):null;
- const destination=platform==='darwin'?path.resolve(resourcesPath,'../..'):winLayout.installRoot;
+ const destination=platform==='darwin'?path.resolve(resourcesPath,'../..'):winLayout?.installRoot;
+ const move=(from,to,options)=>renameWithRetry(from,to,{...options,io:rawFs});
 
  async function assertWindowsRootWritable(dir){
   const probe=path.join(dir,'.codex-write-'+process.pid+'-'+randomUUID().slice(0,8));
@@ -105,10 +83,13 @@ function appInstaller({platform=process.platform,resourcesPath,executablePath,us
    const candidates=entries.filter(e=>e.toLowerCase().endsWith('.exe')&&!helpers.has(e.toLowerCase()));
    const matched=candidates.find(e=>e.normalize('NFC')===wantExe.normalize('NFC'))||(candidates.length===1?candidates[0]:null);
    if(!matched)throw Error('Không tìm thấy tệp thực thi trong gói cập nhật Windows.');
-   await rawFs.rename(path.join(payloadDir,matched),exactExe);
+   await move(path.join(payloadDir,matched),exactExe);
   }
+  const exeStat=await rawFs.lstat(exactExe);
+  if(!exeStat.isFile()||exeStat.isSymbolicLink()||!exeStat.size)throw Error('Tệp thực thi Windows không hợp lệ.');
+  await safeDirectory(path.join(payloadDir,'resources'));
   const asarStat=await rawFs.lstat(path.join(payloadDir,'resources','app.asar')).catch(()=>null);
-  if(!asarStat||!asarStat.isFile()||asarStat.isSymbolicLink())throw Error('Thiếu resources/app.asar trong gói cập nhật Windows.');
+  if(!asarStat||!asarStat.isFile()||asarStat.isSymbolicLink()||!asarStat.size)throw Error('Thiếu resources/app.asar trong gói cập nhật Windows.');
  }
 
  async function isWindowsVersionInstalled(version){
@@ -122,32 +103,37 @@ function appInstaller({platform=process.platform,resourcesPath,executablePath,us
   }
  }
 
- async function readCurrentPointerVersion(){
+ async function readCurrentPointer(){
   try{
    const curPath=path.join(destination,'current.json');
    const st=await rawFs.lstat(curPath);
-   if(!st.isFile()||st.isSymbolicLink()||st.size>4096)return winLayout.currentVersionFromDir||null;
+   if(!st.isFile()||st.isSymbolicLink()||st.size>4096)return null;
    const parsed=JSON.parse(await rawFs.readFile(curPath,'utf8'));
-   return typeof parsed?.version==='string'&&/^(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})$/.test(parsed.version)
-    ?parsed.version
-    :(winLayout.currentVersionFromDir||null);
-  }catch{
-   return winLayout.currentVersionFromDir||null;
+   return typeof parsed?.version==='string'&&APP_VER_DIR.test('app-'+parsed.version)?parsed:null;
+  }catch(error){
+   if(error.code==='ENOENT'||error instanceof SyntaxError)return null;
+   throw error;
   }
  }
 
  async function writeCommittedCurrentJson(nextVersion){
-  const prevVer=await readCurrentPointerVersion();
+  const pointer=await readCurrentPointer();
+  if(pointer?.version===nextVersion)return;
+  const prevVer=pointer?.version||winLayout.currentVersionFromDir;
   const payload=prevVer&&prevVer!==nextVersion
    ?{version:nextVersion,previousVersion:prevVer}
    :{version:nextVersion};
-  await atomicWriteJson(path.join(destination,'current.json'),payload);
+  await atomicWriteJson(path.join(destination,'current.json'),payload,rawFs);
  }
 
- async function prepareWindowsSideBySide(file,manifest){
+ async function prepareWindowsSideBySide(file,manifest,signal){
   await assertWindowsRootWritable(destination);
-  const existingDir=await isWindowsVersionInstalled(manifest.version);
+  if(winLayout.currentVersionFromDir===manifest.version)throw Error('Phiên bản đích trùng với thư mục đang chạy.');
+  // A slot from an earlier process or a different channel is not proof of a verified download.
+  const reuse=!manifest.sha256||(prepared?.version===manifest.version&&prepared.sha256===manifest.sha256);
+  const existingDir=reuse&&await isWindowsVersionInstalled(manifest.version);
   if(existingDir){
+   signal?.throwIfAborted();
    await writeCommittedCurrentJson(manifest.version);
    prepared={
     mode:'side-by-side',
@@ -157,6 +143,7 @@ function appInstaller({platform=process.platform,resourcesPath,executablePath,us
     targetExe:path.join(existingDir,winLayout.exeName),
     launcherExe:path.join(destination,winLayout.exeName),
     version:manifest.version,
+    sha256:manifest.sha256||prepared?.sha256,
    };
    return prepared;
   }
@@ -165,7 +152,8 @@ function appInstaller({platform=process.platform,resourcesPath,executablePath,us
   try{
    const extracted=path.join(stageJob,'new');
    await rawFs.mkdir(extracted,{recursive:true,mode:0o700});
-   await extractImpl(file,extracted,{validateNames:validateArchiveEntries});
+   await extractImpl(file,extracted,{validateNames:validateArchiveEntries,signal});
+   signal?.throwIfAborted();
    const roots=(await rawFs.readdir(extracted)).filter(n=>n!=='__MACOSX');
    if(roots.length!==1)throw Error('Gói cập nhật phải chứa đúng một ứng dụng.');
    const archiveRoot=path.join(extracted,roots[0]);
@@ -181,9 +169,17 @@ function appInstaller({platform=process.platform,resourcesPath,executablePath,us
    if(path.resolve(targetAppDir)===path.resolve(winLayout.currentAppDir)){
     throw Error('Phiên bản đích trùng với thư mục đang chạy.');
    }
-   await rawFs.rm(targetAppDir,{recursive:true,force:true,maxRetries:15,retryDelay:200}).catch(()=>{});
-   await renameWithRetry(stagedPayload,targetAppDir);
+   // Keep any prior slot intact if the replacement fails while a scanner holds a lock.
+   const backup=path.join(stageJob,'backup');
+   let moved=false;
+   try{await move(targetAppDir,backup);moved=true;}catch(e){if(e.code!=='ENOENT')throw e;}
+   try{await move(stagedPayload,targetAppDir);}
+   catch(error){
+    if(moved)await move(backup,targetAppDir);
+    throw error;
+   }
 
+   // Best-effort refresh of unlocked root Stub Launcher & 300B compat shim when archive is side-by-side
    if(hasNested&&winLayout.sideBySide){
     const incomingStub=path.join(archiveRoot,winLayout.exeName);
     const hasStub=await rawFs.lstat(incomingStub).then(st=>st.isFile()&&!st.isSymbolicLink(),()=>false);
@@ -191,8 +187,8 @@ function appInstaller({platform=process.platform,resourcesPath,executablePath,us
      const rootStub=path.join(destination,winLayout.exeName);
      const tmpStub=rootStub+'.next-'+randomUUID().slice(0,8);
      try{
-      await renameWithRetry(incomingStub,tmpStub);
-      await renameWithRetry(tmpStub,rootStub,{retries:10,delayMs:200,replace:true});
+      await move(incomingStub,tmpStub);
+      await move(tmpStub,rootStub,{retries:10,delayMs:200});
      }catch{
       await rawFs.unlink(tmpStub).catch(()=>{});
      }
@@ -204,17 +200,20 @@ function appInstaller({platform=process.platform,resourcesPath,executablePath,us
      await rawFs.mkdir(rootResDir,{recursive:true}).catch(()=>{});
      const dstAsar=path.join(rootResDir,'app.asar');
      try{
-      await renameWithRetry(incomingRootAsar,dstAsar,{retries:10,delayMs:200,replace:true});
+      await safeDirectory(rootResDir);
+      await move(incomingRootAsar,dstAsar,{retries:10,delayMs:200});
      }catch{}
     }
    }
 
+   signal?.throwIfAborted();
    await writeCommittedCurrentJson(manifest.version);
    prepared={
     mode:'side-by-side',
     installedLive:true,
     installRoot:destination,
     appDir:targetAppDir,
+    sha256:manifest.sha256,
     targetExe:path.join(targetAppDir,winLayout.exeName),
     launcherExe:winLayout.sideBySide?path.join(destination,winLayout.exeName):path.join(targetAppDir,winLayout.exeName),
     version:manifest.version,
@@ -233,7 +232,7 @@ function appInstaller({platform=process.platform,resourcesPath,executablePath,us
   const parentStat=await fs.lstat(parent);
   if(!parentStat.isDirectory()||parentStat.isSymbolicLink())throw Error('Thư mục cài đặt không hợp lệ.');
 
-  if(prepared?.version===manifest.version){
+  if(prepared?.version===manifest.version&&prepared.sha256===manifest.sha256){
    try{
     await safeDirectory(prepared.staged);
     return prepared;
@@ -268,14 +267,14 @@ function appInstaller({platform=process.platform,resourcesPath,executablePath,us
    if(!within(await fs.realpath(job),await fs.realpath(staged)))throw Error('Gói cập nhật ra ngoài thư mục cho phép.');
    await execImpl('/usr/bin/codesign',['--verify','--deep','--strict',staged],{timeout:60000});
    const plist=path.join(staged,'Contents/Info.plist');
-   const id=(await execImpl('/usr/libexec/PlistBuddy',['-c','Print :CFBundleIdentifier',plist])).stdout.trim();
-   const version=(await execImpl('/usr/libexec/PlistBuddy',['-c','Print :CFBundleShortVersionString',plist])).stdout.trim();
+   const id=(await execImpl('/usr/libexec/PlistBuddy',['-c','Print :CFBundleIdentifier',plist],{timeout:10000})).stdout.trim();
+   const version=(await execImpl('/usr/libexec/PlistBuddy',['-c','Print :CFBundleShortVersionString',plist],{timeout:10000})).stdout.trim();
    if(id!==BUNDLE_ID||version!==manifest.version)throw Error('Danh tính hoặc phiên bản ứng dụng không khớp.');
    const helper=path.join(job,'apply.sh');
    await fs.copyFile(path.join(__dirname,'update-helpers','apply-mac.sh'),helper);
    await fs.chmod(helper,0o700);
    await fs.writeFile(path.join(job,'receipt.json'),JSON.stringify({destination,version:manifest.version,sha256:manifest.sha256||null}),{mode:0o600,flag:'wx'});
-   prepared={mode:'mac-bundle',installedLive:false,job,staged,destination,helper,version:manifest.version,backup:path.join(job,'previous.app'),result:path.join(userData,'update-result.json')};
+   prepared={mode:'mac-bundle',installedLive:false,job,staged,destination,helper,version:manifest.version,sha256:manifest.sha256,backup:path.join(job,'previous.app'),result:path.join(userData,'update-result.json')};
    return prepared;
   }catch(error){
    await rawFs.rm(job,{recursive:true,force:true}).catch(()=>{});
@@ -283,18 +282,35 @@ function appInstaller({platform=process.platform,resourcesPath,executablePath,us
   }
  }
 
- async function prepare(file,manifest){
+ async function prepare(file,manifest,{signal}={}){
   if(!packaged||!['darwin','win32'].includes(platform))throw Error('Tự cài cập nhật chỉ dùng trong ứng dụng đã đóng gói.');
+  if(typeof manifest?.version!=='string'||!APP_VER_DIR.test('app-'+manifest.version))throw Error('Phiên bản không hợp lệ.');
+  signal?.throwIfAborted();
   await safeDirectory(destination);
   await fs.mkdir(userData,{recursive:true,mode:0o700});
-  if(platform==='win32')return prepareWindowsSideBySide(file,manifest);
+  if(platform==='win32')return prepareWindowsSideBySide(file,manifest,signal);
   return prepareMac(file,manifest);
+ }
+
+ async function discard(manifest){
+  if(manifest?.channel!=='beta'||!APP_VER_DIR.test('app-'+manifest.version))return;
+  if(platform==='win32'&&winLayout.sideBySide&&winLayout.currentVersionFromDir!==manifest.version){
+   const pointer=await readCurrentPointer();
+   if(pointer?.version===manifest.version){
+    // Do not keep the disabled beta as the launcher's fallback.
+    await atomicWriteJson(path.join(destination,'current.json'),{version:winLayout.currentVersionFromDir},rawFs);
+   }
+  }
+  if(prepared?.version!==manifest.version)return;
+  if(prepared.mode==='mac-bundle')await rawFs.rm(prepared.job,{recursive:true,force:true});
+  prepared=null;
  }
 
  async function launch(file,manifest,{restart=false}={}){
   const p=await prepare(file,manifest);
   if(platform==='win32'){
-
+   // Side-by-side `app-<version>` + `current.json` are already atomically installed on disk!
+   // On natural quit (`restart: false`), zero external processes or scripts are needed.
    if(!restart)return p;
    const hasLauncher=await rawFs.lstat(p.launcherExe).then(st=>st.isFile()&&!st.isSymbolicLink(),()=>false);
    const targetBin=hasLauncher?p.launcherExe:p.targetExe;
@@ -303,7 +319,7 @@ function appInstaller({platform=process.platform,resourcesPath,executablePath,us
     cwd:targetCwd,
     detached:true,
     stdio:'ignore',
-    windowsHide:false,
+    windowsHide:true,
     env:{...process.env,CODEX_INSTALL_ROOT:p.installRoot,CODEX_LAUNCHER_PATH:p.launcherExe},
    });
    await new Promise((resolve,reject)=>{child.once('spawn',resolve);child.once('error',reject);});
@@ -318,8 +334,9 @@ function appInstaller({platform=process.platform,resourcesPath,executablePath,us
  }
 
  async function cleanup(version){
+  if(!packaged||!destination)return;
   if(platform==='win32'){
-
+   // Remove old unlocked `app-<older>` version folders and temporary staging dirs
    for(const name of await rawFs.readdir(destination).catch(()=>[])){
     if(name.startsWith('.codex-stage-')||name.startsWith('.codex-update-')){
      await rawFs.rm(path.join(destination,name),{recursive:true,force:true}).catch(()=>{});
@@ -362,7 +379,7 @@ function appInstaller({platform=process.platform,resourcesPath,executablePath,us
   }
  }
 
- return {prepare,launch,cleanup};
+ return {prepare,launch,cleanup,discard};
 }
 
 module.exports={appInstaller,validateArchiveEntries,within,resolveWindowsLayout,APP_VER_DIR};

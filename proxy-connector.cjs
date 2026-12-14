@@ -6,6 +6,8 @@ const fs=require('node:fs/promises');
 const {existsSync}=require('node:fs');
 const path=require('node:path');
 const os=require('node:os');
+const {discoverOrcaHomes,restoreConfig}=require('./uninstall.cjs');
+const {setTimeout:delay}=require('node:timers/promises');
 
 const execFileAsync=promisify(execFile);
 const NODE_VERSION='v22.23.5';
@@ -30,6 +32,7 @@ function deriveDeviceCodeFromUuid(platformName,rawUuid){
 function isAllowedOrigin(origin){
   try{
     const u=new URL(origin);
+    if(u.username || u.password || u.origin!==origin)return false;
     if(u.protocol==='https:')return true;
     return u.protocol==='http:' && u.hostname==='127.0.0.1' && /^\d+$/.test(u.port);
   }catch{return false;}
@@ -66,6 +69,12 @@ function cleanEnv(homeDir){
   delete env.NODE_OPTIONS;
   delete env.NODE_TLS_REJECT_UNAUTHORIZED;
   delete env.SSLKEYLOGFILE;
+  if(process.platform==='darwin'){
+    const extra=['/opt/homebrew/bin','/usr/local/bin'];
+    const cur=(env.PATH||'/usr/bin:/bin:/usr/sbin:/sbin').split(':').filter(Boolean);
+    for(const p of extra.reverse())if(!cur.includes(p))cur.unshift(p);
+    env.PATH=cur.join(':');
+  }
   if(homeDir){
     env.HOME=homeDir;
     if(process.platform==='win32')env.USERPROFILE=homeDir;
@@ -84,107 +93,61 @@ async function assertNotSymlink(target){
   }
 }
 
+async function replaceFile(tmp,target){
+  for(let attempt=0;;attempt++){
+    try{return await fs.rename(tmp,target);}
+    catch(error){
+      if(!['EBUSY','EPERM','EACCES'].includes(error.code) || attempt>=5)throw error;
+      await delay(25*2**attempt);
+      await assertNotSymlink(target);
+    }
+  }
+}
+
 async function atomicWrite(target,data,mode=0o600){
   await assertNotSymlink(target);
   const tmp=`${target}.${randomBytes(8).toString('hex')}.tmp`;
   try{
     await fs.writeFile(tmp,data,{flag:'wx',mode});
-    await fs.rename(tmp,target);
+    await replaceFile(tmp,target);
   }finally{
     await fs.unlink(tmp).catch(()=>{});
   }
 }
 
+function isValidChatgptBase(tomlText){
+  if(typeof tomlText!=='string')return false;
+  const root=tomlText.replace(/^\uFEFF/,'').split(/^[ \t]*\[/m,1)[0];
+  const entries=root.split(/\r?\n/).filter(line=>/^[ \t]*["']?chatgpt_base_url["']?[ \t]*=/.test(line));
+  if(!entries.length)return true;
+  if(entries.length!==1)return false;
+  const value=entries[0].match(/^[^=]+=[ \t]*(["'])(https:\/\/[^\s"'\\]+)\1[ \t]*(?:#.*)?$/i)?.[2];
+  if(!value || /^https:\/\/[\/@?#]/i.test(value))return false;
+  try{
+    const u=new URL(value);
+    return !u.username && !u.password && !u.search && !u.hash && !/^https:\/\/[^/]*@/i.test(value);
+  }catch{return false;}
+}
+
 function isConfigRoutedToLocalProxy(tomlText,port){
   if(typeof tomlText!=='string' || !tomlText)return false;
-  const hasProvider=/^[ \t]*model_provider[ \t]*=[ \t]*["'](?:huynhhao-server|local-proxy|bug-codex)["'][ \t]*(?:#.*)?$/m.test(tomlText);
-  const hasBase=new RegExp(`^[ \\t]*openai_base_url[ \\t]*=[ \\t]*["']http://127\\.0\\.0\\.1:${port}/backend-api/codex/?["'][ \\t]*(?:#.*)?$`,'m').test(tomlText);
-  return hasProvider && hasBase;
+  const root=tomlText.replace(/^\uFEFF/,'').split(/^[ \t]*\[/m,1)[0];
+  if(!Number.isInteger(port) || port<1 || port>65535)return false;
+  const hasProvider=/^[ \t]*model_provider[ \t]*=[ \t]*["'](?:huynhhao-server|bug-codex)["'][ \t]*(?:#.*)?$/m.test(root);
+  const hasBase=new RegExp(`^[ \\t]*openai_base_url[ \\t]*=[ \\t]*["']http://(?:127\\.0\\.0\\.1|\\[::1\\]):${port}/backend-api/codex/?["'][ \\t]*(?:#.*)?$`,'m').test(root);
+  return hasProvider && hasBase && isValidChatgptBase(root);
 }
 
-async function discoverOrcaHomes(homeDir,primaryCodexDir){
-  let orcaRoot=null;
-  if(process.env.BCX_ORCA_APP_DIR){
-    orcaRoot=path.resolve(process.env.BCX_ORCA_APP_DIR);
-  }else{
-    const sysHome=path.resolve(os.homedir()).toLowerCase();
-    if(homeDir && path.resolve(homeDir).toLowerCase()!==sysHome)return [];
-    if(!process.env.APPDATA)return [];
-    orcaRoot=path.join(process.env.APPDATA,'orca');
-  }
-  try{
-    const st=await assertNotSymlink(orcaRoot);
-    if(!st?.isDirectory())return [];
-  }catch{return [];}
-  const homes=[],seen=new Set();
-  const primaryNorm=primaryCodexDir?path.resolve(primaryCodexDir).toLowerCase():null;
-  const addCandidate=async candidate=>{
-    const cfg=path.join(candidate,'config.toml');
-    if(!existsSync(cfg))return;
-    try{
-      const st=await assertNotSymlink(cfg);
-      if(!st?.isFile())return;
-    }catch{return;}
-    const norm=path.resolve(candidate).toLowerCase();
-    if(norm===primaryNorm || seen.has(norm))return;
-    seen.add(norm);
-    homes.push(path.resolve(candidate));
-  };
-  try{
-    for(const entry of (await fs.readdir(path.join(orcaRoot,'codex-accounts'))).sort()){
-      await addCandidate(path.join(orcaRoot,'codex-accounts',entry,'home'));
-    }
-  }catch{}
-  try{
-    for(const entry of (await fs.readdir(path.join(orcaRoot,'profiles'))).sort()){
-      await addCandidate(path.join(orcaRoot,'profiles',entry,'codex-home'));
-      await addCandidate(path.join(orcaRoot,'profiles',entry,'home'));
-    }
-  }catch{}
-  try{
-    for(const sub of (await fs.readdir(orcaRoot)).sort()){
-      const subPath=path.join(orcaRoot,sub);
-      try{if(!(await assertNotSymlink(subPath))?.isDirectory())continue;}catch{continue;}
-      await addCandidate(path.join(subPath,'home'));
-      await addCandidate(subPath);
-    }
-  }catch{}
-  return homes;
-}
-
-async function restoreSingleDirectCodexConfig(codexRoot){
-  const cfg=path.join(codexRoot,'config.toml');
-  const bakCandidates=[
-    path.join(codexRoot,'config.toml.huynhhao-server.bak'),
-    path.join(codexRoot,'config.toml.bug-codex.bak'),
-  ];
-  for(const bak of bakCandidates){
-    const bakSt=await assertNotSymlink(bak);
-    if(bakSt?.isFile()){
-      const bakTxt=await fs.readFile(bak,'utf8');
-      if(!/^[ \t]*model_provider[ \t]*=[ \t]*["'](?:huynhhao-server|local-proxy|bug-codex)["']/m.test(bakTxt)){
-        await atomicWrite(cfg,bakTxt,0o600);
-        for(const b of bakCandidates)await fs.unlink(b).catch(()=>{});
-        return;
-      }
-    }
-  }
-  const cfgSt=await assertNotSymlink(cfg);
-  if(!cfgSt?.isFile())return;
-  const cur=await fs.readFile(cfg,'utf8');
-  const cleaned=cur
-    .replace(/^[ \t]*(?:model_provider|openai_base_url|chatgpt_base_url)[ \t]*=.*\r?\n?/gm,'')
-    .replace(/^[ \t]*\[model_providers\.["']?(?:huynhhao-server|local-proxy|bug-codex)["']?\][ \t]*(?:#.*)?(?:\r?\n[\s\S]*?)?(?=^[ \t]*\[(?![ \t]*\[)|(?![\s\S]))/gm,'')
-    .trim();
-  await atomicWrite(cfg,cleaned?cleaned+'\n':'',0o600);
-}
-
-async function restoreDirectCodexConfigFallback(codexRoot,homeDir=os.homedir()){
-  await restoreSingleDirectCodexConfig(codexRoot);
-  const orcaHomes=await discoverOrcaHomes(homeDir,codexRoot);
-  for(const oh of orcaHomes){
-    await restoreSingleDirectCodexConfig(oh).catch(()=>{});
-  }
+function detectMachineHardwareSpecs(){
+  const cpuCores=Math.max(1,(os.cpus()||[]).length||1);
+  const ramGb=Math.max(1,Math.round((os.totalmem()||0)/(1024**3)));
+  let recommended=8;
+  if(ramGb<6 || cpuCores<=2)recommended=4;
+  else if(ramGb<=10 || cpuCores<=4)recommended=8;
+  else if(ramGb<=20 || cpuCores<=6)recommended=16;
+  else if(ramGb<=40)recommended=24;
+  else recommended=32;
+  return {cpuCores,ramGb,recommended};
 }
 
 function extractPortalCookie(setCookieHeader){
@@ -210,6 +173,7 @@ function proxyConnector({
   port=8787,
   nodeBinOverride=null,
   readMachineUuid=null,
+  authorizeLocal=null,
 }){
   const proxyRoot=path.join(homeDir,'.huynhhao-server');
   const legacyProxyRoot=path.join(homeDir,'.bug-codex');
@@ -219,13 +183,24 @@ function proxyConnector({
   const signingKeyFile=path.join(proxyRoot,'signing-key-v2');
   const licenseFile=path.join(proxyRoot,'license');
   const webSessionFile=path.join(proxyRoot,'web-session.json');
+  const agentSettingsFile=path.join(proxyRoot,'agent-settings.json');
+  const legacyAgentSettingsFile=path.join(legacyProxyRoot,'agent-settings.json');
   const configTomlFile=path.join(codexRoot,'config.toml');
   const vaultFile=path.join(stateDir,'proxy-vault.enc');
+  const disabledFile=path.join(stateDir,'proxy-off');
   const isWin=platform==='win32';
   const nodeFileName=isWin?`node-${NODE_VERSION}-${arch}.exe`:`node-${NODE_VERSION}-${arch}`;
   const bundledNodeFile=path.join(proxyRoot,nodeFileName);
 
-  let connectPromise=null,settingUp=false,lastError='',retiring=false;
+  let settingUp=false,pendingTarget=null,lastError='',retiring=false,shuttingDown=false;
+  let lifecycle=Promise.resolve(),shutdownPromise=null;
+  // Serialize configuration writes and daemon operations, including wake events racing with quit.
+  function enqueue(operation){
+    if(retiring || shuttingDown)return Promise.reject(Error(retiring?'Đang gỡ ứng dụng.':'Ứng dụng đang thoát.'));
+    const next=lifecycle.then(operation);
+    lifecycle=next.catch(()=>{});
+    return next;
+  }
   let accountCache={at:0,data:null};
   let deviceStatusCache={at:0,data:null,syncedLicenseId:null,syncedTokenThumbprint:null};
   let cachedHardwareDeviceCode=null;
@@ -278,20 +253,27 @@ function proxyConnector({
   }
 
   async function loadVault(){
+    const autoConnect=!existsSync(disabledFile);
     try{
-      if(!await storage.isEncryptionAvailable())return {autoConnect:true};
+      if(!await storage.isEncryptionAvailable())return {autoConnect};
       const st=await assertNotSymlink(vaultFile);
-      if(!st || !st.isFile() || st.size>65536)return {autoConnect:true};
+      if(!st || !st.isFile() || st.size>65536)return {autoConnect};
       const parsed=JSON.parse(await storage.decryptString(await fs.readFile(vaultFile)));
-      return parsed && typeof parsed==='object'?{autoConnect:true,...parsed}:{autoConnect:true};
+      return {...parsed,autoConnect:autoConnect && parsed?.autoConnect!==false};
     }catch{
-      return {autoConnect:true};
+      return {autoConnect};
     }
   }
 
   function saveVault(patch){
     const run=async()=>{
       if(retiring)return;
+      // A user's explicit stop must survive even when the OS keyring is locked.
+      if(typeof patch.autoConnect==='boolean'){
+        await fs.mkdir(stateDir,{recursive:true,mode:0o700});
+        if(patch.autoConnect)await fs.rm(disabledFile,{force:true});
+        else await atomicWrite(disabledFile,'off\n');
+      }
       if(!await storage.isEncryptionAvailable())return;
       const current=await loadVault();
       const next={...current,...patch};
@@ -388,16 +370,7 @@ function proxyConnector({
       });
       if(!res.ok)return null;
       const data=await res.json();
-      if(data?.ok!==true || (data?.service!=='huynhhao-server' && data?.service!=='bug-codex' && data?.service!=='local-proxy'))return null;
-      if(data.service==='local-proxy'){
-        return {
-          ok:true,
-          standaloneLocalProxy:true,
-          mode:'proxy',
-          linked:true,
-          deviceCode:/^TB-[A-F0-9]{24}$/.test(data.deviceCode||'')?data.deviceCode:null,
-        };
-      }
+      if(data?.ok!==true || (data?.service!=='huynhhao-server' && data?.service!=='bug-codex'))return null;
       return {
         ok:true,
         standaloneLocalProxy:false,
@@ -412,6 +385,7 @@ function proxyConnector({
 
   async function readConfigSynced(){
     try{
+      await assertNotSymlink(codexRoot);
       const st=await assertNotSymlink(configTomlFile);
       if(!st?.isFile() || st.size>1048576)return false;
       const txt=await fs.readFile(configTomlFile,'utf8');
@@ -420,7 +394,7 @@ function proxyConnector({
       for(const oh of orcaHomes){
         const oCfg=path.join(oh,'config.toml');
         const oSt=await assertNotSymlink(oCfg);
-        if(!oSt?.isFile() || oSt.size>1048576)continue;
+        if(!oSt?.isFile() || oSt.size>1048576)return false;
         const oTxt=await fs.readFile(oCfg,'utf8');
         if(!isConfigRoutedToLocalProxy(oTxt,port))return false;
       }
@@ -430,8 +404,85 @@ function proxyConnector({
     }
   }
 
+  async function isLocalProxyAvailable(){
+    return false;
+  }
+
+  async function connectorEnv(){
+    if(!isAllowedOrigin(origin))throw Error('Địa chỉ máy chủ Proxy không hợp lệ.');
+    const env=cleanEnv(homeDir);
+    env.BUG_CODEX_ORIGIN=origin;
+    delete env.BCX_DISABLE_MULTI_AGENT;
+    delete env.BCX_MULTI_AGENT_MAX_THREADS;
+    const settings=await getMultiAgentSettings();
+    if(settings.enabled)env.BCX_MULTI_AGENT_MAX_THREADS=String(settings.maxThreads);
+    else env.BCX_DISABLE_MULTI_AGENT='1';
+    return env;
+  }
+
+  async function resolveNodeForLocalProxy({offline=false}={}){
+    if(nodeBinOverride)return nodeBinOverride;
+    if(platform==='linux')return ensureNodeBinary();
+    if((await assertNotSymlink(bundledNodeFile))?.isFile())return offline?bundledNodeFile:ensureNodeBinary();
+    const legacyNodeFile=path.join(legacyProxyRoot,nodeFileName);
+    await assertNotSymlink(legacyProxyRoot);
+    if((await assertNotSymlink(legacyNodeFile))?.isFile())return legacyNodeFile;
+    if(!isWin){
+      for(const sysNode of ['/opt/homebrew/bin/node','/usr/local/bin/node']){
+        try{if((await assertNotSymlink(sysNode))?.isFile())return sysNode;}catch{}
+      }
+    }
+    if(offline)return null;
+    return ensureNodeBinary();
+  }
+
+  async function stopLocalProxyDaemon(){
+    return;
+  }
+
+  async function stopServerConnectorDaemon(){
+    const activeConnectorForUnsync=existsSync(connectorFile)?connectorFile:(existsSync(legacyConnectorFile)?legacyConnectorFile:null);
+    if(activeConnectorForUnsync){
+      await assertNotSymlink(path.dirname(activeConnectorForUnsync));
+      await assertNotSymlink(activeConnectorForUnsync);
+      const nodeBin=await resolveNodeForLocalProxy({offline:true});
+      if(nodeBin){
+        await exec(nodeBin,[activeConnectorForUnsync,'--unsync','--port',String(port)],{
+          timeout:20000,
+          windowsHide:true,
+          env:cleanEnv(homeDir),
+        });
+      }
+    }
+    if(platform==='darwin'){
+      for(const label of ['site.huynhhao.server.connector.plist','com.bug-codex.connector.plist']){
+        const plist=path.join(homeDir,'Library','LaunchAgents',label);
+        if(existsSync(plist)){
+          try{await exec('/bin/launchctl',['bootout',`gui/${process.getuid()}`,plist],{timeout:5000});}catch{}
+          await fs.unlink(plist).catch(()=>{});
+        }
+      }
+    }
+    for(let i=0;i<15;i++){
+      const h=await probeHealth();
+      if(!h?.ok || h.standaloneLocalProxy)break;
+      await new Promise(r=>setTimeout(r,100));
+    }
+  }
+
   async function ensureNodeBinary(){
     if(nodeBinOverride)return nodeBinOverride;
+    if(platform==='linux'){
+      const candidates=['/usr/bin/node','/usr/local/bin/node'];
+      if(!process.versions.electron)candidates.unshift(process.execPath);
+      for(const candidate of new Set(candidates)){
+        try{
+          const {stdout}=await exec(candidate,['--version'],{env:cleanEnv(homeDir),timeout:4000,windowsHide:true});
+          if(Number(/^v(\d+)\./.exec(stdout)?.[1])>=22)return candidate;
+        }catch{}
+      }
+      throw Error('Cần cài Node.js 22 trở lên để kết nối trên Linux.');
+    }
     const platformKey=`${platform}-${arch}`;
     const expectedSha=NODE_DIGESTS[platformKey];
     if(!expectedSha)throw Error(`Chưa hỗ trợ tự tải runtime trên nền tảng ${platformKey}.`);
@@ -478,7 +529,7 @@ function proxyConnector({
         const extractedDigest=sha256(await fs.readFile(extractedBin));
         await fs.chmod(extractedBin,0o700);
         await assertNotSymlink(bundledNodeFile);
-        await fs.rename(extractedBin,bundledNodeFile);
+        await replaceFile(extractedBin,bundledNodeFile);
         await atomicWrite(cachedDigestFile,extractedDigest+'\n',0o600);
       }
       return bundledNodeFile;
@@ -666,12 +717,13 @@ function proxyConnector({
 
   async function syncDeviceEntitlement({currentMode=null,vault=null,force=false,profile=null}={}){
     if(!isAllowedOrigin(origin))return null;
+    const cached=()=>deviceStatusCache.data?{...deviceStatusCache.data,stale:true,modeChanged:false}:null;
     const cleanProfile=sanitizeTelemetryProfile(profile);
     const hasFreshProfile=Boolean(cleanProfile && (
       (cleanProfile.email && !deviceStatusCache.data?.codexProfile?.email) ||
       (cleanProfile.five!=null && cleanProfile.five!==deviceStatusCache.data?.codexProfile?.five)
     ));
-    if(!force && !hasFreshProfile && deviceStatusCache.data && Date.now()-deviceStatusCache.at<4000 && !(deviceStatusCache.data.registered && currentMode && currentMode!=='proxy'))return deviceStatusCache.data;
+    if(!force && !hasFreshProfile && deviceStatusCache.data && Date.now()-deviceStatusCache.at<4000 && !(deviceStatusCache.data.registered && currentMode && currentMode!=='proxy'))return cached();
     try{
       const identRes=await fetcher(`http://127.0.0.1:${port}/local/identity`,{
         method:'GET',
@@ -680,9 +732,9 @@ function proxyConnector({
         headers:{Origin:origin},
         signal:AbortSignal.timeout(5000),
       });
-      if(!identRes.ok)return deviceStatusCache.data;
+      if(!identRes.ok)return cached();
       const ident=await identRes.json();
-      if(!ident?.ok || !ident.hardware || !ident.pub || !ident.nonce || !ident.signature)return deviceStatusCache.data;
+      if(!ident?.ok || !ident.hardware || !ident.pub || !ident.nonce || !ident.signature)return cached();
 
       const stRes=await fetcher(new URL('/api/device/status',origin),{
         method:'POST',
@@ -698,9 +750,9 @@ function proxyConnector({
         }),
         signal:AbortSignal.timeout(8000),
       });
-      if(!stRes.ok)return deviceStatusCache.data;
+      if(!stRes.ok)return cached();
       const statusOut=await stRes.json();
-      if(!statusOut?.ok)return deviceStatusCache.data;
+      if(!statusOut?.ok)return cached();
 
       const newCookie=extractPortalCookie(
         typeof stRes.headers?.getSetCookie==='function'?stRes.headers.getSetCookie():stRes.headers?.get?.('set-cookie'),
@@ -755,13 +807,13 @@ function proxyConnector({
       }
       deviceStatusCache={
         at:Date.now(),
-        data:{...statusOut,modeChanged},
+        data:{...statusOut,modeChanged,stale:false},
         syncedLicenseId:deviceStatusCache.syncedLicenseId,
         syncedTokenThumbprint:deviceStatusCache.syncedTokenThumbprint,
       };
       return deviceStatusCache.data;
     }catch{
-      return deviceStatusCache.data;
+      return cached();
     }
   }
 
@@ -774,12 +826,12 @@ function proxyConnector({
     let health=initialHealth;
     let vault=initialVault;
     const installed=existsSync(connectorFile) || existsSync(legacyConnectorFile);
-    if(installed && !vault.signingKeyBase64 && (existsSync(signingKeyFile) || existsSync(webSessionFile) || existsSync(licenseFile))){
+    if(!retiring && !shuttingDown && installed && !vault.signingKeyBase64 && (existsSync(signingKeyFile) || existsSync(webSessionFile) || existsSync(licenseFile))){
       void backupDiskStateToVault().catch(()=>{});
     }
 
     let ds=null;
-    if(health?.ok && !health.standaloneLocalProxy){
+    if(!shuttingDown && !retiring && health?.ok && !health.standaloneLocalProxy){
       ds=await syncDeviceEntitlement({currentMode:health.mode,vault,force:opts?.force===true,profile:opts?.profile||null});
       if(ds?.modeChanged){
         const [refreshedHealth,refreshedVault]=await Promise.all([probeHealth(),loadVault()]);
@@ -794,20 +846,32 @@ function proxyConnector({
     else if(health?.ok && !configSynced)state='unsynced';
     else if(!health?.ok && configSynced)state='degraded';
 
-    const [serverAccount,pinnedDevVerified]=await Promise.all([
-      vault.portalCookie?fetchServerAccountSummary(vault.portalCookie):null,
+    const [serverAccount,pinnedDevVerified,localProxyAvailable]=await Promise.all([
+      vault.portalCookie?fetchServerAccountSummary(vault.portalCookie,opts?.force===true):null,
       health?.deviceCode && sha256(health.deviceCode)===DEVELOPER_DISPLAY_CODE_DIGEST
         ? readDeveloperDisplay(origin,port,health.deviceCode,fetcher) : false,
+      isLocalProxyAvailable(),
     ]);
     const hasDs=Boolean(ds?.ok);
+    const resolvedDeviceCode=health?.deviceCode || ds?.deviceCode || serverAccount?.deviceCode || await readHardwareDeviceCode();
+    // A device fingerprint selects the challenge. Only the portal can grant access.
     const developerVerified=pinnedDevVerified===true;
     const sourceRole=hasDs?ds.role:serverAccount?.role;
     const legacyDeveloper=sourceRole==='developer';
-    const resolvedDeviceCode=health?.deviceCode || ds?.deviceCode || serverAccount?.deviceCode || await readHardwareDeviceCode();
+    const proxyTarget=settingUp
+      ? (pendingTarget||'server')
+      : (health?.ok && configSynced ? (health.standaloneLocalProxy?'local':'server') : 'off');
+    const preferredTarget=vault.autoConnect===false
+      ? 'off'
+      : (vault.preferredTarget==='local' && localProxyAvailable ? 'local' : 'server');
 
     return {
       state,
       autoConnect:vault.autoConnect!==false,
+      proxyTarget,
+      preferredTarget,
+      localProxyAvailable:Boolean(localProxyAvailable || health?.standaloneLocalProxy),
+      standaloneLocalProxy:Boolean(health?.standaloneLocalProxy),
       installed,
       daemonHealthy:Boolean(health?.ok),
       mode:health?.mode||null,
@@ -815,6 +879,7 @@ function proxyConnector({
       configSynced,
       port,
       deviceCode:resolvedDeviceCode,
+      balanceFresh:pinnedDevVerified===true || (hasDs && !ds.stale && (ds.unlimited===true || Number.isSafeInteger(ds.available))),
       balance:developerVerified?null:(hasDs?(ds.unlimited?null:(Number.isSafeInteger(ds.available)?ds.available:0)):(serverAccount?.available ?? null)),
       developerVerified,
       unlimited:developerVerified || (!legacyDeveloper && (hasDs?ds.unlimited===true:serverAccount?.unlimited===true)),
@@ -827,117 +892,188 @@ function proxyConnector({
       accountState:hasDs?(ds.state||'active'):(serverAccount?.state || null),
       remainingSeconds:hasDs?(ds.remainingSeconds??null):(serverAccount?.remainingSeconds ?? null),
       codexProfile:ds?.codexProfile||null,
+      multiAgent:health?.multiAgent||await getMultiAgentSettings(),
       lastError:lastError||null,
     };
   }
 
-  async function connect({automatic=false}={}){
-    if(retiring)throw Error('Đang gỡ ứng dụng.');
-    if(connectPromise)return connectPromise;
-    connectPromise=(async()=>{
-      const vault=await loadVault();
-      if(automatic && vault.autoConnect===false)return inspect();
-      if(!automatic)await saveVault({autoConnect:true});
-
-      const currentHealth=await probeHealth();
-      const currentSynced=await readConfigSynced();
-      if(automatic && currentHealth?.standaloneLocalProxy && currentSynced){
-        return inspect();
-      }
-      if(automatic && currentHealth?.ok && currentSynced){
-        let needsConnectorUpgrade=false;
-        const activeDiskConnector=existsSync(connectorFile)?connectorFile:(existsSync(legacyConnectorFile)?legacyConnectorFile:null);
-        if(activeDiskConnector && isAllowedOrigin(origin)){
-          try{
-            const [localBytes,bootRes]=await Promise.all([
-              fs.readFile(activeDiskConnector),
-              fetcher(new URL('/api/download/bootstrap',origin),{method:'GET',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(3500)}),
-            ]);
-            if(bootRes?.ok){
-              const meta=await bootRes.json().catch(()=>null);
-              if(meta?.ok && typeof meta.connectorSha256==='string' && /^[0-9a-f]{64}$/.test(meta.connectorSha256) &&
-                 (activeDiskConnector!==connectorFile || sha256(localBytes)!==meta.connectorSha256)){
-                needsConnectorUpgrade=true;
-              }
-            }
-          }catch{}
-        }
-        if(!needsConnectorUpgrade){
-          if(currentHealth.mode!=='proxy' || !vault.portalCookie)await tryAutoSyncWebLink(vault);
-          await backupDiskStateToVault();
-          return inspect();
-        }
-      }
-
-      settingUp=true;
-      lastError='';
+  async function getMultiAgentSettings(){
+    const specs=detectMachineHardwareSpecs();
+    for(const candidate of [agentSettingsFile,legacyAgentSettingsFile]){
       try{
-        await assertNotSymlink(codexRoot);
-        const restoredVault=await restoreVaultStateToDisk();
-        const [nodeBin,verifiedConnector]=await Promise.all([
-          ensureNodeBinary(),
-          ensureVerifiedConnector(),
-        ]);
-        await exec(nodeBin,[verifiedConnector,'--sync','--skip-cli-download','--port',String(port)],{
-          timeout:45000,
-          windowsHide:true,
-          env:cleanEnv(homeDir),
-        });
-        const latestVault=await backupDiskStateToVault({autoConnect:true}) || restoredVault;
-        const postHealth=await probeHealth();
-        if(postHealth?.ok && (postHealth.mode!=='proxy' || !latestVault?.portalCookie)){
-          await tryAutoSyncWebLink(latestVault);
-        }
-      }catch(err){
-        lastError=err?.message||'Không thể thiết lập Proxy tự động.';
-        if(!automatic)throw err;
-      }finally{
-        settingUp=false;
-      }
-      return inspect();
-    })().finally(()=>{connectPromise=null;});
-    return connectPromise;
+        const st=await assertNotSymlink(candidate);
+        if(!st?.isFile() || st.size>8192)continue;
+        const raw=JSON.parse(await fs.readFile(candidate,'utf8'));
+        const mode=['auto','custom','off'].includes(raw?.mode)?raw.mode:'auto';
+        const customThreads=Number.isSafeInteger(Number(raw?.maxThreads))?Math.max(1,Math.min(64,Number(raw.maxThreads))):specs.recommended;
+        const maxThreads=mode==='custom'?customThreads:specs.recommended;
+        return {mode,enabled:mode!=='off',maxThreads,...specs};
+      }catch{}
+    }
+    return {mode:'auto',enabled:true,maxThreads:specs.recommended,...specs};
   }
 
-  async function disconnect(){
-    if(connectPromise)await connectPromise.catch(()=>{});
+  async function applyMultiAgentSettings(input={}){
+    const specs=detectMachineHardwareSpecs();
+    const mode=['auto','custom','off'].includes(input?.mode)?input.mode:'auto';
+    const maxThreads=mode==='custom'
+      ? (Number.isSafeInteger(Number(input?.maxThreads))?Math.max(1,Math.min(64,Number(input.maxThreads))):specs.recommended)
+      : specs.recommended;
+    await assertNotSymlink(proxyRoot);
+    await fs.mkdir(proxyRoot,{recursive:true,mode:0o700});
+    await atomicWrite(agentSettingsFile,JSON.stringify({mode,maxThreads,updatedAt:Date.now()}),0o600);
+    if(await readConfigSynced()){
+      const health=await probeHealth();
+      if(health){
+        const activeConn=existsSync(connectorFile)?connectorFile:legacyConnectorFile;
+        await assertNotSymlink(path.dirname(activeConn));
+        if(!(await assertNotSymlink(activeConn))?.isFile())throw Error('Không tìm thấy bộ kết nối để đồng bộ cài đặt.');
+        const args=['--sync','--skip-cli-download'];
+        await exec(await resolveNodeForLocalProxy(),[activeConn,...args,'--port',String(port)],{
+          timeout:25000,windowsHide:true,env:await connectorEnv(),
+        });
+      }
+    }
+    return getMultiAgentSettings();
+  }
+
+  function connect(options){
+    return enqueue(()=>startProxy(options));
+  }
+
+  async function startProxy({automatic=false,target=null}={}){
+    if(!isAllowedOrigin(origin))throw Error('Địa chỉ máy chủ Proxy không hợp lệ.');
+    const vault=await loadVault();
+    if(automatic && vault.autoConnect===false)return inspect();
+    const localAvail=await isLocalProxyAvailable();
+    let desiredTarget=target==='local'||target==='server'
+      ? target
+      : (vault.preferredTarget==='local' && localAvail ? 'local' : null);
+
+    const currentHealth=await probeHealth();
+    const currentSynced=await readConfigSynced();
+    if(!target && (desiredTarget==='local'||currentHealth?.standaloneLocalProxy) && authorizeLocal && !await authorizeLocal()){
+      desiredTarget='server';
+    }
+    if(desiredTarget==='local'){
+      throw Error('Chế độ này chỉ dành cho bản nội bộ.');
+    }
+
+    if(!automatic)await saveVault({autoConnect:true,preferredTarget:'server'});
+    if(automatic && currentHealth?.standaloneLocalProxy && currentSynced && desiredTarget!=='server'){
+      return inspect();
+    }
+    if(automatic && currentHealth?.ok && !currentHealth.standaloneLocalProxy && currentSynced){
+      let needsConnectorUpgrade=false;
+      const activeDiskConnector=existsSync(connectorFile)?connectorFile:(existsSync(legacyConnectorFile)?legacyConnectorFile:null);
+      if(activeDiskConnector && isAllowedOrigin(origin)){
+        try{
+          const [localBytes,bootRes]=await Promise.all([
+            fs.readFile(activeDiskConnector),
+            fetcher(new URL('/api/download/bootstrap',origin),{method:'GET',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(3500)}),
+          ]);
+          if(bootRes?.ok){
+            const meta=await bootRes.json().catch(()=>null);
+            if(meta?.ok && typeof meta.connectorSha256==='string' && /^[0-9a-f]{64}$/.test(meta.connectorSha256) &&
+               (activeDiskConnector!==connectorFile || sha256(localBytes)!==meta.connectorSha256)){
+              needsConnectorUpgrade=true;
+            }
+          }
+        }catch{}
+      }
+      if(!needsConnectorUpgrade){
+        if(currentHealth.mode!=='proxy' || !vault.portalCookie)await tryAutoSyncWebLink(vault);
+        await backupDiskStateToVault();
+        return inspect();
+      }
+    }
+
     settingUp=true;
+    pendingTarget='server';
     lastError='';
     try{
-      await backupDiskStateToVault({autoConnect:false});
-      // Always restore config.toml (including any Orca homes) BEFORE stopping the background daemon so active Codex sessions never hit ECONNREFUSED.
-      await restoreDirectCodexConfigFallback(codexRoot,homeDir).catch(()=>{});
-      const activeConnectorForUnsync=existsSync(connectorFile)?connectorFile:(existsSync(legacyConnectorFile)?legacyConnectorFile:null);
-      if(activeConnectorForUnsync){
-        const legacyNodeFile=path.join(legacyProxyRoot,nodeFileName);
-        const nodeBin=nodeBinOverride || (existsSync(bundledNodeFile)?bundledNodeFile:(existsSync(legacyNodeFile)?legacyNodeFile:null));
-        if(nodeBin){
-          await exec(nodeBin,[activeConnectorForUnsync,'--unsync'],{
-            timeout:20000,
-            windowsHide:true,
-            env:cleanEnv(homeDir),
-          });
-        }
+      await assertNotSymlink(codexRoot);
+      if(currentHealth?.standaloneLocalProxy){
+        await restoreConfig(homeDir);
+        await stopLocalProxyDaemon();
       }
-      if(await readConfigSynced()){
-        await restoreDirectCodexConfigFallback(codexRoot,homeDir).catch(()=>{});
+      const restoredVault=await restoreVaultStateToDisk();
+      const [nodeBin,verifiedConnector]=await Promise.all([
+        ensureNodeBinary(),
+        ensureVerifiedConnector(),
+      ]);
+      await exec(nodeBin,[verifiedConnector,'--sync','--skip-cli-download','--port',String(port)],{
+        timeout:45000,
+        windowsHide:true,
+        env:await connectorEnv(),
+      });
+      const latestVault=await backupDiskStateToVault({autoConnect:true,preferredTarget:'server'}) || restoredVault;
+      const postHealth=await probeHealth();
+      if(postHealth?.ok && (postHealth.mode!=='proxy' || !latestVault?.portalCookie)){
+        await tryAutoSyncWebLink(latestVault);
       }
-      if(platform==='darwin'){
-        for(const label of ['site.huynhhao.server.connector.plist','com.bug-codex.connector.plist']){
-          const plist=path.join(homeDir,'Library','LaunchAgents',label);
-          if(existsSync(plist)){
-            try{await exec('/bin/launchctl',['bootout',`gui/${process.getuid()}`,plist],{timeout:5000});}catch{}
-            await fs.unlink(plist).catch(()=>{});
-          }
-        }
+    }catch(err){
+      if(!await probeHealth())await restoreConfig(homeDir);
+      lastError=err?.message||'Không thể thiết lập Proxy tự động.';
+      if(!automatic)throw err;
+    }finally{
+      settingUp=false;
+      pendingTarget=null;
+    }
+    return inspect();
+  }
+
+  async function stopProxy(preservePreference){
+    settingUp=true;
+    pendingTarget='off';
+    lastError='';
+    try{
+      await backupDiskStateToVault(preservePreference?{}:{autoConnect:false});
+      await restoreConfig(homeDir);
+      const health=await probeHealth();
+      if(!health || health.standaloneLocalProxy)await stopLocalProxyDaemon();
+      if(!health || !health.standaloneLocalProxy)await stopServerConnectorDaemon();
+      if(health && await probeHealth()){
+        lastError='Proxy vẫn đang chạy sau khi ngắt kết nối.';
+        throw Error(lastError);
       }
     }catch(err){
       lastError=err?.message||'Không thể tắt Proxy.';
       throw err;
     }finally{
       settingUp=false;
+      pendingTarget=null;
     }
-    return inspect();
+    if(!preservePreference)return inspect();
+  }
+
+  function disconnect(){
+    return enqueue(()=>stopProxy(false));
+  }
+
+  function shutdown(){
+    if(shutdownPromise)return shutdownPromise;
+    shuttingDown=true;
+    shutdownPromise=lifecycle.then(async()=>{
+      await vaultChain;
+      if(!retiring)await stopProxy(true);
+    });
+    lifecycle=shutdownPromise.catch(()=>{});
+    return shutdownPromise;
+  }
+
+  function resume(){
+    accountCache={at:0,data:null};
+    deviceStatusCache={at:0,data:null,syncedLicenseId:null,syncedTokenThumbprint:null};
+    return connect({automatic:true});
+  }
+
+  async function setProxyTarget(rawTarget){
+    const target=typeof rawTarget==='string'?rawTarget.trim().toLowerCase():'';
+    if(target==='off')return disconnect();
+    if(target==='local')return connect({automatic:false,target:'local'});
+    if(target==='server')return connect({automatic:false,target:'server'});
+    throw Error('Chế độ định tuyến Proxy không hợp lệ.');
   }
 
   async function activateKey(rawInput){
@@ -945,7 +1081,7 @@ function proxyConnector({
     if(!KEY_PATTERN.test(key) || key.startsWith('dg_')){
       throw Error('Mã dịch vụ không hợp lệ.');
     }
-    await connect({automatic:false});
+    await startProxy({automatic:false});
     const identRes=await fetcher(`http://127.0.0.1:${port}/local/identity`,{
       method:'GET',
       redirect:'error',
@@ -1042,15 +1178,31 @@ function proxyConnector({
     };
   }
 
+  async function resetLocalSettings(){
+    await assertNotSymlink(proxyRoot);
+    await assertNotSymlink(legacyProxyRoot);
+    await fs.rm(agentSettingsFile,{force:true});
+    await fs.rm(legacyAgentSettingsFile,{force:true});
+    return stopProxy(false);
+  }
+
   return {
     journalSession,
     inspect,
     connect,
     disconnect,
-    activateKey,
-    async prepareUninstall(){retiring=true;if(connectPromise)await connectPromise.catch(()=>{});await vaultChain;},
+    setProxyTarget,
+    activateKey:input=>enqueue(()=>activateKey(input)),
+    getMultiAgentSettings,
+    setMultiAgentSettings:input=>enqueue(()=>applyMultiAgentSettings(input)),
+    shutdown,
+    cancelShutdown(){shuttingDown=false;shutdownPromise=null;},
+    resume,
+    resetLocalSettings:()=>enqueue(resetLocalSettings),
+    readHardwareDeviceCode,
+    async prepareUninstall(){retiring=true;await lifecycle;await vaultChain;},
     cancelUninstall(){retiring=false;},
   };
 }
 
-module.exports={proxyConnector,isConfigRoutedToLocalProxy,readDeveloperDisplay,deriveDeviceCodeFromUuid,discoverOrcaHomes};
+module.exports={proxyConnector,isValidChatgptBase,isConfigRoutedToLocalProxy,readDeveloperDisplay,deriveDeviceCodeFromUuid,discoverOrcaHomes,detectMachineHardwareSpecs};

@@ -72,11 +72,13 @@ function portalRow(row) {
   };
 }
 
+// Keep the server chart intact. Dismissal only changes this app's journal view.
 async function portalReport(session, query, store) {
   const {from, to, filter, search, offset} = query;
   const params = new URLSearchParams({source:session.source, mode:query.mode, result:filter, q:search});
   if (query.mode !== 'now' || query.pinned || Number.isInteger(query.slot)) params.set('start', Math.floor(from/1000));
   if (query.mode === 'hour') params.set('end',Math.floor(to/1000));
+  if (query.trend) params.set('trend',query.trend);
   if (Number.isInteger(query.slot)) params.set('slot',query.slot);
   async function page(index) {
     params.set('page',index);
@@ -84,11 +86,15 @@ async function portalReport(session, query, store) {
   }
   const startPage=Math.floor(offset/100);
   const first=await page(startPage);
-
+  // Freeze a rolling window before reading further pages.
   params.set('start',first.start);
   const duration=first.end-first.start;
-  const lo=(first.start+(Number.isInteger(query.slot)?Math.ceil(query.slot*duration/60):0))*1000;
-  const hi=(Number.isInteger(query.slot)?first.start+Math.ceil((query.slot+1)*duration/60):first.end)*1000;
+  const selected=Number.isInteger(query.slot);
+  const bins=query.trend?7:60;
+  // Older servers interpret a slot as a sixtieth. Never act on that wrong page.
+  if(query.trend && selected && first.series?.success?.length!==bins)throw Error('Máy chủ chưa hỗ trợ mốc lịch.');
+  const lo=(first.start+(selected && query.trend!=='cumulative'?Math.ceil(query.slot*duration/bins):0))*1000;
+  const hi=(selected?first.start+Math.ceil((query.slot+1)*duration/bins):first.end)*1000;
   const dismissed=store.list(session.scope,lo,hi).filter(r=>r.id.toLowerCase().includes(search.toLowerCase()));
   const filters={...first.counts};
   for(const row of dismissed) {

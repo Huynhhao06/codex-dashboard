@@ -5,58 +5,48 @@ if($env:CODEX_UNINSTALL_PID -match '^\d+$'){$parentId=[int]$env:CODEX_UNINSTALL_
 $target=$env:CODEX_UNINSTALL_APP
 $data=$env:CODEX_UNINSTALL_DATA
 $base=$env:CODEX_UNINSTALL_HOME
-if(!$target -or !$data -or !$base){exit 2}
-if((Split-Path -Leaf $data) -ne 'Codex Dashboard'){exit 2}
-if($parentId -gt 0 -and (Get-Process -Id $parentId -ErrorAction SilentlyContinue)){
+$appData=$env:CODEX_UNINSTALL_APPDATA
+$exe=$env:CODEX_UNINSTALL_EXE
+if(!$target -or !$data -or !$base -or !$appData -or !$exe -or $parentId -le 1){exit 2}
+if($exe -ne [IO.Path]::GetFileName($exe) -or $exe -notmatch '\.exe$'){exit 2}
+foreach($dir in @($target,$base,$data,$appData)){
+ if(![IO.Path]::IsPathRooted($dir) -or $dir -ne [IO.Path]::GetFullPath($dir) -or $dir -eq [IO.Path]::GetPathRoot($dir)){exit 2}
+}
+if($data -ne (Join-Path $appData 'Codex Dashboard') -or $target -in @($base,$appData,$data,$env:LOCALAPPDATA)){exit 2}
+# A reused PID does not authorize terminating an arbitrary application.
+if(Get-Process -Id $parentId -ErrorAction SilentlyContinue){
  Wait-Process -Id $parentId -Timeout 15 -ErrorAction SilentlyContinue
- if(Get-Process -Id $parentId -ErrorAction SilentlyContinue){
-  Stop-Process -Id $parentId -Force -ErrorAction SilentlyContinue
-  Start-Sleep -Milliseconds 350
- }
 }
 $targets=@($target,$data,(Join-Path $base '.huynhhao-server'),(Join-Path $base '.bug-codex'),(Join-Path $base '.codex-official-connector'))
+if($env:LOCALAPPDATA){
+ $targets+=@((Join-Path $env:LOCALAPPDATA 'HuynhHaoServerVault'),(Join-Path $env:LOCALAPPDATA 'BugCodexVault'))
+}
 foreach($item in $targets){
  try {
   if((Test-Path -LiteralPath $item) -and ((Get-Item -LiteralPath $item -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)){exit 4}
- } catch {}
+ } catch {exit 4}
 }
-$hasRootAsar=Test-Path -LiteralPath (Join-Path $target 'resources\app.asar')
-$hasVersionedAsar=@(Get-ChildItem -LiteralPath $target -Filter 'app-*' -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'resources\app.asar') }).Count -gt 0
-if(!$hasRootAsar -and !$hasVersionedAsar){exit 3}
+$appDirs=@($target)
+$appDirs+=@(Get-ChildItem -LiteralPath $target -Filter 'app-*' -Directory -ErrorAction Stop | Where-Object {
+ $_.Name -match '^app-\d+\.\d+\.\d+$' -and !($_.Attributes -band [IO.FileAttributes]::ReparsePoint)
+} | ForEach-Object {$_.FullName})
+$verified=@($appDirs | Where-Object {
+ (Test-Path -LiteralPath (Join-Path $_ 'resources\app.asar') -PathType Leaf) -and (Test-Path -LiteralPath (Join-Path $_ $exe) -PathType Leaf)
+})
+if(!$verified.Count){exit 3}
 
-$killRoots=@($target,(Join-Path $base '.huynhhao-server'),(Join-Path $base '.bug-codex'),(Join-Path $base '.codex-official-connector'))
 function Stop-OwnedProcesses {
- $killIds=@{}
- Get-Process -ErrorAction SilentlyContinue | ForEach-Object {
-  try {
-   $p=$_.Path
-   if($p -and $_.Id -ne $PID){
-    foreach($r in $killRoots){
-     $prefix=$r.TrimEnd('\')+'\'
-     if($p -like ($prefix+'*')){$killIds[[int]$_.Id]=$true}
-    }
-   }
-  } catch {}
- }
- try {
-  Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | ForEach-Object {
-   $exePath=$_.ExecutablePath; $cmd=$_.CommandLine; $hit=$false
-   foreach($r in $killRoots){
-    $p=$r.TrimEnd('\')+'\'
-    $conn=Join-Path $r 'connector.mjs'
-    if($exePath -and $exePath -like ($p+'*')){$hit=$true}
-    if($cmd -and $cmd -like ('*'+$conn+'*')){$hit=$true}
-   }
-   if($hit -and $_.ProcessId -ne $PID){$killIds[[int]$_.ProcessId]=$true}
-  }
- } catch {}
- foreach($id in $killIds.Keys){
-  Stop-Process -Id $id -Force -ErrorAction SilentlyContinue
-  Wait-Process -Id $id -Timeout 4 -ErrorAction SilentlyContinue
+ $prefix=$target.TrimEnd('\')+'\'
+ foreach($proc in @(Get-Process -ErrorAction SilentlyContinue)){
+  try {$path=$proc.Path} catch {continue}
+  if(!$path -or $proc.Id -eq $PID -or !$path.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase)){continue}
+  Stop-Process -InputObject $proc -Force -ErrorAction SilentlyContinue
+  Wait-Process -Id $proc.Id -Timeout 4 -ErrorAction SilentlyContinue
  }
 }
 Stop-OwnedProcesses
 
+# Delete our named CNG key only; DPAPI master keys belong to Windows and must be preserved.
 try {
  $name='CodexPortal-Official-Key-v1'
  $provider=[Security.Cryptography.CngProvider]::new('Microsoft Platform Crypto Provider')
@@ -67,24 +57,18 @@ try {
 } catch {}
 
 $sysRoot=if($env:SystemRoot){$env:SystemRoot}else{'C:\Windows'}
-$cmdExe=Join-Path $sysRoot 'System32\cmd.exe'
 $regExe=Join-Path $sysRoot 'System32\reg.exe'
-$attribExe=Join-Path $sysRoot 'System32\attrib.exe'
 
 foreach($item in $targets){
- for($try=0; $try -lt 25; $try++){
+ for($try=0; $try -lt 30; $try++){
   if(!(Test-Path -LiteralPath $item)){break}
-  if($try -eq 3 -or $try -eq 10){Stop-OwnedProcesses}
-  try {
-   if(Test-Path -LiteralPath $attribExe){& $attribExe -R "$item\*" /S /D 2>$null | Out-Null; & $attribExe -R "$item" 2>$null | Out-Null}
-  } catch {}
+  if((Get-Item -LiteralPath $item -Force -ErrorAction Stop).Attributes -band [IO.FileAttributes]::ReparsePoint){exit 4}
+  if($try -eq 3 -or $try -eq 10 -or $try -eq 20){Stop-OwnedProcesses}
   Remove-Item -LiteralPath $item -Recurse -Force -ErrorAction SilentlyContinue
-  if((Test-Path -LiteralPath $item) -and (Test-Path -LiteralPath $cmdExe)){
-   & $cmdExe /d /c "rmdir /s /q `"$item`"" 2>$null | Out-Null
-  }
   if(!(Test-Path -LiteralPath $item)){break}
   Start-Sleep -Milliseconds 350
  }
+ if(Test-Path -LiteralPath $item){exit 6}
 }
 
 try { Remove-Item -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\CodexDashboard' -Recurse -Force -ErrorAction SilentlyContinue } catch {}
@@ -92,7 +76,17 @@ try { if(Test-Path -LiteralPath $regExe){& $regExe delete 'HKCU\Software\Microso
 
 $shortcutDirs=@()
 if($env:USERPROFILE){$shortcutDirs+=(Join-Path $env:USERPROFILE 'Desktop')}
-if($env:APPDATA){$shortcutDirs+=(Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs')}
+if($env:OneDrive){$shortcutDirs+=(Join-Path $env:OneDrive 'Desktop')}
+if($env:OneDriveConsumer){$shortcutDirs+=(Join-Path $env:OneDriveConsumer 'Desktop')}
+if($env:OneDriveCommercial){$shortcutDirs+=(Join-Path $env:OneDriveCommercial 'Desktop')}
+if($appData){
+ $shortcutDirs+=(Join-Path $appData 'Microsoft\Windows\Start Menu\Programs')
+ $startupDir=Join-Path $appData 'Microsoft\Windows\Start Menu\Programs\Startup'
+ foreach($stName in @('huynhhao-server-daemon.cmd','bug-codex-daemon.cmd','BugCodexConnector.vbs','CodexShareConnector.vbs')){
+  $stPath=Join-Path $startupDir $stName
+  if(Test-Path -LiteralPath $stPath){Remove-Item -LiteralPath $stPath -Force -ErrorAction SilentlyContinue}
+ }
+}
 foreach($special in @('Desktop','Programs')) {
  try {
   $sdir=[Environment]::GetFolderPath($special)
@@ -107,7 +101,7 @@ foreach($sdir in ($shortcutDirs | Select-Object -Unique)){
 }
 
 $helperDir=$env:CODEX_UNINSTALL_HELPER_DIR
-if($helperDir -and (Split-Path $helperDir -Leaf) -like 'codex-uninstall-*'){
+if($helperDir -eq $PSScriptRoot -and [IO.Path]::GetFileName($helperDir) -match '^codex-uninstall-[a-zA-Z0-9]+$'){
  Remove-Item -LiteralPath $helperDir -Recurse -Force -ErrorAction SilentlyContinue
 }
 exit 0

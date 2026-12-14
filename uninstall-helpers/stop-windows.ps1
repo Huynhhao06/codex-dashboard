@@ -1,40 +1,33 @@
-$ErrorActionPreference='Continue'
+﻿$ErrorActionPreference='Stop'
 $base=$env:CODEX_UNINSTALL_HOME
-if(!$base){exit 2}
+$appData=$env:CODEX_UNINSTALL_APPDATA
+if(!$base -or !$appData -or ![IO.Path]::IsPathRooted($base) -or ![IO.Path]::IsPathRooted($appData)){exit 2}
 $roots=@((Join-Path $base '.huynhhao-server'),(Join-Path $base '.bug-codex'),(Join-Path $base '.codex-official-connector'))
-if($env:APPDATA){
- $startup=Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Startup'
- foreach($name in @('huynhhao-server-daemon.cmd','bug-codex-daemon.cmd','BugCodexConnector.vbs','CodexShareConnector.vbs')) {
-  $file=Join-Path $startup $name
-  if(Test-Path -LiteralPath $file){Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue}
+$startup=Join-Path $appData 'Microsoft\Windows\Start Menu\Programs\Startup'
+foreach($name in @('huynhhao-server-daemon.cmd','bug-codex-daemon.cmd','BugCodexConnector.vbs','CodexShareConnector.vbs')){
+ $file=Join-Path $startup $name
+ if(Test-Path -LiteralPath $file){Remove-Item -LiteralPath $file -Force}
+}
+function Test-Connector($process){
+ if(!$process -or $process.ProcessId -eq $PID){return $false}
+ foreach($root in $roots){
+  if($process.ExecutablePath -and $process.ExecutablePath.StartsWith(($root+'\'),[StringComparison]::OrdinalIgnoreCase)){return $true}
+  # Match an entire script argument, including locations with spaces, % or brackets.
+  $script=[regex]::Escape((Join-Path $root 'connector.mjs'))
+  if($process.CommandLine -and $process.CommandLine -match ('(?:^|\s)"?'+$script+'"?(?:$|\s)')){return $true}
+ }
+ return $false
+}
+function Get-Connectors {
+ Get-CimInstance Win32_Process -OperationTimeoutSec 4 -Filter "Name LIKE 'node%.exe' OR Name='bun.exe' OR Name='Quản lí token Codex.exe'" | Where-Object {Test-Connector $_}
+}
+foreach($proc in @(Get-Connectors)){
+ $procId=$proc.ProcessId
+ $live=Get-CimInstance Win32_Process -Filter "ProcessId=$procId" -OperationTimeoutSec 3
+ if((Test-Connector $live) -and $live.CreationDate -eq $proc.CreationDate){
+  Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
+  Wait-Process -Id $procId -Timeout 4 -ErrorAction SilentlyContinue
  }
 }
-$pids=@{}
-Get-Process -ErrorAction SilentlyContinue | ForEach-Object {
- try {
-  $p=$_.Path
-  if($p -and $_.Id -ne $PID){
-   foreach($root in $roots){
-    $prefix=$root.TrimEnd('\')+'\'
-    if($p -like ($prefix+'*')){$pids[[int]$_.Id]=$true}
-   }
-  }
- } catch {}
-}
-try {
- Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | ForEach-Object {
-  $command=$_.CommandLine; $exePath=$_.ExecutablePath; $owned=$false
-  foreach($root in $roots){
-   $prefix=$root.TrimEnd('\')+'\'
-   $conn=Join-Path $root 'connector.mjs'
-   if($command -and $command -like ('*'+$conn+'*')){$owned=$true}
-   if($exePath -and $exePath -like ($prefix+'*')){$owned=$true}
-  }
-  if($owned -and $_.ProcessId -ne $PID){$pids[[int]$_.ProcessId]=$true}
- }
-} catch {}
-foreach($procId in $pids.Keys){
- Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
- Wait-Process -Id $procId -Timeout 5 -ErrorAction SilentlyContinue
-}
+if(@(Get-Connectors).Count -gt 0){exit 5}
 exit 0

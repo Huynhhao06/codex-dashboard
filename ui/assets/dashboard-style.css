@@ -34,6 +34,7 @@ html[data-mobile-store] #store-checkout { --line:2px solid var(--neo-ink); }.int
 .quota-row progress::-webkit-progress-value { background:var(--quota-fill); }
 .quota-row progress::-moz-progress-bar { background:var(--quota-fill); }
 
+/* User administration */
 .admin-panel { --admin-ink:#151719; --admin-muted:#505965; --admin-rule:#d2d8df; }
 .admin-title,.admin-pages,.admin-dialog-head {
  display:flex; align-items:center; justify-content:space-between; gap:1rem;

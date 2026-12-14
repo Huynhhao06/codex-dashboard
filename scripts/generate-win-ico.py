@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-
-pass\
-
+"""Generates a spec-compliant 9-frame Windows multi-DPI app-icon.ico (16, 20, 24, 32, 40, 48, 64, 128 DIB + 256 PNG)
+with optical stroke reinforcement at small sizes so thin line-art stays crisp in 16x16/20x20/24x24 Win32 titlebars."""
 import io
 import os
 import struct
@@ -11,6 +10,7 @@ APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC_PNG = os.path.join(APP_DIR, 'assets', 'app-icon.png')
 OUT_ICO = os.path.join(APP_DIR, 'assets', 'app-icon.ico')
 SIZES = [16, 20, 24, 32, 40, 48, 64, 128, 256]
+
 
 def build_optical_frame(src: Image.Image, rgb512: Image.Image, a512: Image.Image, size: int) -> Image.Image:
     if size >= 128:
@@ -41,8 +41,9 @@ def build_optical_frame(src: Image.Image, rgb512: Image.Image, a512: Image.Image
     rgba.putalpha(a512.resize((size, size), Image.Resampling.LANCZOS))
     return rgba
 
+
 def encode_win32_bgra_dib(im: Image.Image) -> bytes:
-    pass
+    """Encodes an RGBA image into a bottom-up 32-bpp BGRA BITMAPINFOHEADER DIB + 32-bit aligned 1-bpp AND mask."""
     w, h = im.size
     px = im.load()
     xor_rows = bytearray()
@@ -58,12 +59,12 @@ def encode_win32_bgra_dib(im: Image.Image) -> bytes:
         and_rows.extend(mask_row)
     bih = struct.pack(
         '<IiiHHIIiiII',
-        40,
-        w,
-        h * 2,
-        1,
-        32,
-        0,
+        40,                      # biSize
+        w,                       # biWidth
+        h * 2,                   # biHeight (XOR + AND combined height per ICO spec)
+        1,                       # biPlanes
+        32,                      # biBitCount
+        0,                       # biCompression = BI_RGB
         len(xor_rows) + len(and_rows),
         0,
         0,
@@ -71,6 +72,7 @@ def encode_win32_bgra_dib(im: Image.Image) -> bytes:
         0,
     )
     return bih + bytes(xor_rows) + bytes(and_rows)
+
 
 def main() -> None:
     src = Image.open(SRC_PNG).convert('RGBA')
@@ -104,6 +106,7 @@ def main() -> None:
         f.write(dir_entries)
         f.write(blobs)
     print(f'Generated {OUT_ICO}: {len(payloads)} frames ({SIZES}), {offset} bytes')
+
 
 if __name__ == '__main__':
     main()

@@ -1,0 +1,572 @@
+/* Desktop data lists. The chart is shared with Overview and moves into
+   #journal-tools at runtime. Only the tabular region scrolls on tall windows. */
+.history:not([hidden]),.admin-panel:not([hidden]),.admin-ledger {
+  display:flex; flex-direction:column; flex:1 0 auto; gap:14px;
+  min-width:0; font-size:13px; line-height:1.4;
+}
+.history:not([hidden]),.admin-panel:not([hidden]) { container-type:inline-size }
+.admin-panel .admin-title { margin:0 }
+.admin-panel .admin-title h2 { margin:0; font-size:18px; font-weight:650; letter-spacing:-.025em }
+#journal-tools,.journal-table-tools,.journal-actions,.admin-pages,.admin-pages>div,
+#journal-pages:not([hidden]),#admin-search,.admin-dialog-head,#log-drawer>header {
+  display:flex; align-items:center; flex-wrap:wrap; gap:8px;
+}
+#journal-tools { justify-content:space-between; row-gap:14px; min-width:0 }
+#journal-tools>#request-wave { flex:1 0 100%; max-width:100%; min-width:0 }
+.journal-table-tools { gap:7px; margin-inline-start:auto }
+#journal-filter,.detail-tabs {
+  display:inline-flex; padding:3px; border-radius:11px; background:var(--fill);
+  align-items:stretch; min-width:0;
+}
+#journal-filter button,.detail-tabs button {
+  flex:auto; border:0; margin:0; border-radius:8px; box-shadow:none;
+  font:inherit; font-weight:500; min-height:27px; padding:4px 11px;
+  background:transparent; color:var(--secondary); white-space:nowrap;
+}
+#journal-filter [aria-pressed="true"],.detail-tabs [aria-selected="true"] {
+  color:var(--ink); background:var(--segment-active);
+  box-shadow:0 1px 4px #0002,0 0 0 .5px #0001;
+}
+.journal-filter-count {
+  font-variant-numeric:tabular-nums; font-size:.88em; margin-left:3px;
+  color:var(--secondary); font-weight:500;
+}
+#journal-filter [aria-pressed="true"] .journal-filter-count { color:var(--segment-accent) }
+.journal-find,.admin-find {
+  flex:auto; min-width:100px; width:clamp(175px,21cqi,260px);
+  height:33px; border-radius:10px; padding:6px 11px;
+  background:var(--fill); border:1px solid transparent; color:var(--ink);
+  line-height:1.3; font-size:13px;
+}
+#admin-query::placeholder { color:var(--secondary); opacity:1 }
+#admin-query::-webkit-search-cancel-button { display:none; -webkit-appearance:none }
+#admin-search #admin-reset {
+  flex:none; display:grid; place-items:center; width:28px; height:28px; min-height:28px;
+  padding:0; margin-inline-end:-8px; color:var(--surface); background:transparent;
+}
+#admin-reset span {
+  display:grid; place-items:center; width:16px; height:16px; background:var(--secondary);
+  border-radius:50%; font:600 14px/1 Arial,sans-serif;
+}
+#admin-reset:hover span { background:var(--ink) }
+#admin-search #admin-reset:focus-visible { outline-offset:-2px }
+#admin-search #admin-query:placeholder-shown~#admin-reset { display:none }
+@media(forced-colors:active) { #admin-reset span { border:1px solid ButtonText } }
+#admin-search { flex-wrap:nowrap; min-width:0 }
+.admin-find { max-width:380px; min-width:0; flex:1 1 0 }
+#admin-search button { min-height:33px; white-space:nowrap; flex:none }
+#admin-refresh { display:flex; align-items:center; justify-content:center; gap:6px; margin-inline-start:auto }
+#admin-refresh .symbol { width:15px; height:15px }
+#admin-rows:focus-visible { outline-offset:-2px }
+#admin-rows tbody tr:has(button:focus-visible) { background:var(--tint) }
+.journal-find:focus-within,.admin-find:focus-within {
+  background:var(--surface); outline:2px solid var(--accent); outline-offset:1px;
+}
+.journal-find,.admin-find {
+  display:flex; align-items:center; gap:6px; padding-block:0; cursor:text;
+  container:desktop-find / inline-size;
+}
+:is(.journal-find,.admin-find) .symbol { width:15px; height:15px; flex:none; color:var(--secondary) }
+#journal-search,#admin-query {
+  width:0; min-width:0; flex:1; padding:0; height:100%;
+  font:inherit; background:transparent; outline:none;
+}
+#journal-key,#admin-key { color:var(--secondary); font-size:11px; white-space:nowrap; font-weight:500 }
+:is(.journal-find,.admin-find):is(:focus-within,:has(input:not(:placeholder-shown))) kbd { display:none }
+@container desktop-find (max-width:155px) { #journal-key,#admin-key { display:none } }
+@media(forced-colors:active) { :is(.journal-find,.admin-find):focus-within { outline-color:Highlight } }
+.journal-table-tools details { position:relative }
+.journal-table-tools details>div { overflow:auto; overscroll-behavior:contain; max-width:calc((100vw / var(--preview-zoom,1)) - 16px) }
+.journal-table-tools summary {
+  display:flex; align-items:center; list-style:none; cursor:pointer;
+  min-height:33px; padding:6px 11px; font-weight:500; border-radius:10px;
+  color:var(--ink); background:var(--fill); gap:9px;
+}
+.journal-table-tools summary::-webkit-details-marker { display:none }
+.journal-table-tools summary::after {
+  content:""; width:5px; height:5px; margin-top:-3px;
+  border:solid currentColor; border-width:0 1.5px 1.5px 0;
+  transform:rotate(45deg); opacity:.7;
+}
+.journal-table-tools details[open] summary { background:var(--tint); color:var(--accent) }
+.journal-column-options,.journal-export-menu,#row-menu {
+  position:absolute; z-index:20; padding:5px; border:1px solid var(--line);
+  border-radius:15px; background:var(--panel); color:var(--ink);
+  box-shadow:0 6px 22px #0002,0 1px 3px #0001;
+  max-height:min(265px,50dvh); overflow:auto; overscroll-behavior:contain;
+}
+.journal-column-options,.journal-export-menu { right:0; top:calc(100% + 5px); min-width:142px }
+#row-menu { position:fixed; z-index:150; margin:0; width:min(206px,calc((100vw / var(--preview-zoom,1)) - 10px)); max-height:calc((100dvh / var(--preview-zoom,1)) - 10px) }
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  @media (prefers-reduced-transparency:no-preference) and (prefers-contrast:no-preference) {
+    .journal-column-options,.journal-export-menu,#row-menu {
+      background:color-mix(in srgb,var(--panel) 82%,transparent);
+      -webkit-backdrop-filter:blur(24px) saturate(1.4);
+      backdrop-filter:blur(24px) saturate(1.4);
+    }
+  }
+}
+#row-menu button,.journal-column-options label,.journal-export-menu button {
+  display:flex; align-items:center; justify-content:flex-start; gap:9px;
+  width:100%; margin:0; text-align:left; border-radius:9px; font-size:13px;
+  font-weight:450; padding:6px 10px; min-height:30px; line-height:1.4;
+  color:inherit; background:none; box-shadow:none; border:0; cursor:pointer;
+}
+#row-menu kbd { margin-inline-start:auto; color:var(--secondary); font-size:12px; white-space:nowrap }
+#row-menu button:disabled { cursor:progress }
+#row-menu button:focus-visible { outline-width:2px; outline-offset:-1px }
+#row-menu [data-command=delete] { color:var(--danger); margin-top:3px }
+#row-menu button:is(:hover,:focus-visible),.journal-column-options label:hover,
+.journal-export-menu button:enabled:hover,.journal-table-tools summary:hover {
+  background:var(--tint);
+}
+.history input[type=checkbox] {
+  margin:0; width:15px; min-width:15px; height:15px; padding:0; vertical-align:middle;
+  appearance:auto; accent-color:var(--accent); cursor:pointer;
+}
+.history-scroll {
+  flex:1 0 150px; min-height:150px; min-width:0; width:100%;
+  overflow:auto; overscroll-behavior:contain; scroll-padding-block-start:36px;
+  border-block:1px solid var(--line); font-variant-numeric:tabular-nums;
+}
+.history-scroll table {
+  border:0; border-spacing:0; border-collapse:separate; width:100%; text-align:left;
+  color:inherit; white-space:nowrap; font:inherit; font-variant-numeric:tabular-nums;
+}
+.history-scroll :is(th,td) { padding:8px 11px; border:0; vertical-align:middle; text-align:start }
+.history-scroll th {
+  position:sticky; top:0; z-index:1; height:33px; font-size:12px;
+  line-height:1.3; font-weight:550; color:var(--secondary);
+  background:var(--surface); box-shadow:inset 0 -1px var(--line);
+}
+.history-scroll td { height:44px }
+.history-scroll :is(.num,.numeric),#admin-rows :is(td,th):last-child { text-align:right }
+#usage:has(td:nth-child(2).numeric) th:nth-child(n+2),
+#usage:has(td:nth-child(3).numeric) th:nth-child(n+3),
+#usage:has(td:nth-child(4).numeric) th:nth-child(n+4),
+#usage:has(td:nth-child(5).numeric) th:nth-child(n+5) { text-align:right }
+.history-scroll tbody tr:nth-child(even) { background:color-mix(in srgb,var(--ink) 3%,transparent) }
+.history-scroll tbody td:first-child { border-radius:8px 0 0 8px }
+.history-scroll tbody td:last-child { border-radius:0 8px 8px 0 }
+.history-scroll tbody tr:hover { background:var(--fill) }
+#usage tbody tr { cursor:pointer }
+#usage:focus-visible { outline-offset:-2px }
+#usage tbody tr:not([data-selected]):has(:focus-visible) {
+  background:color-mix(in srgb,var(--tint) 60%,transparent);
+}
+#usage tbody tr:has(:focus-visible) .journal-selection { box-shadow:inset 3px 0 var(--accent) }
+#usage .request-link:focus-visible { outline-offset:1px; outline-width:2px }
+#usage tbody tr[data-selected] { background:var(--tint) }
+#usage .journal-selection { width:34px; padding-inline:9px 4px; text-align:center }
+#usage .request-link {
+  padding:0; text-align:left; border:0; background:none; box-shadow:none;
+  max-width:clamp(126px,22cqi,330px); min-height:24px; display:block;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  font:500 12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  color:inherit; cursor:pointer;
+}
+#usage .request-link:is(:hover,:focus-visible) {
+  text-decoration:underline; text-underline-offset:3px; color:var(--accent);
+}
+.journal-result { display:inline-flex; align-items:center; gap:7px; font-size:12px; font-weight:500 }
+.journal-result::before {
+  content:""; display:inline-block; width:7px; height:7px;
+  background:var(--secondary); border-radius:50%;
+}
+.journal-result[data-result=success]::before { background:var(--chart-success) }
+.journal-result[data-result=error]::before { background:var(--chart-error); border-radius:2px; transform:rotate(45deg) }
+#usage .history-date,#admin-rows .token-exact { color:var(--secondary); font-size:11.5px; margin-left:.55em }
+#admin-rows .token-exact { display:block; margin:0 }
+#admin-rows tbody td:first-child { font-weight:550; max-width:26ch; white-space:normal; overflow-wrap:anywhere }
+#admin-rows tbody button { min-height:27px; padding:4px 11px; font-size:12px; border-radius:14px }
+.history-scroll>p,.history-scroll tfoot td {
+  font-size:13px; color:var(--secondary); text-align:center; padding:42px 16px;
+  white-space:normal; margin:0;
+}
+.history-scroll>p:has(+button) { padding-bottom:10px }
+.history-scroll>button { display:block; margin:0 auto 16px }
+.journal-actions,.admin-pages {
+  font-size:12px; line-height:1.5; color:var(--secondary); font-variant-numeric:tabular-nums;
+}
+.journal-actions button,.admin-pages button { min-height:28px; font-size:12px; padding:4px 10px }
+.admin-pages>div,#journal-pages:not([hidden]) { margin-inline-start:auto }
+#point-selection { color:var(--ink) }
+#selected-actions { display:flex; gap:6px; flex-wrap:wrap; max-width:100% }
+#selected-actions button { white-space:nowrap }
+#log-count { margin-inline-end:4px }
+#journal-new {
+  display:inline-flex; gap:4px; align-items:center; color:var(--accent); background:var(--tint);
+  font-weight:550; white-space:nowrap;
+}
+#journal-new .symbol { width:13px; height:13px; transform:rotate(-90deg); stroke-width:2.2 }
+@container (max-width:590px) {
+  #log-count:has(+ #journal-new:not([hidden])) {
+    position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+  }
+}
+#journal-page { min-width:62px; text-align:center; white-space:nowrap }
+#journal-page[data-pages]::after { content:" / " attr(data-pages) }
+#usage[aria-busy=true] { cursor:progress; opacity:.6 }
+#usage .journal-selection { user-select:none }
+#visible-columns .reset-columns {
+  display:block; width:100%; margin-top:4px; padding:7px 10px;
+  border-radius:9px; color:var(--accent); font-size:13px; text-align:left; font-weight:550;
+}
+#visible-columns label:has(:disabled) { cursor:default; color:var(--secondary) }
+#visible-columns .reset-columns:enabled:is(:hover,:focus-visible) { background:var(--tint) }
+#row-menu [data-command=delete] { white-space:normal }
+
+/* Request inspector and account management */
+#log-drawer,#account-dialog {
+  color:var(--ink); background:var(--panel); border:1px solid var(--line);
+  max-height:calc((100dvh / var(--preview-zoom,1)) - 2rem); max-width:calc((100vw / var(--preview-zoom,1)) - 2rem);
+  padding:20px; font-size:13px; line-height:1.5;
+  border-radius:22px; box-shadow:0 16px 65px #0003;
+}
+#log-drawer[open] {
+  display:flex; flex-direction:column; width:min(580px,calc((100vw / var(--preview-zoom,1)) - 2rem));
+  height:calc((100dvh / var(--preview-zoom,1)) - 2rem); margin:auto 1rem auto auto; overflow:hidden;
+}
+#log-drawer>header,.admin-dialog-head { justify-content:space-between; gap:10px; margin:0 0 14px }
+#log-drawer>header h2,.admin-dialog-head h2 { margin:0; font-size:19px; letter-spacing:-.025em; font-weight:650 }
+#log-drawer>header form { margin:0 }
+#log-drawer .drawer-scroll {
+  min-width:0; min-height:0; padding:3px; overflow:auto;
+  overscroll-behavior:contain; user-select:text; overflow-wrap:anywhere;
+}
+#log-drawer .request-hero h3 { font-size:14px; margin:3px 0; font-weight:600 }
+#log-drawer :is(time,.request-hero-top,dt,.report-status,.notice-inline),#account-dialog dt,#admin-id {
+  color:var(--secondary); font-size:12px;
+}
+#log-drawer .request-metrics {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,98px),1fr));
+  border-block:1px solid var(--line); margin:17px 0; padding:14px 0; gap:12px;
+}
+.request-metrics dd { font-size:16px; font-weight:600; font-variant-numeric:tabular-nums }
+#log-drawer dd,#account-dialog dd { margin:0; min-width:0; overflow-wrap:anywhere }
+#log-drawer .detail-tabs {
+  position:sticky; top:0; z-index:1; display:flex; margin-bottom:14px;
+  box-shadow:0 -5px 0 5px var(--panel);
+}
+@media (prefers-reduced-transparency:no-preference) and (prefers-contrast:no-preference) {
+  @supports (backdrop-filter:blur(2px)) {
+    #log-drawer .detail-tabs {
+      background:color-mix(in srgb,var(--fill) 84%,transparent);
+      backdrop-filter:blur(18px) saturate(135%);
+    }
+  }
+}
+#log-drawer .detail-tab-panel { scroll-margin-top:44px }
+#log-drawer .detail-progress {
+  display:flex; align-items:center; gap:8px 12px; margin-block:10px;
+  overflow-wrap:anywhere; font-variant-numeric:tabular-nums;
+}
+#log-drawer .detail-progress output { flex:1; min-width:0 }
+#log-drawer .detail-progress button { flex:none; min-width:86px }
+#log-drawer .detail-progress[data-state=error] output { color:var(--danger) }
+#log-drawer .detail-progress button[aria-disabled=true] { color:var(--secondary); cursor:progress }
+#log-drawer details>summary { font-weight:600; padding-block:6px }
+#log-drawer .detail-tabs button { font-size:12px; padding-inline:6px }
+.field-section { margin-block:16px }
+.field-section h4 { font-size:14px; font-weight:600; margin:0 0 8px }
+.field-section .report-fields,#admin-facts>div {
+  display:grid; grid-template-columns:minmax(92px,30%) minmax(0,1fr);
+  gap:8px 16px; align-items:baseline; margin:0;
+}
+#log-drawer pre {
+  font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  overflow-wrap:anywhere; white-space:pre-wrap; tab-size:2;
+  background:var(--fill); padding:12px; border-radius:10px; margin:9px 0;
+}
+#log-drawer pre.report-response {
+  font:400 14px/1.56 var(--ui); padding:14px 16px;
+}
+#log-drawer .detail-save {
+  margin-top:12px; display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center;
+}
+.detail-save-status { color:var(--secondary); font-size:12px; overflow-wrap:anywhere }
+.detail-save-status:empty { display:none }
+.detail-save-status[data-state=error] { color:var(--danger) }
+.detail-save .request-export[aria-busy=true],.journal-export summary[aria-busy=true] {
+  color:var(--secondary); cursor:progress; background:var(--fill);
+}
+.journal-export summary[aria-busy=true]::after { display:none }
+.journal-export-menu { width:244px; padding:6px }
+.journal-export-menu h3,.journal-export-menu p {
+  font-size:12px; line-height:1.4; color:var(--secondary); margin:4px 10px; font-weight:450;
+}
+.journal-export-menu h3 { font-weight:600; margin-block:6px 4px }
+.journal-export-menu button { justify-content:space-between; font-weight:550; min-height:32px }
+.journal-export-menu button:disabled { cursor:default; opacity:1; color:var(--secondary) }
+.journal-export-menu button:focus-visible { outline-offset:-2px }
+.journal-export-menu .export-count { font-variant-numeric:tabular-nums; color:var(--secondary) }
+.journal-export-menu button:enabled .export-count { color:var(--accent) }
+.journal-export-menu #export-columns { padding-bottom:9px; border-bottom:1px solid var(--line) }
+.journal-export-menu #export-scope { margin-block:0 6px }
+@media(max-height:420px) {
+  .journal-export-menu { width:292px; padding:4px }
+  .journal-export-menu h3,.journal-export-menu p { margin:1px 9px; line-height:1.25 }
+  .journal-export-menu button { min-height:27px; padding-block:4px }
+  .journal-export-menu #export-columns { padding-bottom:4px }
+  .journal-export-menu #export-scope { margin-bottom:2px }
+}
+#account-dialog { width:470px; margin:auto; overflow:auto; overscroll-behavior:contain }
+.admin-dialog-head button { padding:0; width:30px; min-height:30px; border-radius:50%; font-size:20px }
+.account-identifier { display:grid; gap:3px }
+.account-identifier>span { color:var(--secondary); font-size:12px }
+#admin-id {
+  margin:0; overflow-wrap:anywhere; user-select:text; color:var(--ink);
+  font:500 13px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+#admin-facts { margin-block:12px; padding-block:14px; border-block:1px solid var(--line); user-select:text }
+#admin-facts>div { grid-template-columns:minmax(105px,36%) minmax(0,1fr); padding:4px 0 }
+#admin-facts dd { text-align:right; font-variant-numeric:tabular-nums }
+#add-tokens,#ban-user { display:flex; align-items:flex-end; gap:10px; flex-wrap:wrap; margin-top:12px }
+#add-tokens label,#ban-user label { font-size:12px; display:grid; gap:6px; flex:1 0 140px; min-width:0 }
+#add-tokens input,#ban-user input { min-width:0; width:100%; height:33px }
+#add-tokens button,#ban-user button { min-height:33px }
+#account-dialog details { margin-top:18px }
+#account-dialog summary { color:var(--danger); cursor:pointer; padding-block:4px }
+#admin-action-status:empty { display:none }
+#admin-action-status:not(:empty) {
+  margin:10px 0; padding:9px 11px; background:var(--fill); color:var(--ink);
+  font-size:13px; line-height:1.45; border-radius:10px; scroll-margin-block:12px;
+}
+#admin-action-status[data-state=error]:not(:empty) { box-shadow:inset 3px 0 var(--danger) }
+#account-dialog[aria-busy=true] input { color:var(--secondary); cursor:progress }
+@media(max-width:420px) {
+  #account-dialog .admin-dialog-head { margin-bottom:9px }
+  #account-dialog #admin-facts { margin-block:9px; padding-block:8px }
+  #account-dialog #admin-facts>div { padding-block:3px; gap:1px }
+  #account-dialog details { margin-top:11px }
+}
+
+@container (max-width:780px) {
+  .history-scroll :is(th,td) { padding-inline:8px }
+  #usage .history-date { display:block; margin:0 }
+  #journal-filter button { padding-inline:8px }
+}
+@container (max-width:670px) {
+  .journal-table-tools { flex:1 0 100%; margin-inline-start:0 }
+  .journal-find { min-width:0; width:0 }
+  .admin-find { max-width:none }
+}
+@container (max-width:390px) {
+  #journal-filter { width:100%; flex-wrap:wrap }
+  #journal-filter button { font-size:12px; padding-inline:5px; white-space:normal }
+  .journal-table-tools { flex-wrap:nowrap; gap:5px }
+  .journal-table-tools summary { padding-inline:7px; gap:6px }
+  .journal-find { padding-inline:7px }
+  .journal-column-options { right:0; left:auto }
+}
+/* Switch the same journal table to a compact list based on the space
+   left beside the sidebar. Column preferences still determine its contents. */
+.journal-pick-label { display:none }
+#usage .journal-selection label { display:inline-flex; align-items:center; gap:9px }
+@container (max-width:620px) {
+  #journal-tools { row-gap:9px }
+  #usage { overscroll-behavior-y:auto; scroll-padding-top:32px }
+  #usage :is(table,thead,tbody,tfoot,tfoot tr,tfoot td) { display:block; width:100% }
+  #usage thead { position:sticky; top:0; z-index:2; background:var(--surface) }
+  #usage thead tr { display:block }
+  #usage thead th.journal-selection {
+    display:flex; align-items:center; width:100%; height:31px; padding:0 8px; position:static;
+  }
+  #usage .journal-selection label { height:100%; cursor:pointer }
+  #usage .journal-pick-label { display:inline; font-size:11.5px; font-weight:500 }
+  #usage thead th:not(:first-child) {
+    position:absolute; width:1px; height:1px; clip-path:inset(50%); padding:0; overflow:hidden;
+  }
+  #usage tbody tr {
+    display:grid; grid-template-columns:25px repeat(3,minmax(0,1fr)); grid-template-rows:auto auto auto;
+    align-items:center; border-bottom:1px solid var(--line); padding:8px; background:none;
+  }
+  #usage tbody tr:hover { background:var(--fill) }
+  #usage tbody tr:has(:focus-visible) { box-shadow:inset 3px 0 var(--accent); border-radius:8px }
+  #usage tbody tr:has(:focus-visible) .journal-selection { box-shadow:none }
+  #usage tbody tr[data-selected] { background:var(--tint) }
+  #usage tbody td { display:block; min-width:0; padding:0; height:auto; text-align:left }
+  #usage tbody .journal-selection {
+    grid-column:1; grid-row:1/4; align-self:start; width:auto; padding:0; height:24px;
+    display:flex; align-items:center;
+  }
+  #usage td[data-field=id] { grid-column:2/-2; grid-row:1 }
+  #usage .request-link { max-width:100%; font-weight:600 }
+  #usage td[data-field=result] { grid-column:2/-2; grid-row:2 }
+  #usage tbody tr:not(:has([data-field=at])) td:is([data-field=id],[data-field=result]) { grid-column-end:-1 }
+  #usage td[data-field=at] {
+    grid-column:-2/-1; grid-row:1/3; text-align:right; font-size:12px; line-height:1.55; align-self:center;
+  }
+  #usage .history-date { white-space:nowrap; font-size:11px }
+  #usage .journal-result { font-size:11.5px; gap:5px; color:var(--secondary) }
+  #usage td.numeric { grid-row:3; font-size:12px; line-height:1.4; padding-top:6px }
+  #usage td.numeric::before {
+    content:attr(data-caption); display:block; font-size:11px; font-weight:450; color:var(--secondary);
+  }
+  #usage td.numeric:last-child { text-align:right }
+  #usage td[data-field=total_tokens] { font-weight:600 }
+  #usage table[data-metrics="4"] tbody tr { grid-template-columns:25px repeat(4,minmax(0,1fr)) }
+  #usage table[data-metrics="4"] td[data-field=at] { grid-column:-3/-1 }
+  #usage table[data-metrics="4"] td:is([data-field=id],[data-field=result]) { grid-column-end:-3 }
+  #usage table[data-metrics="1"] td.numeric { grid-column:2/-1; text-align:left }
+  #usage table[data-metrics="2"] tr:not([data-long-values]) td.numeric:last-child { grid-column:4 }
+  #usage tr[data-long-values] td.numeric {
+    grid-column:2/-1; grid-row:auto; display:flex; align-items:baseline; justify-content:space-between;
+    column-gap:6px; white-space:normal; overflow-wrap:anywhere;
+  }
+  #usage tr[data-long-values] td.numeric::before { flex:none }
+  #usage tfoot td { white-space:normal; height:auto }
+}
+@media(max-height:700px) {
+  .proxy-content:has(.history:not([hidden])) { padding-bottom:9px }
+  .history:not([hidden]) { gap:8px }
+  #usage { min-height:136px; flex-basis:136px }
+  .history .journal-plot { height:clamp(54px,calc(30dvh - 117px),90px) }
+  .history .journal-chart-toolbar { margin-block:2px }
+}
+@media(max-width:530px) {
+  #log-drawer .request-metrics { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
+@media(max-width:420px) {
+  #log-drawer,#account-dialog { padding:14px }
+  #log-drawer .detail-tabs { flex-wrap:wrap }
+  .field-section .report-fields,#admin-facts>div { grid-template-columns:1fr; gap:3px }
+  #admin-facts dd { text-align:left }
+}
+
+/* Find inside one request. Keep navigation outside the scrolling text. */
+#log-drawer>header { flex-wrap:nowrap; gap:6px }
+#log-title { flex:1; min-width:0 }
+#request-pager {
+  display:flex; align-items:center; flex:none; gap:2px; padding:2px;
+  background:var(--fill); border-radius:99px;
+}
+#request-position {
+  min-width:8ch; text-align:center; font-size:12px; line-height:1.4;
+  font-weight:550; font-variant-numeric:tabular-nums; white-space:nowrap;
+}
+#request-pager .icon { width:30px; height:30px; min-height:30px }
+#request-pager .symbol { width:16px; height:16px; stroke-width:2.25 }
+#request-before .symbol { transform:rotate(-90deg) }
+#request-after .symbol { transform:rotate(90deg) }
+#request-pager [aria-disabled=true] { opacity:.36; cursor:default; background:none }
+#request-pager .icon:focus-visible { opacity:1; outline-offset:-1px; outline-width:2px }
+#request-pager [aria-disabled=true]:focus-visible { color:var(--secondary) }
+@media(max-width:475px) {
+  #log-drawer>header:has(#request-pager:not([hidden])) #log-title {
+    position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+  }
+  #request-pager { margin-inline-end:auto }
+}
+@media(max-width:354px) {
+  #log-drawer:has(#request-pager:not([hidden]))>header { gap:3px }
+  #request-pager { gap:0 }
+}
+@media(forced-colors:active) {
+  #request-pager [aria-disabled=true] { opacity:1; color:GrayText }
+}
+#detail-find-toggle[aria-expanded=true] { background:var(--tint); color:var(--accent) }
+#detail-find { display:flex; gap:3px; flex:none; align-items:center; margin:0 2px 12px }
+#detail-find label {
+  display:flex; align-items:center; min-width:0; flex:1; padding:0 10px;
+  background:var(--fill); border-radius:11px; margin-right:4px;
+}
+#detail-find label:focus-within { outline:2px solid var(--accent) }
+#detail-query { padding:6px 0; width:0; flex:1; background:transparent; min-height:32px; outline:none }
+#detail-hits { color:var(--secondary); font-variant-numeric:tabular-nums; font-size:12px; padding-left:4px }
+#detail-find .icon { width:32px; height:32px }
+#detail-find .symbol { width:16px; height:16px; stroke-width:2.2 }
+#detail-prev .symbol { transform:rotate(-90deg) }
+#detail-next .symbol { transform:rotate(90deg) }
+#detail-find-done { color:var(--accent); background:none; padding:6px 7px; font-weight:600 }
+#detail-find-done:hover { background:var(--hover) }
+#log-drawer .detail-progress,#log-drawer .detail-save { overflow-anchor:none }
+::highlight(request-hit) { background-color:#ffe59b; color:#282015 }
+::highlight(request-current) { background-color:#f49b32; color:#1b1206; text-decoration:underline }
+#log-drawer mark.detail-match { background:#f49b32; color:#1b1206; text-decoration:underline }
+@media (max-width:410px){
+  #detail-find { flex-wrap:wrap; justify-content:flex-end; row-gap:4px; margin-bottom:6px }
+  #detail-find label { flex-basis:100%; margin-right:0 }
+  #log-drawer>header h2 { font-size:17px }
+  #log-drawer>header form button { padding-inline:10px }
+}
+
+/* Accounts use the width of the content pane, including when the sidebar is open. */
+#admin-notices:empty { display:none }
+#admin-notices .notice-toast {
+  background:var(--fill); color:var(--ink); box-shadow:none; border:0;
+  border-radius:12px; padding:6px 8px 6px 12px; font-size:13px;
+  backdrop-filter:none; -webkit-backdrop-filter:none;
+}
+#admin-notices .notice-close { color:var(--secondary); background:transparent }
+#admin-notices .notice-close:hover { background:var(--hover) }
+#admin-filter {
+  display:flex; gap:8px; align-items:center; min-width:0;
+  font-size:12px; color:var(--secondary); margin-top:-6px;
+}
+#admin-filter-text { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+#admin-clear { flex:none; min-height:28px; padding:4px 9px; background:var(--tint); color:var(--accent) }
+.admin-ledger button[aria-disabled=true] { opacity:.6; cursor:progress }
+#admin-rows .account-state::before {
+  content:""; display:inline-block; width:7px; height:7px; border-radius:50%;
+  margin-inline-end:7px; background:var(--secondary); vertical-align:1px;
+}
+#admin-rows [data-state=active]::before { background:var(--chart-success) }
+#admin-rows [data-state=banned]::before { background:var(--danger) }
+#admin-rows .account-seen { white-space:normal; max-width:16ch; color:var(--secondary) }
+#admin-rows th { white-space:normal }
+#admin-rows .token-exact { overflow-wrap:anywhere; white-space:normal }
+@container (max-width:740px) {
+  #admin-rows :is(table,tbody) { display:block }
+  #admin-rows thead {
+    position:absolute; width:1px; height:1px; overflow:hidden;
+    clip-path:inset(50%); white-space:nowrap;
+  }
+  #admin-rows tbody tr {
+    display:grid; grid-template-columns:minmax(0,1fr) auto;
+    grid-template-areas:"account action" "balance devices" "state time";
+    align-items:center; gap:5px 12px; padding:12px 6px;
+    border-bottom:1px solid var(--line);
+  }
+  #admin-rows tbody tr:nth-child(even) { background:none }
+  #admin-rows tbody tr:hover { background:var(--hover) }
+  #admin-rows tbody td {
+    height:auto; max-width:none; min-width:0; padding:0;
+    text-align:start; white-space:normal; overflow-wrap:anywhere;
+  }
+  #admin-rows tbody td:first-child { grid-area:account; font-size:14px }
+  #admin-rows tbody td:nth-child(2) { grid-area:devices; text-align:end; color:var(--secondary) }
+  #admin-rows tbody td:nth-child(2)::after { content:" thiết bị" }
+  #admin-rows tbody td:nth-child(3) { grid-area:balance; font-weight:550 }
+  #admin-rows tbody td:nth-child(3)::after { content:" token"; color:var(--secondary); font-weight:400 }
+  #admin-rows tbody .token-exact { display:inline; margin-left:7px; font-weight:400 }
+  #admin-rows tbody .token-exact::before { content:"(" }
+  #admin-rows tbody .token-exact::after { content:")" }
+  #admin-rows tbody .account-state { grid-area:state; font-size:12px }
+  #admin-rows tbody .account-seen { grid-area:time; max-width:none; font-size:12px; text-align:end }
+  #admin-rows tbody .account-seen::before { content:"Kết nối · " }
+  #admin-rows tbody td:last-child { grid-area:action; justify-self:end }
+  #admin-rows tbody button { min-height:30px; padding-inline:13px }
+  #admin-rows { scroll-padding-block-start:5px }
+}
+@container (max-width:480px) {
+  #admin-rows tbody tr {
+    grid-template-areas:"account action" "balance balance" "state devices" "time time";
+    gap:5px 6px;
+  }
+  #admin-rows tbody .account-seen { text-align:start }
+  #admin-rows tbody td:nth-child(2) { font-size:12px }
+  #admin-query { text-overflow:ellipsis }
+  #admin-search button { padding-inline:10px }
+}
+@container (max-width:420px) {
+  #admin-refresh span { display:none }
+  #admin-search #admin-refresh { width:33px; padding:0 }
+}
+
+
+@container (max-width:350px) {
+  .admin-pages { justify-content:center; gap:4px }
+  .admin-pages>div { width:100%; margin:0 }
+  .admin-pages button { flex:1; min-height:31px }
+}

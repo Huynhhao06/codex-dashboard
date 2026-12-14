@@ -1,5 +1,6 @@
 'use strict';
-
+// Pure Node.js streaming ZIP reader & extractor using node:zlib + original-fs.
+// Use the native file system so Electron treats app.asar as a regular file.
 const zlib = require('node:zlib');
 const path = require('node:path');
 const { pipeline } = require('node:stream/promises');
@@ -17,6 +18,17 @@ const ZIP64_EOCD_SIG = 0x06064b50;
 const CEN_SIG = 0x02014b50;
 const LOC_SIG = 0x04034b50;
 const MAX_TOTAL_UNCOMPRESSED_BYTES = 1536 * 1024 * 1024;
+const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+const RESERVED = /^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i;
+
+function decodeName(bytes) {
+  const name = utf8.decode(bytes).normalize('NFC');
+  const parts = name.replace(/\/$/, '').split('/');
+  if (parts.some(part => !part || /[<>:"\\|?*\x00-\x1f]|[. ]$/.test(part) || RESERVED.test(part))) {
+    throw Error('Đường dẫn trong gói cập nhật Windows không hợp lệ.');
+  }
+  return name;
+}
 
 async function readExactly(file, buffer, position) {
   let offset = 0;
@@ -72,6 +84,7 @@ async function readZipEntries(zipPath) {
     await readExactly(fh, cdBuf, cdOffset);
 
     const entries = [];
+    const names = new Set();
     let totalUncompressed = 0;
     let pos = 0;
     while (pos < cdSize && entries.length < totalEntries) {
@@ -96,12 +109,16 @@ async function readZipEntries(zipPath) {
       const nextPos = extraStart + extraLen + commentLen;
       if (nextPos > cdSize) throw Error('Mục lục ZIP bị cắt cụt.');
 
-      const name = cdBuf.subarray(nameStart, extraStart).toString('utf8').normalize('NFC');
+      const name = decodeName(cdBuf.subarray(nameStart, extraStart));
+      const key = name.replace(/\/$/, '').toLowerCase();
+      if (names.has(key)) throw Error('Tên tệp trùng trong gói cập nhật Windows.');
+      names.add(key);
       if (uncompressedSize === 0xffffffff || compressedSize === 0xffffffff || localHeaderOffset === 0xffffffff) {
         let ep = extraStart;
         while (ep + 4 <= extraStart + extraLen) {
           const tag = cdBuf.readUInt16LE(ep);
           const sz = cdBuf.readUInt16LE(ep + 2);
+          if (ep + 4 + sz > extraStart + extraLen) throw Error('Mục lục Zip64 bị cắt cụt.');
           let fp = ep + 4;
           if (tag === 0x0001) {
             if (uncompressedSize === 0xffffffff && fp + 8 <= ep + 4 + sz) {
@@ -123,6 +140,10 @@ async function readZipEntries(zipPath) {
 
       const unixType = (extAttr >>> 16) & 0o170000;
       if (unixType === 0o120000) throw Error('Gói cập nhật không được chứa liên kết tượng trưng (symlink).');
+      if (!Number.isSafeInteger(localHeaderOffset) || !Number.isSafeInteger(compressedSize) ||
+          localHeaderOffset + 30 + compressedSize > cdOffset) {
+        throw Error('Vị trí dữ liệu trong gói cập nhật không hợp lệ.');
+      }
       const isDirectory = name.endsWith('/') || unixType === 0o040000 || (extAttr & 0x10) !== 0 && uncompressedSize === 0 && name.endsWith('/');
 
       if (!Number.isSafeInteger(uncompressedSize) || uncompressedSize < 0 ||
@@ -138,6 +159,7 @@ async function readZipEntries(zipPath) {
         compressedSize,
         uncompressedSize,
         localHeaderOffset,
+        cdOffset,
         isDirectory: name.endsWith('/') || isDirectory,
       });
       pos = nextPos;
@@ -150,7 +172,8 @@ async function readZipEntries(zipPath) {
   }
 }
 
-async function extractZipArchive(zipPath, targetDir, { validateNames } = {}) {
+async function extractZipArchive(zipPath, targetDir, { validateNames, signal } = {}) {
+  signal?.throwIfAborted();
   const entries = await readZipEntries(zipPath);
   const names = entries.map((e) => e.name);
   const rootName = validateNames ? validateNames(names) : null;
@@ -161,6 +184,7 @@ async function extractZipArchive(zipPath, targetDir, { validateNames } = {}) {
   try {
     const locBuf = Buffer.alloc(30);
     for (const entry of entries) {
+      signal?.throwIfAborted();
       if (entry.name.startsWith('__MACOSX/')) continue;
       const parts = entry.name.split('/').filter(Boolean);
       if (!parts.length) continue;
@@ -181,6 +205,13 @@ async function extractZipArchive(zipPath, targetDir, { validateNames } = {}) {
       const locNameLen = locBuf.readUInt16LE(26);
       const locExtraLen = locBuf.readUInt16LE(28);
       const dataStart = entry.localHeaderOffset + 30 + locNameLen + locExtraLen;
+      if ((locBuf.readUInt16LE(6) & 1) || locBuf.readUInt16LE(8) !== entry.method ||
+          dataStart + entry.compressedSize > entry.cdOffset) {
+        throw Error('Thông tin tệp cục bộ ZIP không hợp lệ.');
+      }
+      const localName = Buffer.alloc(locNameLen);
+      await readExactly(fh, localName, entry.localHeaderOffset + 30);
+      if (decodeName(localName) !== entry.name) throw Error('Tên tệp ZIP không khớp mục lục.');
 
       if (entry.uncompressedSize === 0 && entry.compressedSize === 0) {
         if (entry.crc32 !== 0) throw Error('Mã kiểm tra CRC-32 sai cho tệp rỗng: ' + entry.name);
@@ -206,9 +237,9 @@ async function extractZipArchive(zipPath, targetDir, { validateNames } = {}) {
       const writeStream = rawFsSync.createWriteStream(destPath, { flags: 'wx', mode: 0o700 });
 
       if (entry.method === 8) {
-        await pipeline(readStream, zlib.createInflateRaw(), verifier, writeStream);
+        await pipeline(readStream, zlib.createInflateRaw(), verifier, writeStream, {signal});
       } else {
-        await pipeline(readStream, verifier, writeStream);
+        await pipeline(readStream, verifier, writeStream, {signal});
       }
 
       if (written !== entry.uncompressedSize || (crc >>> 0) !== (entry.crc32 >>> 0)) {

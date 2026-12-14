@@ -1,3 +1,8 @@
+/*
+ * Pure freestanding ANSI C RFC-1951 DEFLATE streaming decompressor + table-driven CRC-32.
+ * Zero libc / CRT dependencies. Constant ~96 KiB RAM footprint regardless of file size.
+ * Compiles identically for Win32 x86_64 and macOS ARM64 for bit-exact build verification.
+ */
 #ifndef CODEX_INFLATE_SFX_H
 #define CODEX_INFLATE_SFX_H
 
@@ -29,8 +34,9 @@ typedef struct {
   u16 trans[288];
 } sfx_tree;
 
+/* Reads up to `want` compressed bytes into `dst`; returns bytes read (>0), 0 on EOF, <0 on I/O error. */
 typedef int (*sfx_read_fn)(void *ctx, u8 *dst, u32 want);
-
+/* Flushes decompressed bytes; returns 0 on success, non-zero on write error. */
 typedef int (*sfx_flush_fn)(void *ctx, const u8 *data, u32 len);
 
 #define SFX_INBUF_SIZE 65536u
@@ -41,14 +47,14 @@ typedef struct {
   void *read_ctx;
   u64 comp_remaining;
 
-  u8 *inbuf;
+  u8 *inbuf;       /* 65536-byte input buffer */
   u32 in_pos;
   u32 in_len;
 
   u32 tag;
   u32 bitcount;
 
-  u8 *dict;
+  u8 *dict;        /* 32768-byte sliding window */
   u32 dict_pos;
   u64 out_total;
   u64 out_limit;
@@ -296,6 +302,7 @@ static int sfx_inflate_stream(
     }
   } while (!bfinal);
 
+  /* Drain any padding bytes in current compressed stream if caller reads sequentially */
   while (st.comp_remaining > 0) {
     u32 chunk = st.comp_remaining > SFX_INBUF_SIZE ? SFX_INBUF_SIZE : (u32)st.comp_remaining;
     int got = st.read_src(st.read_ctx, st.inbuf, chunk);
@@ -311,15 +318,16 @@ static int sfx_inflate_stream(
   return 0;
 }
 
+/* 64-byte trailer appended at the very end of the Single-File Windows .exe */
 #pragma pack(push, 1)
 typedef struct {
-  char magic[16];
-  char version[16];
-  u64 stub_size;
-  u64 payload_offset;
-  u64 payload_size;
-  u32 file_count;
-  u32 trailer_crc32;
+  char magic[16];     /* "CODEX_SFX_V1\0\0\0\0" */
+  char version[16];   /* e.g. "0.2.24\0..." */
+  u64 stub_size;      /* Exact byte length of the pure Stub Launcher PE prefix */
+  u64 payload_offset; /* Byte offset where SFX stream starts (== stub_size) */
+  u64 payload_size;   /* Total byte length of SFX stream */
+  u32 file_count;     /* Number of files packed in SFX stream */
+  u32 trailer_crc32;  /* CRC-32 of bytes [0..59] of this trailer */
 } codex_sfx_trailer;
 #pragma pack(pop)
 

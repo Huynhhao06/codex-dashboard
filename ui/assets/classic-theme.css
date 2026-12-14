@@ -4,6 +4,7 @@ html:root {
   font-family: var(--neo-sans);
   --proxy-banner-height: 40px;
 
+  /* Neobrutalism Blue registry, with dashboard semantic colors below. */
   --neo-ink: #000;
   --neo-paper: #fff;
   --neo-main: hsl(217 100% 66%);
@@ -41,6 +42,7 @@ html:root {
 body { background: var(--page); color: var(--text); font-weight: var(--neo-font-base); }
 .proxy-layout :is(h2, h3, h4) { font-weight: var(--neo-font-heading); }
 
+/* The page scrollbar uses the same edge and color treatment as the docs. */
 html::-webkit-scrollbar { width: 20px; }
 html::-webkit-scrollbar-track {
   border-left: 4px solid #000;
@@ -179,6 +181,12 @@ main.proxy-layout header {
 
 .proxy-layout { --press-offset: var(--neo-depth); }
 
+
+
+
+
+
+
 .proxy-layout :is(button, select, summary) {
   transition: translate 120ms ease, box-shadow 120ms ease;
 }
@@ -231,12 +239,14 @@ main.proxy-layout header {
   height: 100%;
 }
 
+
 main.proxy-layout header {
   flex-wrap: nowrap;
   gap: .7rem;
   padding-block: .7rem;
   padding-inline: clamp(1rem, 4vw, 4rem) .4rem;
 }
+
 
 .proxy-layout .header-controls:empty { display: none; }
 .proxy-mark { width: 1.5rem; }
@@ -248,6 +258,7 @@ main.proxy-layout header {
   .proxy-mark { width: 1.25rem; }
   .proxy-status { padding-inline-start: .3rem; }
 }
+
 
 @font-face {
   font-family: "Manrope UI";
@@ -263,6 +274,7 @@ main.proxy-layout header {
   font-display: swap;
 }
 
+/* DM Sans lacks these Vietnamese characters. Match its 526/1000 x-height. */
 @font-face {
   font-family: "Manrope Vietnamese";
   src: url("./Manrope-Vietnamese.ttf") format("truetype");
@@ -316,7 +328,7 @@ main.proxy-layout header {
   .proxy-usage { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem .75rem; }
   .proxy-usage output { font-size: clamp(2.875rem, 14.5vw, 3.75rem); }
 }
-
+ 
 .proxy-content #quota-summary, .proxy-content #total-usage-summary { display: none; }
 .journal-wave { margin: 1.25rem 0 0; }
 .journal-wave figcaption strong { font-size: clamp(1.2rem, 2.1vw, 1.55rem); }
@@ -353,6 +365,8 @@ main.proxy-layout header {
 .journal-controls button:last-child { border-radius: 0 var(--neo-radius) var(--neo-radius) 0; }
 .journal-controls button[aria-pressed="true"] { font-weight: 700; }
 .journal-matches { color: var(--text); font-size: .875rem; }
+
+
 
 main.proxy-layout { padding-top: var(--proxy-banner-height); }
 main.proxy-layout > .proxy-topbar {
@@ -408,7 +422,7 @@ main.proxy-layout > .proxy-topbar {
   background: var(--yellow);
 }
 .proxy-connection-dot:has([data-state="live"]) { background: #18734e; }
-
+/* Retain the proxy's native live-region announcements behind the indicator. */
 .proxy-connection-dot #connection {
   position: absolute;
   width: 1px;
@@ -468,6 +482,8 @@ main.proxy-layout > .proxy-topbar {
 .proxy-banner a.purchase-action { box-shadow: 2px 2px 0 var(--neo-ink); }
 .proxy-banner a.purchase-action:active { translate: 2px 2px; box-shadow: none; }
 .proxy-banner button:disabled { color: #47403a; cursor: not-allowed; }
+
+
 
 .proxy-layout :is(button, input, select, textarea) { font-family: inherit; }
 
@@ -666,6 +682,7 @@ main.proxy-layout > .proxy-topbar {
   font-variant-numeric: tabular-nums;
 }
 
+/* Hide the system overlay on this page and provide a draggable edge rail. */
 html.proxy-custom-scroll {
   --proxy-rail-width: 20px;
   scrollbar-width: none;
@@ -1234,7 +1251,7 @@ html.proxy-custom-scroll::-webkit-scrollbar { display: none; }
 }
 .proxy-settings-actions button[type="submit"]:enabled { background: var(--neo-main); }
 .proxy-settings-actions button:disabled { opacity: .55; cursor: default; }
-
+/* Share one press distance across buttons. Joined controls travel straight down. */
 .proxy-layout :is(button:enabled:not(:where(.account-activation button)), .journal-table-tools > details > summary) {
   --button-x: var(--neo-depth);
   --button-y: var(--neo-depth);
@@ -1497,6 +1514,7 @@ main.proxy-layout[data-overview] {
   .proxy-layout[data-overview] .journal-wave canvas { height: 80px; }
 }
 
+/* Give data and controls the available space before scaling short viewports. */
 @media (max-width: 999px), (max-height: 640px) {
   .proxy-layout[data-overview] > .proxy-content {
     padding-block: .5rem .65rem;
@@ -1538,6 +1556,7 @@ main.proxy-layout[data-overview] {
   padding-bottom: calc(max(12px, env(safe-area-inset-bottom)) / var(--overview-scale, 1));
 }
 
+/* Progress, Badge and Accordion patterns share the registry tokens. */
 .proxy-layout .proxy-limits meter { border-radius: var(--neo-radius); }
 .proxy-layout .proxy-limits meter::-webkit-meter-bar { border-radius: var(--neo-radius); }
 .proxy-layout .proxy-limits meter::-webkit-meter-optimum-value { border-inline-end: 2px solid var(--neo-ink); }

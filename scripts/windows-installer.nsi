@@ -2,7 +2,7 @@ Unicode True
 SetCompressor zlib
 
 !ifndef APP_VERSION
-  !define APP_VERSION "0.3.8"
+  !define APP_VERSION "0.4.1"
 !endif
 !ifndef PAYLOAD_DIR
   !error "PAYLOAD_DIR is required"
@@ -15,7 +15,7 @@ SetCompressor zlib
 !endif
 
 !define PRODUCT_NAME "Quản lí token Codex"
-!define PUBLISHER_NAME "Huynh Hào"
+!define PUBLISHER_NAME "Huynh Hảo"
 !define UNINSTALL_REG_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\CodexDashboard"
 
 Name "${PRODUCT_NAME}"
@@ -30,7 +30,7 @@ CRCCheck on
 VIProductVersion "${APP_VERSION}.0"
 VIAddVersionKey "ProductName" "${PRODUCT_NAME}"
 VIAddVersionKey "CompanyName" "${PUBLISHER_NAME}"
-VIAddVersionKey "LegalCopyright" "Copyright (C) 2026 Huynh Hào"
+VIAddVersionKey "LegalCopyright" "Copyright (C) 2026 Huynh Hảo"
 VIAddVersionKey "FileDescription" "Bộ cài đặt ${PRODUCT_NAME}"
 VIAddVersionKey "FileVersion" "${APP_VERSION}.0"
 VIAddVersionKey "ProductVersion" "${APP_VERSION}"
@@ -50,18 +50,28 @@ VIAddVersionKey "OriginalFilename" "Codex-Dashboard-windows-x64.exe"
 
 Section "Install"
   SetShellVarContext current
-  System::Call 'kernel32::GetCurrentProcessId()i .r2'
-  nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /F /FI "PID ne $2" /IM "${PRODUCT_NAME}.exe"'
-  Pop $0
-  Pop $1
-  nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /F /IM "chrome_crashpad_handler.exe"'
-  Pop $0
-  Pop $1
-  Sleep 300
-
+  ; Extract the version and launcher before committing the current pointer.
+  ; A blocked file may be retried by the user. Never terminate another program.
   SetOutPath "$INSTDIR"
-  File /r "${PAYLOAD_DIR}/*"
-  SetOutPath "$INSTDIR"
+  SetOverwrite on
+  File /r /x current.json "${PAYLOAD_DIR}/*"
+  IfFileExists "$INSTDIR\app-${APP_VERSION}\resources\app.asar" +2
+    Abort "Không tìm thấy gói ứng dụng."
+  IfFileExists "$INSTDIR\app-${APP_VERSION}\${PRODUCT_NAME}.exe" +2
+    Abort "Không tìm thấy ứng dụng."
+  File /oname=current.json.next "${PAYLOAD_DIR}/current.json"
+  StrCpy $1 0
+  commit_pointer:
+    System::Call 'kernel32::MoveFileExW(w "$INSTDIR\current.json.next", w "$INSTDIR\current.json", i 9)i .r0'
+    StrCmp $0 0 0 committed
+    IntOp $1 $1 + 1
+    IntCmp $1 20 busy_pointer 0 busy_pointer
+    Sleep 150
+    Goto commit_pointer
+  busy_pointer:
+    Delete "$INSTDIR\current.json.next"
+    Abort "Chưa chuyển được phiên bản. Hãy đóng ứng dụng và thử lại."
+  committed:
 
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 
@@ -74,7 +84,7 @@ Section "Install"
   WriteRegStr HKCU "${UNINSTALL_REG_KEY}" "DisplayIcon" "$INSTDIR\${PRODUCT_NAME}.exe"
   WriteRegStr HKCU "${UNINSTALL_REG_KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${UNINSTALL_REG_KEY}" "UninstallString" '"$INSTDIR\${PRODUCT_NAME}.exe" --uninstall'
-  WriteRegStr HKCU "${UNINSTALL_REG_KEY}" "QuietUninstallString" '"$INSTDIR\Uninstall.exe" /S'
+  DeleteRegValue HKCU "${UNINSTALL_REG_KEY}" "QuietUninstallString"
   WriteRegDWORD HKCU "${UNINSTALL_REG_KEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINSTALL_REG_KEY}" "NoRepair" 1
   SetOutPath "$INSTDIR"
@@ -82,43 +92,10 @@ SectionEnd
 
 Section "Uninstall"
   SetShellVarContext current
-  Sleep 650
-
-  System::Call 'kernel32::GetCurrentProcessId()i .r2'
-  nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /F /FI "PID ne $2" /IM "${PRODUCT_NAME}.exe"'
-  Pop $0
-  Pop $1
-  nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /F /IM "chrome_crashpad_handler.exe"'
-  Pop $0
-  Pop $1
-  nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /F /IM "node-v22.23.5-x64.exe"'
-  Pop $0
-  Pop $1
-  nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /F /IM "node-v22.23.5-arm64.exe"'
-  Pop $0
-  Pop $1
-  Sleep 300
-
-  IfFileExists "$PROFILE\.codex\config.toml.huynhhao-server.bak" 0 +4
-    CopyFiles /SILENT "$PROFILE\.codex\config.toml.huynhhao-server.bak" "$PROFILE\.codex\config.toml"
-    Delete "$PROFILE\.codex\config.toml.huynhhao-server.bak"
-    Delete "$PROFILE\.codex\config.toml.bug-codex.bak"
-  IfFileExists "$PROFILE\.codex\config.toml.bug-codex.bak" 0 +3
-    CopyFiles /SILENT "$PROFILE\.codex\config.toml.bug-codex.bak" "$PROFILE\.codex\config.toml"
-    Delete "$PROFILE\.codex\config.toml.bug-codex.bak"
-
-  Delete "$SMSTARTUP\huynhhao-server-daemon.cmd"
-  Delete "$SMSTARTUP\bug-codex-daemon.cmd"
-  Delete "$SMSTARTUP\BugCodexConnector.vbs"
-  Delete "$SMSTARTUP\CodexShareConnector.vbs"
-
-  Delete "$DESKTOP\${PRODUCT_NAME}.lnk"
-  Delete "$SMPROGRAMS\${PRODUCT_NAME}.lnk"
-  DeleteRegKey HKCU "${UNINSTALL_REG_KEY}"
-
-  RMDir /r "$APPDATA\Codex Dashboard"
-  RMDir /r "$PROFILE\.huynhhao-server"
-  RMDir /r "$PROFILE\.bug-codex"
-  RMDir /r "$PROFILE\.codex-official-connector"
-  RMDir /r "$INSTDIR"
+  SetOutPath "$TEMP"
+  ; All entry points must use the same confirmation and restore-before-stop flow.
+  ClearErrors
+  Exec '"$INSTDIR\${PRODUCT_NAME}.exe" --uninstall'
+  IfErrors 0 +2
+    Abort "Không thể mở ứng dụng để xác nhận gỡ cài đặt."
 SectionEnd

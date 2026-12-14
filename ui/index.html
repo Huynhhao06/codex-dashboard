@@ -1,62 +1,543 @@
-<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'self';script-src 'self';font-src 'self';img-src 'self';connect-src 'none';base-uri 'none';form-action 'none'"><title>Quản lí token Codex</title><link rel="preload" href="assets/Manrope-Vietnamese.ttf" as="font" type="font/ttf"><link rel="stylesheet" href="assets/style.css"><link rel="stylesheet" href="assets/dashboard-style.css"><link rel="stylesheet" href="assets/classic-theme.css"><link rel="stylesheet" href="assets/classic-portal.css"><link rel="stylesheet" href="desktop.css"><script src="request-details.js" defer></script><script src="notifications.js" defer></script><script src="desktop.js" defer></script><script src="admin.js" defer></script><script src="pickers.js" defer></script><script src="rail.js" defer></script></head><body class="desk-page">
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'self';script-src 'self';font-src 'self';img-src 'self';connect-src 'none';base-uri 'none';form-action 'none'"><title>Quản lí token Codex</title><link rel="preload" href="assets/Manrope-Vietnamese.ttf" as="font" type="font/ttf"><link rel="stylesheet" href="desktop.css">
+<link rel="stylesheet" href="lists.css">
+<link rel="stylesheet" href="settings.css">
+<link rel="icon" href="assets/dot.svg">
+<script src="request-details.js" defer></script>
+<script src="request-find.js" defer></script>
+<script src="notifications.js" defer></script>
+<script src="trends.js" defer></script>
+<script src="desktop.js" defer></script>
+<script src="settings-center.js" defer></script>
+<script src="admin.js" defer></script>
+<script src="pickers.js" defer></script>
+<script src="workspace.js" defer></script></head><body class="desk-page">
 <main id="desk" class="proxy-layout" data-overview><h1 class="sr" id="heading">Quản lí token Codex</h1>
-<header class="proxy-topbar"><button type="button" id="nav-toggle" aria-controls="tabs" aria-expanded="false"><span class="sr">Chuyển mục, </span><span id="nav-current">Tổng quan</span></button><nav class="proxy-nav" aria-label="Chức năng" id="tabs"></nav><div class="proxy-status"><span class="proxy-connection-dot" id="status-dot"></span><span id="role-badge" class="account-current-plan" data-role="trial">Dùng Thử</span></div></header>
-<div class="proxy-content">
-<div data-panel="overview" id="overview" class="proxy-hero">
-<div class="proxy-runtime"><div class="proxy-identity"><div><strong id="account-greeting">Xin chào</strong><p id="account-source">Đang tải hồ sơ Codex…</p><span id="codex-plan" hidden></span></div></div>
-<div class="proxy-quota-card"><div class="proxy-limits"><div class="proxy-limit"><label for="limit-five">Giới hạn 5 giờ</label><output id="out-five">Đang tải…</output><meter id="limit-five" min="0" max="100"></meter></div>
-<div class="proxy-limit"><label for="limit-week">Giới hạn 1 tuần</label><output id="out-week">Đang tải…</output><meter id="limit-week" min="0" max="100"></meter></div></div>
-<div class="proxy-usage"><h2>Tổng token đã sử dụng</h2><output id="total-tokens" title="Đang tải nhật ký trên máy…">…</output></div></div></div></div>
-<div class="overview-report" id="overview-report" data-panel="overview">
+<aside id="sidebar" class="sidebar glass" aria-label="Thanh bên">
+  <div class="identity">
+    <a class="brand" href="#overview"><img src="assets/dot.svg" alt="" width="36" height="36">Huynh Hảo</a>
+    <button class="icon" id="hide-side" aria-label="Ẩn thanh bên" title="Ẩn thanh bên" aria-controls="sidebar" data-symbol="sidebar"></button>
+  </div>
+  <div class="side-search">
+    <label for="nav-search" data-symbol="search" aria-label="Tìm kiếm"></label>
+    <input id="nav-search" placeholder="Tìm kiếm" type="search" autocomplete="off" spellcheck="false" aria-label="Tìm mục hoặc mã yêu cầu" aria-controls="tabs lookup-log" aria-keyshortcuts="Meta+K Control+K">
+    <kbd id="search-key">⌘K</kbd>
+  </div>
+  <div class="nav-scroll">
+    <div id="nav-matches" class="section-label" role="status" aria-atomic="true"></div>
+    <nav class="proxy-nav" aria-label="Chức năng" id="tabs"></nav>
+    <button id="lookup-log" hidden type="button" data-symbol="search">Tìm trong nhật ký</button>
+  </div>
+  <a class="profile" href="#settings" title="Cài đặt tài khoản" aria-label="Cài đặt tài khoản">
+    <span class="avatar" data-symbol="user"></span>
+    <span class="profile-name"><strong id="account-greeting">Xin chào</strong><span id="account-source">Đang tải hồ sơ…</span></span>
+    <span data-symbol="right"></span>
+  </a>
+</aside>
+<div id="scrim" hidden></div>
+<div class="workspace">
+  <header class="proxy-topbar">
+    <button type="button" id="nav-toggle" class="icon glass" aria-label="Hiện thanh bên" title="Hiện thanh bên" aria-controls="sidebar" aria-expanded="false" data-symbol="sidebar"></button>
+    <h2 id="nav-current">Tổng quan</h2>
+    <div id="topbar-proxy-switch" class="topbar-proxy-switch" role="group" aria-label="Định tuyến nhanh" hidden>
+      <button type="button" data-proxy-target="local" aria-pressed="false" title="Chạy trên máy này">Local</button>
+      <button type="button" data-proxy-target="server" aria-pressed="false" title="Dùng máy chủ huynhhao.site">Server</button>
+      <button type="button" data-proxy-target="off" aria-pressed="false" title="Ngừng cung cấp token">Tắt</button>
+    </div>
+    <div class="connection">
+      <span class="proxy-connection-dot" id="status-dot"></span>
+      <span id="connection-text" role="status">Đang kết nối…</span>
+    </div>
+    <button type="button" id="refresh-data" class="icon glass" title="Làm mới" aria-label="Làm mới dữ liệu" data-symbol="refresh"></button>
+  </header>
+  <div class="proxy-content">
+    <div data-panel="overview" id="overview" class="proxy-hero">
+      <section class="balance">
+        <svg class="balance-optics" width="0" height="0" aria-hidden="true" focusable="false">
+          <defs>
+            <filter id="agent-polish" color-interpolation-filters="sRGB" x="-12%" y="-12%" width="124%" height="124%">
+              <feGaussianBlur in="SourceAlpha" stdDeviation="2.2" result="bevel"/>
+              <feSpecularLighting in="bevel" surfaceScale="6" specularConstant=".8" specularExponent="20" lighting-color="#ffffff" result="shine">
+                <feDistantLight azimuth="224" elevation="48"/>
+              </feSpecularLighting>
+              <feComposite in="shine" in2="SourceAlpha" operator="in" result="gloss"/>
+              <feComposite in="gloss" in2="SourceGraphic" operator="atop"/>
+            </filter>
+            <!-- The slope of the rounded surface displaces the artwork only at the rim. -->
+            <filter id="token-lens" color-interpolation-filters="sRGB" x="-5%" y="-25%" width="110%" height="150%">
+              <feGaussianBlur in="SourceAlpha" stdDeviation="3" result="surface"/>
+              <feOffset in="surface" dx="-4" result="left"/>
+              <feOffset in="surface" dx="4" result="right"/>
+              <feComposite in="left" in2="right" operator="arithmetic" k2=".8" k3="-.8" k4=".5"/>
+              <feColorMatrix values="0 0 0 1 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0 1" result="slope-x"/>
+              <feOffset in="surface" dy="-4" result="up"/>
+              <feOffset in="surface" dy="4" result="down"/>
+              <feComposite in="up" in2="down" operator="arithmetic" k2=".8" k3="-.8" k4=".5"/>
+              <feColorMatrix values="0 0 0 0 0  0 0 0 1 0  0 0 0 0 0  0 0 0 0 1" result="slope-y"/>
+              <feComposite in="slope-x" in2="slope-y" operator="arithmetic" k2="1" k3="1" result="normal"/>
+              <feDisplacementMap in="SourceGraphic" in2="normal" scale="14" xChannelSelector="R" yChannelSelector="G"/>
+            </filter>
+          </defs>
+        </svg>
+        <div class="balance-scene" aria-hidden="true">
+          <div class="balance-agents">
+            <img class="agent-fold" src="assets/agent-fold.svg" alt="" draggable="false">
+            <img class="agent-lozenge" src="assets/agent-lozenge.svg" alt="" draggable="false">
+            <img class="agent-triad" src="assets/agent-triad.svg" alt="" draggable="false">
+            <img class="agent-circles" src="assets/agent-circles.svg" alt="" draggable="false">
+            <img class="agent-butterfly" src="assets/agent-butterfly.svg" alt="" draggable="false">
+          </div>
+        </div>
+        <div class="proxy-usage">
+          <h2>Tổng token đã sử dụng</h2>
+          <output id="total-tokens" title="Đang tải nhật ký trên máy…">…</output>
+          <p>Token còn lại <strong id="remaining">…</strong></p>
+        </div>
+        <button type="button" id="buy-now" class="glass" data-action="neutral" data-symbol="plus">Mua token</button>
+      </section>
+      <div class="proxy-limits" role="group" aria-label="Hạn mức sử dụng" aria-busy="true">
+        <div class="proxy-limit" data-quota="loading"><label for="limit-five" data-symbol="clock"><span class="sr">Giới hạn </span>5 giờ</label><output id="out-five">Đang tải…</output><meter id="limit-five" aria-hidden="true" min="0" max="100"></meter></div>
+        <div class="proxy-limit" data-quota="loading"><label for="limit-week" data-symbol="calendar"><span class="sr">Giới hạn </span>1 tuần</label><output id="out-week">Đang tải…</output><meter id="limit-week" aria-hidden="true" min="0" max="100"></meter></div>
+      </div>
+    </div>
+    <div class="overview-report" id="overview-report" data-panel="overview">
 <figure class="journal-wave" id="request-wave">
- <figcaption><strong>Yêu cầu theo thời gian</strong>
-  <div class="journal-legend" aria-label="Chú thích biểu đồ"><span>Thành công</span><span>Lỗi</span></div>
+ <figcaption><strong>Yêu cầu theo thời gian<button id="journal-chart-toggle" type="button" data-symbol="right" aria-controls="chart-summary chart-scale activity-chart chart-axis" aria-expanded="true" title="Thu gọn biểu đồ" aria-label="Thu gọn biểu đồ"></button></strong>
+
   <div id="modes" class="journal-period" role="group" aria-label="Khoảng thời gian">
+   <button data-mode="daily" aria-pressed="false">Hằng ngày</button>
+   <button data-mode="weekly" aria-pressed="false">Hằng tuần</button>
+   <button data-mode="cumulative" aria-pressed="false">Lũy kế</button>
+   <button type="button" id="period-switch" aria-label="Chọn giờ hoặc ngày cụ thể" aria-controls="date-pick">
+    <svg viewBox="0 0 24 24" class="symbol" aria-hidden="true"><path d="M7 2v5m10-5v5M3 10h18M6 5h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3Z"/></svg>
+   </button>
    <button data-mode="now" aria-pressed="true">Hiện tại</button><button data-mode="hour" aria-pressed="false">Theo giờ</button><button data-mode="day" aria-pressed="false">Theo ngày</button>
   </div>
  </figcaption>
+ <div id="chart-summary" class="chart-subhead">
+  <div class="chart-totals">
+  <div class="journal-legend" aria-label="Chú thích biểu đồ"><span>Thành công <strong id="success-count">…</strong></span><span>Lỗi <strong id="error-count">…</strong></span></div>
+  <div class="journal-clock"><time id="clock"></time><small>UTC+7</small></div>
+  </div>
+  <output id="chart-tip" class="journal-tooltip" aria-atomic="true" hidden>
+    <span class="journal-legend"><span>Thành công <strong id="tip-success"></strong></span><span>Lỗi <strong id="tip-error"></strong></span></span>
+    <span class="journal-clock"><span id="tip-time"></span><small>UTC+7</small></span>
+  </output>
+ </div>
  <div class="journal-chart-frame"><div class="journal-chart-toolbar">
   <div class="journal-window" id="date-pick" hidden><label id="day-field">Ngày <input id="chart-day" type="date"></label><div id="hour-field"><label>Từ <input id="chart-start" type="datetime-local" required></label><label>Đến <input id="chart-end" type="datetime-local" required></label></div></div>
  </div><div class="journal-chart-content"><div class="journal-plot">
-  <p class="journal-chart-empty" id="plot-empty" hidden>Chưa có dữ liệu yêu cầu trong khoảng này.</p>
-  <canvas tabindex="0" id="activity-chart" role="img" aria-describedby="chart-help chart-keyboard-help"></canvas><output id="chart-tip" class="journal-tooltip" hidden></output>
- </div><div class="journal-axis"><span id="from"></span><span id="middle"></span><span id="until"></span></div><div class="journal-clock"><time id="clock"></time><small>UTC+7</small></div></div></div>
- <p id="chart-keyboard-help" class="sr">Dùng phím trái phải để chọn thời điểm, Enter để xem nhật ký, Escape để bỏ chọn.</p><p id="chart-help" class="sr">Đang đọc nhật ký Codex trên máy…</p>
-</figure><section><div class="proxy-token-card"><table class="proxy-token-grid"><caption class="sr">Số token đã ghi nhận trong khoảng đã chọn và cho yêu cầu mới nhất.</caption><thead><tr><th>Token</th><th>Đầu vào</th><th>Đầu ra</th><th>Suy luận</th><th>Tổng</th></tr></thead><tbody><tr id="used-tokens"><th scope="row" title="Tổng token đã ghi nhận trong khoảng biểu đồ">Đã sử dụng</th><td title="Đang tải…">…</td><td title="Đang tải…">…</td><td title="Đang tải…">…</td><td title="Đang tải…">…</td></tr><tr id="actual-tokens"><th scope="row" title="Yêu cầu gần nhất trong khoảng biểu đồ">Thực tế</th><td title="Đang tải…">…</td><td title="Đang tải…">…</td><td title="Đang tải…">…</td><td title="Đang tải…">…</td></tr></tbody></table>
-<dl class="proxy-request-stats runtime-facts"><div><dt>Mô hình</dt><dd id="model">…</dd></div><div><dt>Mức suy luận</dt><dd id="effort">…</dd></div><div><dt>Tốc độ</dt><dd id="speed">—</dd></div></dl></div></section></div>
+  <div id="chart-scale" aria-hidden="true" hidden></div>
+  <p class="journal-chart-empty" id="plot-empty" role="status" hidden>Chưa có dữ liệu yêu cầu trong khoảng này.</p>
+  <button type="button" id="retry-range" data-action="neutral" aria-describedby="plot-empty" hidden>Thử lại</button>
+  <canvas tabindex="0" id="activity-chart" role="img" aria-describedby="chart-help chart-keyboard-help" aria-keyshortcuts="ArrowLeft ArrowRight Home End Enter Space Escape"></canvas>
+ </div><div id="chart-axis" class="journal-axis"><span id="from"></span><span id="middle"></span><span id="until"></span></div></div></div>
+ <p id="chart-keyboard-help" class="sr">Dùng phím trái hoặc phải để chọn khoảng. Home và End đến hai đầu biểu đồ. Nhấn Enter hoặc phím cách để xem Nhật ký. Nhấn Escape để bỏ chọn.</p><p id="chart-help" class="sr">Đang đọc nhật ký Codex trên máy…</p>
+</figure>
+<section class="breakdown"><header><div class="token-heading"><h2>Chi tiết token</h2>
+  <button id="token-info" class="icon" type="button" data-action="neutral" data-symbol="info" aria-haspopup="dialog" aria-controls="token-details" title="Xem số token đầy đủ" aria-label="Xem số token đầy đủ"></button>
+</div><a href="#journal" data-symbol="right">Xem nhật ký</a></header><div class="proxy-token-card"><table class="proxy-token-grid"><caption class="sr">Số token đã ghi nhận trong khoảng đã chọn và cho yêu cầu mới nhất.</caption><thead><tr><th scope="col">Token</th><th scope="col">Đầu vào</th><th scope="col">Đầu ra</th><th scope="col">Suy luận</th><th scope="col">Tổng</th></tr></thead><tbody><tr id="used-tokens"><th scope="row" title="Tổng token đã ghi nhận trong khoảng biểu đồ">Khoảng đã chọn</th><td title="Đang tải…">…</td><td title="Đang tải…">…</td><td title="Đang tải…">…</td><td title="Đang tải…">…</td></tr><tr id="actual-tokens"><th scope="row" title="Yêu cầu gần nhất trong khoảng biểu đồ">Gần nhất</th><td title="Đang tải…">…</td><td title="Đang tải…">…</td><td title="Đang tải…">…</td><td title="Đang tải…">…</td></tr></tbody></table>
+</div></section></div>
 <section data-panel="journal" class="history" aria-label="Nhật ký" hidden>
 <div id="journal-tools" class="journal-tools"><div id="journal-filter" class="journal-controls" role="group" aria-label="Lọc kết quả">
 <button data-result="all" aria-pressed="true">Tất cả <span class="journal-filter-count">0</span></button><button data-result="success" aria-pressed="false">Thành công <span class="journal-filter-count">0</span></button><button data-result="error" aria-pressed="false">Lỗi <span class="journal-filter-count">0</span></button></div>
-<div class="journal-table-tools"><input id="journal-search" type="search" placeholder="Tìm theo mã yêu cầu…" aria-label="Tìm trong nhật ký"><details class="journal-columns"><summary>Cột</summary><div id="visible-columns" class="journal-column-options"></div></details><details class="journal-export"><summary>Xuất tệp</summary><div class="journal-export-menu"><button id="export" type="button" data-action="neutral">Xuất JSON</button></div></details></div></div>
-<div id="usage" class="history-scroll" tabindex="0" aria-label="Nhật ký yêu cầu"><p>Đang tải nhật ký trên máy…</p></div><div class="journal-actions"><output id="log-count" role="status">Đang tải…</output><span id="point-selection" class="journal-point-selection" hidden></span><button id="clear-point" class="journal-clear-selection" type="button" data-action="neutral" hidden>Bỏ chọn</button><button id="clean-logs" data-action="neutral" title="Dọn các yêu cầu khớp bộ lọc và khoảng thời gian">Dọn nhật ký</button><button id="delete-logs" data-action="danger" hidden>Xóa đã chọn</button><div class="journal-pagination" id="journal-pages" hidden><button id="log-prev" data-action="neutral">Trước</button><span id="journal-page"></span><button id="log-next" data-action="neutral">Sau</button></div></div></section>
-<section data-panel="users" class="card admin-panel" hidden><div class="admin-title"><h2>Quản lý người dùng</h2></div><div class="admin-ledger"><form id="admin-search" class="admin-toolbar"><label for="admin-query">Tìm tài khoản</label><input id="admin-query" maxlength="100" type="search" placeholder="Mã tài khoản hoặc thiết bị"><button>Tìm</button></form><div id="admin-rows" class="history-scroll"><p>Đang tải danh sách tài khoản…</p></div><div class="admin-pages"><output id="admin-page"></output><div><button id="admin-prev">Trang trước</button><button id="admin-next">Trang sau</button></div></div></div></section>
-<dialog id="account-dialog" aria-labelledby="account-dialog-title"><form method="dialog" class="admin-dialog-head"><h2 id="account-dialog-title">Quản lý tài khoản</h2><button aria-label="Đóng">×</button></form><p id="admin-id"></p><dl id="admin-facts" class="account-facts"></dl><form id="add-tokens" class="admin-plan-edit"><label for="credit-amount">Token cộng thêm<input id="credit-amount" type="number" min="1" step="1" required></label><button>Cộng token</button></form><details><summary>Khóa tài khoản</summary><form id="ban-user"><label for="ban-reason">Lý do<input id="ban-reason" required minlength="6" maxlength="256"></label><button>Khóa tài khoản</button></form></details></dialog>
-<section data-panel="support" class="proxy-account" hidden><div class="account-heading"><h2>Hỗ trợ</h2></div><div class="support-actions"><button id="support-group" data-action="primary">Tham gia nhóm</button><button id="support-developer" data-action="neutral">Liên hệ nhà phát triển</button></div></section>
-<section data-panel="settings" class="proxy-account" hidden><div class="account-heading"><h2>Cài đặt</h2></div><div id="private-settings"><h2>Tài khoản</h2><dl id="device-facts" class="account-facts"></dl></div>
-<div id="purchase-area"><button id="buy-tokens" data-action="primary">Mua token</button><button id="wallet-login" hidden data-action="neutral">Liên kết tài khoản</button><button id="copy-device" hidden data-action="neutral">Chép mã thiết bị</button></div><output id="wallet-login-status" role="status"></output>
-<section class="release-notes" aria-labelledby="release-heading"><h3 id="release-heading">Phiên bản hiện tại <span id="current-version">…</span></h3><div id="release-message"></div></section><section class="uninstall-section" aria-labelledby="uninstall-heading"><h3 id="uninstall-heading">Gỡ ứng dụng</h3><button id="uninstall-app" type="button" data-action="danger">Gỡ ứng dụng…</button></section></section></div></main><dialog id="log-drawer" aria-labelledby="log-title"><header><h2 id="log-title">Chi tiết yêu cầu</h2><form method="dialog"><button aria-label="Đóng chi tiết" data-action="neutral">Đóng</button></form></header><div id="journal-details" class="drawer-scroll" tabindex="0"><dl id="log-facts" class="account-facts"></dl></div></dialog><div id="row-menu" role="menu" aria-label="Thao tác nhật ký" hidden><button type="button" role="menuitem" data-command="detail">Xem chi tiết</button><button type="button" role="menuitem" data-command="copy">Chép mã yêu cầu</button><button type="button" role="menuitem" data-command="select">Chọn / bỏ chọn</button><button type="button" role="menuitem" data-command="delete">Xóa khỏi nhật ký</button></div><div id="notices" class="notice-stack" role="region" aria-label="Thông báo"></div><dialog id="uninstall-confirm" role="alertdialog" aria-labelledby="uninstall-title" aria-describedby="uninstall-question">
+<div class="journal-table-tools">
+  <label class="journal-find" data-symbol="search">
+    <input id="journal-search" type="search" placeholder="Tìm mã yêu cầu" aria-label="Tìm trong nhật ký" aria-controls="usage" aria-describedby="journal-key-help" aria-keyshortcuts="Meta+F Control+F ArrowDown ArrowUp" title="Dùng ↓ hoặc ↑ để đến kết quả đầu hoặc cuối trang" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <kbd id="journal-key" aria-hidden="true"></kbd>
+  </label>
+  <details class="journal-columns"><summary>Cột</summary><div id="visible-columns" class="journal-column-options"></div></details><details class="journal-export">
+    <summary>Xuất tệp</summary>
+    <div class="journal-export-menu" role="group" aria-labelledby="export-title">
+      <h3 id="export-title">Xuất JSON</h3>
+      <button id="export-selected" type="button" data-action="neutral" disabled>
+        <span>Dòng đã chọn</span><span class="export-count">0</span>
+      </button>
+      <button id="export-page" type="button" data-action="neutral" disabled>
+        <span>Trang hiện tại</span><span class="export-count">0</span>
+      </button>
+      <p id="export-columns">Chỉ gồm các cột đang hiển thị.</p>
+      <button id="export" type="button" data-action="neutral" aria-describedby="export-scope">Tất cả trang</button>
+      <p id="export-scope">Theo khoảng thời gian và bộ lọc hiện tại.</p>
+    </div>
+  </details></div></div>
+<p id="journal-key-help" class="sr">Từ ô tìm kiếm, nhấn mũi tên xuống hoặc lên để đến kết quả đầu hoặc cuối trang. Trong danh sách, dùng mũi tên lên và xuống để chuyển dòng, Home và End để về đầu và cuối trang. Nhấn Enter để mở chi tiết. Nhấn mũi tên lên ở dòng đầu để trở về ô tìm kiếm.</p>
+<div id="usage" class="history-scroll" role="region" tabindex="0" aria-describedby="journal-key-help" aria-keyshortcuts="Meta+A Control+A Escape ArrowUp ArrowDown Home End" aria-label="Nhật ký yêu cầu"><p>Đang tải nhật ký trên máy…</p></div><div class="journal-actions"><output id="log-count" role="status">Đang tải…</output><button id="journal-new" type="button" data-symbol="right" title="Về đầu bảng để xem yêu cầu mới" aria-controls="usage" hidden>Yêu cầu mới</button><span id="point-selection" class="journal-point-selection" hidden></span><button id="clear-point" class="journal-clear-selection" type="button" data-action="neutral" hidden>Bỏ lọc thời gian</button>
+<button id="clean-logs" type="button" data-action="neutral" aria-haspopup="dialog" aria-controls="journal-cleanup" title="Dọn những yêu cầu khớp bộ lọc trên tất cả các trang">Dọn nhật ký</button>
+<div id="selected-actions" role="group" aria-label="Các dòng đã chọn" hidden>
+  <button id="clear-rows" type="button" data-action="neutral" aria-controls="usage" title="Bỏ chọn các dòng trên trang (Esc)">Bỏ chọn</button>
+  <button id="delete-logs" data-action="danger" hidden>Xóa đã chọn</button>
+</div>
+<span id="selection-status" class="sr" role="status" aria-atomic="true"></span>
+<div class="journal-pagination" id="journal-pages" hidden><button id="log-prev" data-action="neutral">Trước</button><span id="journal-page"></span><button id="log-next" data-action="neutral">Sau</button></div></div></section>
+<section data-panel="users" class="card admin-panel" hidden><div class="admin-title"><h2>Quản lý người dùng</h2></div><div class="admin-ledger">
+<form id="admin-search" class="admin-toolbar" role="search" aria-label="Tìm tài khoản">
+  <div class="admin-find" data-symbol="search">
+    <label class="sr" for="admin-query">Tìm tài khoản</label>
+    <input id="admin-query" maxlength="100" type="search" placeholder="Mã hoặc thiết bị" title="Tìm theo mã tài khoản hoặc mã thiết bị"
+      autocomplete="off" autocapitalize="off" spellcheck="false" aria-controls="admin-rows"
+      aria-keyshortcuts="Meta+F Control+F" aria-describedby="admin-key-help admin-filter-text">
+    <kbd id="admin-key" aria-hidden="true"></kbd>
+    <button type="button" id="admin-reset" aria-label="Xóa nội dung và bỏ lọc" title="Xóa nội dung và bỏ lọc"><span aria-hidden="true">×</span></button>
+  </div>
+  <button type="submit">Tìm</button>
+  <button type="button" id="admin-refresh" data-symbol="refresh" aria-label="Làm mới" title="Làm mới danh sách"><span>Làm mới</span></button>
+  <span id="admin-key-help" class="sr">Nhấn Enter để tìm. Dùng phím mũi tên lên hoặc xuống để duyệt kết quả. Nhấn Escape để bỏ nội dung đang sửa hoặc bỏ lọc.</span>
+</form>
+<div id="admin-notices"></div>
+<div id="admin-filter" hidden><span id="admin-filter-text"></span><button type="button" id="admin-clear">Bỏ lọc</button></div>
+<div id="admin-rows" class="history-scroll" aria-label="Danh sách tài khoản" role="region" tabindex="-1"><p>Đang tải danh sách tài khoản…</p></div><div class="admin-pages"><output id="admin-page"></output><div><button id="admin-prev">Trang trước</button><button id="admin-next">Trang sau</button></div></div></div></section>
+<dialog id="account-dialog" aria-labelledby="account-dialog-title"><form method="dialog" class="admin-dialog-head"><h2 id="account-dialog-title">Quản lý tài khoản</h2><button aria-label="Đóng">×</button></form><div class="account-identifier"><span>Mã tài khoản</span><p id="admin-id"></p></div><dl id="admin-facts" class="account-facts"></dl><form id="add-tokens" class="admin-plan-edit"><label for="credit-amount">Token cộng thêm<input id="credit-amount" type="number" min="1" step="1" required></label><button>Cộng token</button></form><details><summary>Khóa tài khoản</summary><form id="ban-user"><label for="ban-reason">Lý do<input id="ban-reason" required minlength="6" maxlength="256"></label><button>Khóa tài khoản</button></form></details></dialog>
+<section data-panel="support" class="proxy-account" hidden><div class="support-intro"><img src="assets/dot.svg" alt="" width="86" height="86"><h2>Huynh Hảo</h2><p>Bạn muốn kết nối với ai?</p></div><div class="support-actions"><button id="support-group" data-symbol="people">Tham gia nhóm</button><button id="support-developer" data-symbol="bubble">Liên hệ nhà phát triển</button></div></section>
+<section data-panel="settings" class="proxy-account settings-hub" hidden>
+  <div id="settings-subnav" class="prefs-segment" role="group" aria-label="Nhóm cài đặt">
+    <button type="button" data-settings-tab="diag" aria-pressed="true">Tự sửa lỗi</button>
+    <button type="button" data-settings-tab="errors" aria-pressed="false">Mã lỗi</button>
+    <button type="button" data-settings-tab="account" aria-pressed="false">Tài khoản</button>
+    <button type="button" data-settings-tab="appearance" aria-pressed="false">Giao diện</button>
+    <button type="button" data-settings-tab="system" aria-pressed="false">Hệ thống</button>
+    <button type="button" id="settings-tab-admin" data-settings-tab="admin" aria-pressed="false" hidden>Thuật toán</button>
+  </div>
+
+  <section id="diag-section" data-settings-group="diag" aria-labelledby="diag-heading">
+    <div class="health-card">
+      <div class="prefs-row">
+        <div>
+          <h2 id="diag-heading">Chẩn đoán và tự sửa lỗi</h2>
+          <p>Kiểm tra kết nối, cấu hình Codex và số dư token trên máy.</p>
+        </div>
+        <span id="diag-badge" class="prefs-status" data-state="idle" role="status">Sẵn sàng</span>
+      </div>
+      <div class="prefs-actions">
+        <button id="run-auto-diagnose" type="button" data-action="primary">Quét và tự sửa</button>
+        <button id="run-check-only" type="button">Chỉ kiểm tra</button>
+        <button id="send-diag-report" type="button">Gửi báo cáo cho Hỗ trợ</button>
+      </div>
+    </div>
+    <div id="diag-result-box" hidden>
+      <p id="diag-summary-text" role="status"></p>
+      <output id="diag-report-code" hidden></output>
+      <details id="diag-details">
+        <summary>Chi tiết kiểm tra</summary>
+        <ul id="diag-check-list"></ul>
+      </details>
+    </div>
+    <h3>Sửa nhanh</h3>
+    <div class="repair-list" aria-label="Sửa nhanh">
+      <button type="button" data-repair-action="restart_proxy" data-symbol="refresh">Khởi động lại kết nối</button>
+      <button type="button" data-repair-action="resync_config" data-symbol="sliders">Làm mới cấu hình Codex</button>
+      <button type="button" data-repair-action="sync_balance" data-symbol="plus">Đồng bộ số dư token</button>
+      <button type="button" data-repair-action="refresh_models" data-symbol="bubble">Hiện lại GPT-6.3 Astra</button>
+      <button type="button" data-repair-action="clean_project_overrides" data-symbol="settings">Gỡ xung đột dự án</button>
+      <button type="button" data-repair-action="tune_multi_agent" data-symbol="users">Tối ưu đa tác nhân</button>
+    </div>
+  </section>
+
+  <section id="error-catalog-section" data-settings-group="errors" aria-labelledby="error-catalog-heading" hidden>
+    <div class="prefs-row">
+      <h2 id="error-catalog-heading">Tra cứu mã lỗi</h2>
+      <output id="error-catalog-count" role="status"></output>
+    </div>
+    <label class="prefs-search" data-symbol="search">
+      <input id="error-catalog-search" type="search" placeholder="Tìm mã lỗi hoặc triệu chứng" aria-label="Tìm mã lỗi hoặc triệu chứng" autocomplete="off">
+    </label>
+    <div id="error-catalog-filters" role="group" aria-label="Lọc theo nhóm lỗi">
+      <button type="button" data-err-group="all" aria-pressed="true">Tất cả</button>
+      <button type="button" data-err-group="connection" aria-pressed="false">Kết nối</button>
+      <button type="button" data-err-group="config" aria-pressed="false">Cấu hình</button>
+      <button type="button" data-err-group="model" aria-pressed="false">Tài khoản và mô hình</button>
+      <button type="button" data-err-group="billing" aria-pressed="false">Thanh toán</button>
+      <button type="button" data-err-group="system" aria-pressed="false">Hệ thống</button>
+    </div>
+    <div id="error-catalog-list"></div>
+    <button id="catalog-retry" type="button" hidden>Tải lại danh mục</button>
+  </section>
+
+  <section id="account-supply-section" data-settings-group="account" aria-labelledby="settings-email" hidden>
+    <div class="account-heading">
+    <span data-symbol="user" class="avatar"></span>
+    <div class="account-name"><h2 id="settings-email">Tài khoản</h2><span id="codex-plan" hidden></span></div>
+    <div id="purchase-area">
+      <button id="buy-tokens" data-symbol="plus" data-action="primary">Mua token</button>
+      <button id="wallet-login" hidden data-action="neutral">Liên kết tài khoản</button>
+    </div>
+  </div>
+  <div id="private-settings">
+    <h2>Tài khoản</h2>
+    <dl id="device-facts" class="account-facts">
+      <div><dt>Loại tài khoản</dt><dd hidden><span id="role-badge" class="account-current-plan" data-role="trial">Dùng Thử</span></dd></div>
+      <div><dt>Token còn lại</dt><dd id="settings-remaining">…</dd></div>
+      <div><dt>Mã thiết bị</dt><dd class="device-value">
+        <span id="device-code">…</span>
+        <button type="button" id="copy-device" class="icon" data-symbol="copy" hidden title="Chép mã thiết bị" aria-label="Chép mã thiết bị"></button>
+      </dd></div>
+    </dl>
+  </div>
+<div id="wallet-link-panel" hidden>
+  <output id="wallet-login-status" role="status" aria-atomic="true"></output>
+  <button type="button" id="wallet-login-check" data-action="neutral" aria-describedby="wallet-login-status" hidden>Kiểm tra lại</button>
+</div>
+    <div class="prefs-row account-sync">
+      <button id="open-dashboard" type="button">Mở tài khoản trên web ↗</button>
+      <button type="button" id="sync-paid-tokens" data-repair-action="sync_balance">Kiểm tra token vừa mua</button>
+    </div>
+    <details id="service-link" class="prefs-box" hidden>
+      <summary>Liên kết bằng mã dịch vụ</summary>
+      <form id="service-link-form" autocomplete="off">
+        <label for="service-code">Mã dịch vụ</label>
+        <div class="service-entry">
+          <input type="password" id="service-code" autocomplete="off" autocapitalize="off" spellcheck="false"
+                 required minlength="8" maxlength="160" aria-describedby="service-help">
+          <button type="submit" id="service-activate" data-action="primary">Kích hoạt</button>
+        </div>
+        <p id="service-help">Kích hoạt sẽ bật kết nối trên máy này. Chỉ nhập mã dịch vụ Huynh Hảo.</p>
+        <output id="service-status" role="status"></output>
+      </form>
+    </details>
+    <h3 id="account-supply-heading">Cung cấp token</h3>
+    <div class="prefs-box">
+      <div id="token-supply-banner" class="prefs-row">
+        <div>
+          <strong id="token-supply-title">Đang kiểm tra kết nối…</strong>
+          <p id="token-supply-desc"></p>
+        </div>
+        <button type="button" id="stop-token-supply" data-action="danger" hidden>Ngừng cung cấp token</button>
+        <button type="button" id="resume-token-supply" data-action="primary" hidden>Bật lại cung cấp token</button>
+      </div>
+    </div>
+    <div id="multi-agent-section">
+      <h3 id="multi-agent-heading">Đa tác nhân</h3>
+      <div class="prefs-box">
+        <div class="prefs-row">
+          <div><strong>Multi-Agent</strong><p id="multi-agent-specs">Đang đọc cấu hình máy…</p></div>
+          <div class="prefs-segment" id="multi-agent-quick-toggle" role="group" aria-label="Đa tác nhân">
+            <button type="button" id="ma-toggle-on" aria-pressed="false">Bật</button>
+            <button type="button" id="ma-toggle-off" aria-pressed="false">Tắt</button>
+          </div>
+        </div>
+        <div class="prefs-row">
+          <div><label for="multi-agent-select">Số tác nhân tối đa</label><output id="multi-agent-status" role="status"></output></div>
+          <select id="multi-agent-select">
+            <option value="auto">Tự động</option>
+            <option value="4">4 tác nhân</option>
+            <option value="8">8 tác nhân</option>
+            <option value="12">12 tác nhân</option>
+            <option value="16">16 tác nhân</option>
+            <option value="24">24 tác nhân</option>
+            <option value="32">32 tác nhân</option>
+            <option value="48">48 tác nhân</option>
+            <option value="64">64 tác nhân</option>
+            <option value="off">Tắt</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="appearance-section" data-settings-group="appearance" aria-labelledby="appearance-heading" hidden>
+    <div class="prefs-row">
+      <h2 id="appearance-heading">Giao diện</h2>
+      <button type="button" id="reset-ui-prefs">Về mặc định</button>
+    </div>
+    <div id="ui-theme-group" role="group" aria-label="Chế độ màu">
+      <button type="button" data-ui-theme="system" aria-pressed="true">Theo hệ thống</button>
+      <button type="button" data-ui-theme="light" aria-pressed="false">Sáng</button>
+      <button type="button" data-ui-theme="dark" aria-pressed="false">Tối</button>
+    </div>
+    <div class="prefs-box">
+      <div class="prefs-row">
+        <span>Cỡ chữ và giao diện</span>
+        <div id="ui-scale-group" class="prefs-segment" role="group" aria-label="Tỉ lệ giao diện">
+          <button type="button" data-ui-scale="90" aria-pressed="false">90%</button>
+          <button type="button" data-ui-scale="100" aria-pressed="true">100%</button>
+          <button type="button" data-ui-scale="110" aria-pressed="false">110%</button>
+        </div>
+      </div>
+      <div class="prefs-row">
+        <span>Chuyển động nền</span>
+        <div id="ui-motion-group" class="prefs-segment" role="group" aria-label="Chuyển động nền">
+          <button type="button" data-ui-motion="on" aria-pressed="true">Bật</button>
+          <button type="button" data-ui-motion="off" aria-pressed="false">Tắt</button>
+        </div>
+      </div>
+      <div class="prefs-row">
+        <span>Khoảng cách hàng trong Nhật ký</span>
+        <div id="ui-density-group" class="prefs-segment" role="group" aria-label="Khoảng cách hàng">
+          <button type="button" data-ui-density="comfortable" aria-pressed="true">Thoáng</button>
+          <button type="button" data-ui-density="compact" aria-pressed="false">Gọn</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="release-section" data-settings-group="system" aria-labelledby="release-heading" hidden>
+    <h2 id="release-heading">Cập nhật ứng dụng</h2>
+    <div class="prefs-box">
+      <div class="prefs-row">
+        <div><strong>Phiên bản <span id="current-version">…</span></strong><output id="update-channel-status" role="status"></output></div>
+        <div class="prefs-segment" id="update-channel-group" role="group" aria-label="Kênh cập nhật">
+          <button type="button" id="channel-stable" data-channel="stable" aria-pressed="true">Bản thường</button>
+          <button type="button" id="channel-beta" data-channel="beta" aria-pressed="false">Beta</button>
+        </div>
+      </div>
+      <div class="prefs-actions">
+        <button type="button" id="apply-update-now" data-action="primary" hidden>Cập nhật ngay</button>
+        <button type="button" id="check-updates">Kiểm tra cập nhật</button>
+        <button type="button" id="clean-update-cache-btn" data-repair-action="clean_update_cache">Dọn đệm cập nhật</button>
+      </div>
+      <details class="prefs-release">
+        <summary>Điểm mới trong phiên bản này</summary>
+        <div id="release-message"></div>
+      </details>
+    </div>
+    <h3 id="uninstall-heading">Đặt lại và gỡ ứng dụng</h3>
+    <div id="reset-uninstall-section" class="prefs-box">
+      <div class="prefs-row">
+        <div><strong>Đặt lại cài đặt gốc</strong><p>Khôi phục tùy chọn ứng dụng và kết nối Codex. Số dư token được giữ nguyên.</p></div>
+        <button id="factory-reset-btn" type="button" data-action="danger" data-repair-action="factory_reset">Đặt lại…</button>
+      </div>
+      <div class="prefs-row">
+        <div><strong>Gỡ ứng dụng khỏi máy</strong><p>Giữ lại tài khoản và lịch sử hội thoại Codex.</p></div>
+        <button id="uninstall-app" type="button" data-action="danger">Gỡ ứng dụng…</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="admin-algo-section" data-settings-group="admin" aria-labelledby="admin-algo-heading" hidden>
+    <h2 id="admin-algo-heading">Thuật toán và định tuyến</h2>
+    <div class="prefs-box" id="proxy-mode-section">
+      <div class="prefs-row">
+        <div><strong>Định tuyến Proxy</strong><output id="proxy-target-status" role="status"></output></div>
+        <div id="proxy-target-group" class="prefs-segment" role="group" aria-label="Định tuyến Proxy">
+          <button type="button" id="proxy-target-local" data-proxy-target="local" aria-pressed="false">Local</button>
+          <button type="button" id="proxy-target-server" data-proxy-target="server" aria-pressed="false">Server</button>
+          <button type="button" id="proxy-target-off" data-proxy-target="off" aria-pressed="false">Tắt Proxy</button>
+        </div>
+      </div>
+    </div>
+    <h3>Thuật toán Proxy Local</h3>
+    <form id="algo-form">
+      <fieldset id="algo-controls" disabled class="prefs-box">
+        <legend class="sr">Tham số thuật toán</legend>
+        <label class="prefs-row"><span>Autopilot</span><input type="checkbox" role="switch" id="algo-autopilot"></label>
+        <label class="prefs-row"><span>Phản hồi nhanh</span><input type="checkbox" role="switch" id="algo-stream-profile"></label>
+        <label class="prefs-row"><span>Phiên độc lập</span><input type="checkbox" role="switch" id="algo-stateless-mode"></label>
+        <div class="algo-params">
+          <label>Vòng lặp tối đa (0 là vô hạn)<input type="number" required id="algo-max-loops" min="0" max="500"></label>
+          <label>Nhịp điều phối<input type="number" required id="algo-settle-level" min="5" max="500"></label>
+          <label>Bộ đệm luồng<input type="number" required id="algo-buffer-level" min="128" max="4096"></label>
+          <label>Luồng song song<input type="number" required id="algo-concurrency" min="1" max="64"></label>
+        </div>
+        <div class="prefs-actions">
+          <button type="submit" id="save-algo-btn" data-action="primary">Lưu và áp dụng</button>
+          <button type="button" id="reset-algo-btn">Khôi phục mặc định</button>
+        </div>
+      </fieldset>
+      <output id="algo-save-status" role="status"></output>
+      <button id="algo-retry" type="button" hidden>Thử lại</button>
+    </form>
+  </section>
+</section>
+  </div>
+  <div class="now-playing" data-panel="overview">
+    <div class="player glass">
+      <div class="artwork"><img width="33" height="33" src="assets/clover.svg" alt=""></div>
+      <dl class="proxy-request-stats runtime-facts">
+        <div><dt>Mô hình</dt><dd id="model">…</dd></div>
+        <div><dt>Mức suy luận</dt><dd id="effort">…</dd></div>
+        <div><dt>Tốc độ</dt><dd id="speed">—</dd></div>
+      </dl>
+      <a class="icon" href="#settings" data-symbol="sliders" title="Cài đặt" aria-label="Mở cài đặt"></a>
+    </div>
+  </div>
+</div></main><dialog id="token-details" aria-labelledby="token-details-title">
+  <header>
+    <h2 id="token-details-title">Số token đầy đủ</h2>
+    <form method="dialog"><button type="submit" data-action="neutral" autofocus>Đóng</button></form>
+  </header>
+  <div class="token-scroll" tabindex="0" role="region" aria-label="Số liệu token">
+    <section aria-labelledby="token-used-title">
+      <h3 id="token-used-title">Khoảng đã chọn</h3>
+      <p id="token-period"></p>
+      <dl id="token-used-values"></dl>
+    </section>
+    <section aria-labelledby="token-latest-title">
+      <h3 id="token-latest-title">Yêu cầu gần nhất</h3>
+      <p id="token-latest-time"></p>
+      <dl id="token-latest-values"></dl>
+    </section>
+  </div>
+</dialog>
+<dialog id="journal-cleanup" role="alertdialog" aria-labelledby="cleanup-title" aria-describedby="cleanup-description">
   <header class="app-dialog-heading">
-    <img src="../assets/app-icon.png" width="44" height="44" alt="">
+    <img src="assets/dot.svg" width="44" height="44" alt="">
+    <h2 id="cleanup-title">Dọn nhật ký?</h2>
+    <p id="cleanup-description">Ứng dụng sẽ ẩn các yêu cầu khớp bộ lọc trong khoảng đang xem trên mọi trang. Lịch sử trò chuyện Codex và số dư token được giữ nguyên.</p>
+  </header>
+  <form method="dialog" class="dialog-actions">
+    <button type="submit" value="cancel" data-action="neutral" autofocus>Hủy</button>
+    <button type="button" id="confirm-cleanup" data-action="danger">Tiếp tục</button>
+  </form>
+</dialog>
+<dialog id="log-drawer" aria-labelledby="log-title">
+  <header>
+    <h2 id="log-title">Chi tiết yêu cầu</h2>
+    <div id="request-pager" role="group" aria-label="Duyệt yêu cầu trong trang" hidden>
+      <button type="button" class="icon" data-symbol="right" id="request-before" aria-label="Yêu cầu trước" aria-keyshortcuts="Alt+ArrowUp" aria-disabled="true"></button>
+      <output id="request-position" aria-live="polite" aria-atomic="true"></output>
+      <button type="button" class="icon" data-symbol="right" id="request-after" aria-label="Yêu cầu tiếp theo" aria-keyshortcuts="Alt+ArrowDown" aria-disabled="true"></button>
+    </div>
+    <button type="button" class="icon" data-symbol="search" id="detail-find-toggle" autofocus aria-label="Tìm trong yêu cầu" aria-controls="detail-find" aria-expanded="false" aria-keyshortcuts="Meta+f Control+f" title="Tìm trong yêu cầu"></button>
+    <form method="dialog"><button aria-label="Đóng chi tiết" data-action="neutral">Đóng</button></form>
+  </header>
+  <div role="search" id="detail-find" hidden aria-label="Tìm trong nội dung đã tải">
+    <label>
+      <input id="detail-query" type="text" role="searchbox" placeholder="Tìm trong phần đã tải" aria-label="Tìm trong phần đã tải" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="256">
+      <span id="detail-hits" aria-hidden="true"></span>
+    </label>
+    <span class="sr" role="status" aria-atomic="true" id="detail-find-status"></span>
+    <button class="icon" data-symbol="right" id="detail-prev" type="button" aria-label="Kết quả trước" title="Kết quả trước (Shift + Enter)" disabled></button>
+    <button class="icon" data-symbol="right" id="detail-next" type="button" aria-label="Kết quả tiếp theo" title="Kết quả tiếp theo (Enter)" disabled></button>
+    <button type="button" id="detail-find-done">Xong</button>
+  </div>
+  <div id="journal-details" class="drawer-scroll" tabindex="0"><dl id="log-facts" class="account-facts"></dl></div>
+</dialog><div id="row-menu" role="menu" aria-label="Thao tác nhật ký" hidden><button type="button" role="menuitem" data-command="detail">Xem chi tiết</button><button type="button" role="menuitem" data-command="copy">Chép mã yêu cầu<kbd aria-hidden="true"></kbd></button><button type="button" role="menuitem" data-command="select">Chọn / bỏ chọn</button><button type="button" role="menuitem" data-command="delete">Xóa khỏi nhật ký</button></div><div id="notices" class="notice-stack" role="region" aria-label="Thông báo"></div>
+<dialog id="uninstall-confirm" role="alertdialog" aria-labelledby="uninstall-title" aria-describedby="uninstall-question">
+  <header class="app-dialog-heading">
+    <img src="assets/dot.svg" width="44" height="44" alt="">
     <div>
-      <h2 id="uninstall-title">Bạn chắc chắn muốn xoá phần mềm Quản lí token Codex?</h2>
-      <p id="uninstall-question">Bạn đồng tính chứ ?</p>
+      <h2 id="uninstall-title">Bạn đồng tính chứ ?</h2>
+      <p id="uninstall-question">Gỡ cài đặt Quản lí token Codex sẽ khôi phục cấu hình Codex trước khi kết nối. Tài khoản và lịch sử hội thoại Codex vẫn được giữ nguyên.</p>
     </div>
   </header>
   <form method="dialog" class="dialog-actions">
     <button value="cancel" data-action="neutral" autofocus>Huỷ</button>
     <button value="remove" data-action="danger">Tôi đồng tính</button>
   </form>
-</dialog><dialog id="required-update" role="alertdialog" aria-labelledby="required-update-title" aria-describedby="required-update-message required-update-question">
+</dialog>
+<dialog id="sensitive-confirm" role="alertdialog" aria-labelledby="sensitive-confirm-title" aria-describedby="sensitive-confirm-detail">
   <header class="app-dialog-heading">
-    <img src="../assets/app-icon.png" width="44" height="44" alt="">
+    <img src="assets/dot.svg" width="44" height="44" alt="">
+    <div>
+      <h2 id="sensitive-confirm-title">Bạn đồng tính chứ ?</h2>
+      <p id="sensitive-confirm-detail"></p>
+    </div>
+  </header>
+  <form method="dialog" class="dialog-actions">
+    <button value="cancel" data-action="neutral" autofocus>Huỷ</button>
+    <button value="confirm" id="sensitive-confirm-accept" data-action="danger">Tôi đồng tính</button>
+  </form>
+</dialog>
+<dialog id="required-update" role="alertdialog" aria-labelledby="required-update-title" aria-describedby="required-update-message required-update-question">
+  <header class="app-dialog-heading">
+    <img src="assets/dot.svg" width="44" height="44" alt="">
     <div>
       <h2 id="required-update-title">Cập nhật phần mềm</h2>
       <p id="required-update-message" role="status"></p>
-      <p id="required-update-question">Bạn đồng tính chứ ?</p>
+      <p id="required-update-question">Bạn có muốn tiếp tục không?</p>
     </div>
   </header>
   <div class="dialog-actions">
     <button id="update-cancel" type="button" data-action="neutral" autofocus>Huỷ</button>
-    <button id="update-agree" type="button" data-action="primary" disabled>Tôi đồng tính</button>
+    <button id="update-agree" type="button" data-action="primary" disabled>Cập nhật</button>
   </div>
 </dialog></body></html>

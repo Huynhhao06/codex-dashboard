@@ -58,7 +58,7 @@
   }
 
   function advanceScroll(now) {
-
+    // Critically damped response. Integrate elapsed time so 60 Hz and 120 Hz feel alike.
     const dt = Math.max(0, (now - frameTime) / 1000);
     frameTime = now;
     const rate = 38;

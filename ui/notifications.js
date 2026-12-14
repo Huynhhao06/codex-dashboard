@@ -1,8 +1,8 @@
 'use strict';
-function notify(text,tone='success'){
+function notify(text,tone='success',destination=null){
  if(!text)return;
  const modal=document.activeElement?.closest('dialog:modal') || [...document.querySelectorAll('dialog:modal')].at(-1);
- let region=modal?modal.querySelector('.notice-stack'):document.getElementById('notices');
+ let region=destination||(modal?modal.querySelector('.notice-stack'):document.getElementById('notices'));
  if(!region){
   region=node('div',null,'notice-stack');
   region.setAttribute('aria-label','Thông báo');
@@ -12,7 +12,7 @@ function notify(text,tone='success'){
   if(modal)modal.addEventListener('close',()=>region.remove(),{once:true});
  }
  for(const item of region.children){
-  if(!item.classList.contains('leaving') && item.dataset.notice===tone && item.querySelector('.notice-text').textContent===text)return;
+  if(!item.classList.contains('leaving') && item.dataset.notice===tone && item.querySelector('.notice-text').textContent===text)return item;
  }
  const item=node('div',null,'notice-toast');
  item.dataset.notice=tone;
@@ -41,4 +41,5 @@ function notify(text,tone='success'){
  item.addEventListener('focusin',()=>clearTimeout(timer));
  item.addEventListener('focusout',()=>queueMicrotask(schedule));
  schedule();
+ return item;
 }

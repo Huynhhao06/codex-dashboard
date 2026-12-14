@@ -1,0 +1,271 @@
+/* The settings pane inherits the window palette, including manual appearance changes. */
+.proxy-account.settings-hub {
+  width:min(100%,760px);
+  margin:0 auto;
+  padding:5px 0 30px;
+  --inset:color-mix(in srgb,var(--fill) 72%,var(--surface));
+  --prefs-border:color-mix(in srgb,var(--line) 72%,transparent);
+}
+.settings-hub h2 {font-size:1.23rem;font-weight:650;line-height:1.3;letter-spacing:-.026em}
+.settings-hub h3 {margin:25px 0 10px;line-height:1.35}
+.settings-hub strong,.settings-hub label,.prefs-row>span {font-weight:560}
+.settings-hub p,.settings-hub output,.prefs-status,.settings-hub small {
+  display:block;color:var(--secondary);font-size:.8125rem;line-height:1.5;font-weight:400;
+}
+.settings-hub button {font-size:.8125rem;min-height:33px}
+.settings-hub button[aria-busy=true] {cursor:progress}
+.settings-hub button[aria-busy=true]::after,#diag-badge[data-state=running]::before {
+  content:"";display:inline-block;width:10px;height:10px;
+  border-radius:50%;border:1.5px solid currentColor;border-right-color:transparent;
+  vertical-align:middle;animation:prefs-spin .8s linear infinite;
+}
+.settings-hub button[aria-busy=true]::after {margin-inline-start:5px}
+#diag-badge[data-state=running]::before {margin-inline-end:6px}
+@keyframes prefs-spin {to{transform:rotate(1turn)}}
+
+.prefs-segment {
+  display:flex;align-items:stretch;max-width:100%;
+  gap:2px;padding:3px;border-radius:13px;
+  background:color-mix(in srgb,var(--ink) 6%,transparent);
+}
+.prefs-segment button {
+  flex:1 0 auto;min-height:27px;min-width:53px;
+  font-weight:520;line-height:1.3;padding:5px 12px;
+  background:transparent;border-radius:10px;
+}
+.prefs-segment button[aria-pressed=true] {
+  color:var(--ink);background:var(--segment-active);font-weight:610;
+  box-shadow:0 1px 3px #12122418,inset 0 0 0 .5px var(--glass-edge);
+}
+.prefs-segment button[aria-pressed=false]:enabled:hover {background:var(--hover)}
+#settings-subnav {
+  background:var(--fill);border-radius:15px;padding:4px;margin:0 auto 26px;
+  gap:2px;
+}
+#settings-subnav button {flex:1 1 0;padding:8px 4px;min-height:34px;border-radius:12px;font-size:.825rem}
+#settings-subnav button[aria-pressed=false] {color:var(--secondary)}
+#settings-subnav button[aria-pressed=true] {color:var(--segment-accent)}
+.prefs-box,.repair-list,.health-card,#diag-result-box {
+  background:var(--inset);border-radius:17px;
+  border:1px solid var(--prefs-border);
+}
+.prefs-box {margin:12px 0 0;padding:0 17px;min-inline-size:0}
+.prefs-row,.prefs-actions {display:flex;align-items:center;gap:12px}
+.prefs-row {justify-content:space-between}
+.prefs-row>* {min-width:0}
+.prefs-row>:first-child {flex:1 1 auto}
+.prefs-row>:is(button,.prefs-segment,.field-trigger,select) {flex:none}
+.prefs-row p,.prefs-row output {margin-top:3px}
+.prefs-box>.prefs-row {padding-block:11px;min-height:54px}
+.prefs-box>*+* {border-top:1px solid var(--prefs-border)}
+.prefs-actions {gap:8px;flex-wrap:wrap}
+.prefs-box>.prefs-actions {padding-block:13px}
+:is(.prefs-actions,.prefs-box,.health-card) button:not([data-action=primary],[data-action=danger],.prefs-segment button) {
+  background:var(--panel);box-shadow:0 1px 3px #14162612,inset 0 0 0 .5px var(--line);
+}
+.settings-hub button[data-action=danger] {color:var(--danger);background:var(--tint)}
+.prefs-box .field-trigger {min-height:30px}
+.settings-hub select {border:0;border-radius:10px;padding:6px 10px;background:var(--panel)}
+.health-card {
+  padding:23px 22px;
+  background:radial-gradient(ellipse 75% 150% at 100% -20%,var(--tint),transparent 85%),var(--inset);
+}
+.health-card h2 {font-size:1.34rem;margin-bottom:6px}
+.health-card .prefs-actions {margin-top:20px}
+.health-card button {min-height:35px}
+.prefs-status {
+  display:flex;align-items:center;flex:none;font-weight:540;
+  padding:4px 10px;border-radius:20px;background:var(--glass);
+}
+.prefs-status:is([data-state=ok],[data-state=idle])::before {
+  content:"";border-radius:50%;height:7px;width:7px;margin-right:7px;
+  background:var(--green);
+}
+.prefs-status[data-state=warn],#diag-check-list :is([data-status=warning],[data-status=action_needed]) .check-line span {color:var(--danger)}
+.repair-list {display:grid;grid-template-columns:1fr 1fr;padding-inline:15px;column-gap:28px}
+.repair-list button {
+  background:transparent;display:flex;align-items:center;gap:11px;
+  min-height:55px;padding:9px 3px;border-radius:0;
+  position:relative;text-align:left;font-size:.86rem;font-weight:510;
+}
+.repair-list button:nth-child(n+3) {border-top:1px solid var(--prefs-border)}
+.repair-list button:hover {color:var(--accent)}
+.repair-list button:enabled:hover::before {
+  content:"";position:absolute;inset:4px -7px;border-radius:10px;background:var(--hover);
+}
+.repair-list .symbol {color:var(--accent);width:19px;height:19px}
+#diag-result-box {padding:13px 17px;margin-top:12px}
+#diag-summary-text {font-size:.86rem;color:var(--ink)}
+#diag-report-code {margin-top:5px}
+#diag-report-code code {font-weight:640;user-select:all;color:var(--ink)}
+.settings-hub summary {display:flex;align-items:center;gap:12px;font-weight:530;list-style:none;padding:13px 0}
+.settings-hub summary::-webkit-details-marker {display:none}
+.settings-hub summary::after {
+  content:"";flex:none;width:6px;height:6px;margin-left:auto;margin-right:4px;
+  border:solid var(--secondary);border-width:1.5px 1.5px 0 0;
+  transform:rotate(45deg);
+}
+.settings-hub details[open]>summary::after {transform:rotate(135deg)}
+#diag-details {border-top:1px solid var(--prefs-border);margin-top:12px}
+#diag-details:not([open]) summary {padding-bottom:0}
+#diag-check-list {margin:0;padding:0;list-style:none}
+#diag-check-list li {padding:10px 0;border-top:1px solid var(--prefs-border)}
+#diag-check-list .check-line {display:flex;justify-content:space-between;align-items:center;gap:10px}
+#diag-check-list .check-line span {font-size:.76rem;color:var(--secondary);flex:none}
+#diag-check-list :is([data-status=ok],[data-status=auto_fixed]) .check-line span {color:var(--success)}
+#diag-check-list p {margin:4px 0 0}
+.check-code,#error-catalog-list code,#diag-report-code code {
+  font-family:ui-monospace,"SF Mono",Consolas,monospace;
+  font-weight:550;font-size:.77rem;
+}
+.settings-hub .check-code {color:var(--accent);background:transparent;padding:5px 0;min-height:24px}
+.settings-hub .check-code:hover {text-decoration:underline}
+.prefs-search {
+  display:flex;align-items:center;gap:8px;padding-inline:12px;
+  margin:16px 0 10px;height:37px;border-radius:12px;
+  background:var(--fill);color:var(--secondary);
+}
+.prefs-search:focus-within {box-shadow:0 0 0 2px var(--accent)}
+.prefs-search input {flex:1;background:transparent;padding:0;height:100%;outline:none;color:var(--ink);font-weight:400}
+.prefs-search .symbol {width:17px;height:17px}
+#error-catalog-filters {display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
+#error-catalog-filters button {font-size:.77rem;min-height:29px;padding:5px 11px;background:var(--fill)}
+#error-catalog-filters button[aria-pressed=true] {color:var(--accent);background:var(--tint);font-weight:600}
+#error-catalog-list details {border-top:1px solid var(--line)}
+#error-catalog-list summary {font-size:.855rem;min-height:49px}
+#error-catalog-list code {flex:0 0 10.75rem;color:var(--secondary)}
+#error-catalog-list summary:hover,#error-catalog-list details[open] summary {color:var(--accent)}
+#error-catalog-list dl {display:grid;grid-template-columns:auto 1fr;gap:9px 17px;padding:2px 14px 17px 0;font-size:.821rem;line-height:1.55}
+#error-catalog-list dt {color:var(--secondary)}
+#error-catalog-list details button {margin-bottom:17px}
+#error-catalog-list>p {text-align:center;padding:32px 0}
+#catalog-retry,#algo-retry {margin-top:10px}
+.settings-hub .account-heading {padding-block:0 19px}
+.settings-hub #device-facts {background:var(--inset);border:1px solid var(--prefs-border)}
+.settings-hub #device-facts>div {padding-block:7px;min-height:43px}
+.settings-hub .account-sync {justify-content:space-between;flex-wrap:wrap;margin:8px 0 0}
+.settings-hub #open-dashboard {background:transparent;color:var(--accent);padding:0;min-height:26px}
+.settings-hub #open-dashboard:hover {text-decoration:underline}
+#sync-paid-tokens {background:transparent;color:var(--accent);padding:0;min-height:26px}
+#sync-paid-tokens:hover {text-decoration:underline}
+#account-supply-section h3 {margin:17px 0 0}
+#account-supply-section .prefs-box {margin-top:8px}
+#ui-theme-group {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:16px;margin:17px auto 24px;
+}
+#ui-theme-group button {
+  --preview:linear-gradient(110deg,#f5c9d7,#ccd5fa);
+  --pane:linear-gradient(90deg,#ffffffbd 28%,#fff 28%);
+  position:relative;border-radius:13px;background:transparent;padding:0;color:var(--secondary);
+}
+#ui-theme-group button[data-ui-theme=dark] {
+  --preview:linear-gradient(110deg,#69384e,#27305e);
+  --pane:linear-gradient(90deg,#281c25a8 28%,#25252b 28%);
+}
+#ui-theme-group button[data-ui-theme=system] {
+  --preview:linear-gradient(90deg,#f3c6d4,#ccd5fa 50%,#69384e 50%,#27305e);
+  --pane:linear-gradient(90deg,#ffffffbd 28%,white 28% 50%,#25252b 50%);
+}
+#ui-theme-group button::before {
+  content:"";display:block;aspect-ratio:2.15;margin:3px 3px 12px;
+  background:var(--preview);border-radius:12px;
+  box-shadow:inset 0 0 0 1px var(--prefs-border);
+}
+#ui-theme-group button::after {
+  content:"";position:absolute;top:12%;left:17%;width:66%;aspect-ratio:2.12;
+  border-radius:7px;box-shadow:0 3px 10px #20204032;
+  background:
+    radial-gradient(circle,#ff655b 0 1.8px,transparent 2px) 5px 5px/6px 6px no-repeat,
+    radial-gradient(circle,#ffb630 0 1.8px,transparent 2px) 11px 5px/6px 6px no-repeat,
+    radial-gradient(circle,#35c847 0 1.8px,transparent 2px) 17px 5px/6px 6px no-repeat,
+    linear-gradient(#9998 0 0) 55% 33%/36% 6% no-repeat,
+    linear-gradient(#9995 0 0) 72% 54%/52% 6% no-repeat,
+    linear-gradient(#9995 0 0) 60% 75%/42% 6% no-repeat,
+    var(--pane);
+}
+#ui-theme-group button[aria-pressed=true] {color:var(--accent);font-weight:630}
+#ui-theme-group button[aria-pressed=true]::before {outline:2px solid currentColor;outline-offset:2px}
+.prefs-release:has(#release-message:empty) {display:none}
+#release-message {font-size:.815rem;padding-bottom:16px;margin:0}
+.settings-hub input[role=switch] {
+  appearance:none;cursor:pointer;width:37px;height:22px;
+  background:color-mix(in srgb,var(--ink) 23%,transparent);
+  border-radius:20px;padding:2px;margin:0;
+}
+.settings-hub input[role=switch]::after {
+  content:"";width:18px;height:18px;border-radius:100%;display:block;
+  background:white;box-shadow:0 1px 4px #1114;
+}
+.settings-hub input[role=switch]:checked {background:var(--green)}
+.settings-hub input[role=switch]:checked::after {transform:translateX(15px)}
+#algo-controls:disabled {opacity:.55}
+#algo-controls>.prefs-row {min-height:44px}
+#algo-controls>legend+.prefs-row {border-top:0}
+.algo-params {
+  display:grid;grid-template-columns:1fr 1fr;gap:13px 26px;
+  padding-block:14px;
+}
+.algo-params label {display:flex;align-items:center;justify-content:space-between;gap:7px;font-size:.815rem}
+.algo-params input {background:var(--panel);width:79px;padding:5px 7px;border:1px solid var(--line);font-variant-numeric:tabular-nums}
+#algo-save-status {margin:10px 1px 0}
+@media(prefers-reduced-motion:no-preference) {
+  :root:not([data-motion=off]) .settings-hub input[role=switch]::after {transition:transform .17s var(--ease)}
+  :root:not([data-motion=off]) .settings-hub summary::after {transition:transform .17s var(--ease)}
+}
+@container(max-width:615px) {
+  #settings-subnav {margin-bottom:19px}
+  #settings-subnav button {font-size:.78rem}
+  .health-card {padding:17px}
+  .health-card button {padding-inline:11px}
+  .prefs-box {padding-inline:13px}
+  .prefs-row {gap:9px}
+  .repair-list {column-gap:18px;padding-inline:12px}
+  .repair-list button {font-size:.815rem;gap:8px}
+  #error-catalog-list code {flex-basis:9rem;font-size:.72rem}
+  .algo-params {column-gap:16px}
+}
+@container(max-width:530px) {
+  #settings-subnav {flex-wrap:wrap}
+  #settings-subnav:has(#settings-tab-admin:not([hidden])) button {flex-basis:30%}
+  .prefs-row {flex-wrap:wrap}
+  .prefs-row>div:first-child {flex-basis:12rem}
+  .prefs-row :is(p,output) {font-size:.775rem}
+  .prefs-actions {gap:7px}
+  #ui-theme-group {gap:10px}
+  .algo-params {grid-template-columns:1fr;gap:9px}
+  #error-catalog-list summary {display:grid;grid-template-columns:1fr auto;gap:4px}
+  #error-catalog-list code {grid-column:1}
+  #error-catalog-list summary::after {grid-column:2;grid-row:1/3}
+  #error-catalog-list dl {grid-template-columns:1fr;padding-right:0;gap:3px}
+  #error-catalog-list dd+dt {margin-top:6px}
+}
+@container(max-width:430px) {
+  #settings-subnav button {flex-basis:30%}
+  .repair-list {grid-template-columns:1fr}
+  .repair-list button {min-height:46px}
+  .repair-list button+button {border-top:1px solid var(--prefs-border)}
+  #ui-theme-group button {font-size:.77rem}
+  .health-card .prefs-actions button:last-child {flex-basis:100%}
+  .health-card .prefs-actions button {flex:1 0 auto}
+}
+@media(forced-colors:active) {
+  .settings-hub button[aria-pressed=true] {outline:2px solid Highlight}
+  .settings-hub input[role=switch] {appearance:auto}
+}
+
+/* Keep alerts clear of the settings switcher and preserve access to controls underneath. */
+body:has(.settings-hub:not([hidden])) #notices {top:auto;bottom:17px}
+body:has(.settings-hub:not([hidden])) #notices .notice-toast {pointer-events:none}
+body:has(.settings-hub:not([hidden])) #notices .notice-close {pointer-events:auto}
+
+#service-link summary {padding:12px 0;font-weight:560}
+#service-link-form {padding:12px 0;display:grid;gap:7px}
+.service-entry {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.service-entry input {flex:1 1 160px;min-height:34px;background:var(--panel);border:1px solid var(--line)}
+#service-status:empty {display:none}
+#service-status {color:var(--ink)}
+
+#settings-email {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#account-supply-section #wallet-login:not([aria-busy=true]) {background:var(--fill);color:var(--accent)}
+#account-supply-section #wallet-login:not([aria-busy=true]):hover {background:var(--tint)}

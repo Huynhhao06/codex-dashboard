@@ -2,7 +2,7 @@
 const {generateKeyPairSync,randomBytes,createPrivateKey,createPublicKey,createHash,sign}=require('node:crypto');
 const {readFile,writeFile,mkdir,lstat,rename,unlink}=require('node:fs/promises');
 const {join}=require('node:path');
-
+// A local proof-of-possession key, encrypted by Keychain/DPAPI. Not hardware attestation.
 function deviceSigner({stateDir,storage}){
  const file=join(stateDir,'wallet-v2.enc');let cached,pending;
  function validate(value){

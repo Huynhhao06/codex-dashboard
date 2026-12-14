@@ -92,9 +92,9 @@ test('T6b: mergeUsageReport deduplicates 1-to-1 proxied turns while surfacing un
  const merged=mergeUsageReport({
   local:{
    rows:[
-
+    // Unproxied passthrough turn 3 minutes after last portal turn (must NOT be hidden!)
     {id:'resp_unproxied_leak_1',at:new Date(t0+180000).toISOString(),result:'success',model:'gpt-6.2-astra',usage:{input_tokens:207500,output_tokens:400,total_tokens:207900}},
-
+    // Proxied turn matching portal req_portal_1 within 2s & same input_tokens (must NOT be duplicated!)
     {id:'resp_proxied_ok_1',at:new Date(t0+1800).toISOString(),result:'success',model:'gpt-6.2-astra',usage:{input_tokens:163527,output_tokens:154,total_tokens:163681}},
    ],
    totals:{input_tokens:371027,output_tokens:554,total_tokens:371581},

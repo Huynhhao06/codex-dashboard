@@ -1,6 +1,6 @@
 'use strict';
 const {join}=require('node:path');
-
+// This internal name also identifies the existing OS encryption store. Do not rename it.
 const STORAGE_NAME='Codex Dashboard';
 const BUNDLE_ID='site.huynhhao.codex.dashboard';
 function preserveAppIdentity(app){

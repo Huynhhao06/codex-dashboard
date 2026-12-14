@@ -9,8 +9,8 @@ import {buildWindowsStubLauncher} from './scripts/build-win-launcher.mjs';
 import {signWindowsExecutable} from './scripts/authenticode-sign.mjs';
 
 const root=dirname(fileURLToPath(import.meta.url));
-const files=['release-notes.json','update-events.cjs','trash-monitor.cjs','uninstall.cjs','uninstall-helpers/remove-mac.sh','uninstall-helpers/remove-windows.ps1','uninstall-helpers/stop-windows.ps1','app-identity.cjs','assets/app-icon.png','assets/app-icon.ico','main.cjs','local-logs.cjs','request-detail.cjs','request-detail-ipc.cjs','log-worker.cjs','journal-report.cjs','preload.cjs','wallet.cjs','device-signer.cjs','proxy-connector.cjs','updates.cjs','update-installer.cjs','zip-extract.cjs','update-helpers/apply-mac.sh','update-helpers/apply-windows.ps1','codex-profile.cjs','release-config.json','ui/index.html','ui/desktop.css','ui/desktop.js','ui/notifications.js','ui/admin.js','ui/request-details.js','ui/pickers.js','ui/rail.js',
- ...['DM-Sans.ttf','DM-Sans-OFL.txt','Manrope-Vietnamese.ttf','Manrope-OFL.txt','classic-portal.css','classic-theme.css','dashboard-style.css','style.css'].map(x=>'ui/assets/'+x)];
+const files=['release-notes.json','update-events.cjs','trash-monitor.cjs','uninstall.cjs','uninstall-helpers/remove-mac.sh','uninstall-helpers/remove-windows.ps1','uninstall-helpers/stop-windows.ps1','app-identity.cjs','assets/app-icon.png','assets/app-icon.ico','main.cjs','local-logs.cjs','request-detail.cjs','request-detail-ipc.cjs','log-worker.cjs','journal-report.cjs','preload.cjs','wallet.cjs','device-signer.cjs','proxy-connector.cjs','diagnostics-repair.cjs','updates.cjs','update-installer.cjs','zip-extract.cjs','update-helpers/apply-mac.sh','codex-profile.cjs','release-config.json','ui/index.html','ui/desktop.css','ui/desktop.js','ui/settings-center.js','ui/notifications.js','ui/admin.js','ui/request-details.js','ui/pickers.js','ui/rail.js','ui/lists.css','ui/settings.css','ui/request-find.js','ui/trends.js','ui/workspace.js',
+ ...['dot.svg','clover.svg','agent-butterfly.svg','agent-circles.svg','agent-fold.svg','agent-lozenge.svg','agent-triad.svg','DM-Sans.ttf','DM-Sans-OFL.txt','Manrope-Vietnamese.ttf','Manrope-OFL.txt','classic-portal.css','classic-theme.css','dashboard-style.css','style.css'].map(x=>'ui/assets/'+x)];
 const configs={mac:{platform:'darwin',arch:'arm64'},windows:{platform:'win32',arch:'x64'}};
 const selected=process.argv[2]||({darwin:'mac',win32:'windows'}[process.platform]);
 if(!configs[selected])throw Error('Chọn mac hoặc windows.');
@@ -45,6 +45,18 @@ async function normalizeTreeNfc(dirPath){
  }
 }
 
+// Only package an audited allowlist. Refuse a partial release if a UI asset was added.
+for(const entry of await readdir(join(root,'ui'),{recursive:true,withFileTypes:true})){
+ if(entry.isDirectory()||entry.name.startsWith('.'))continue;
+ const name=join(entry.parentPath,entry.name).slice(root.length+1).replaceAll('\\','/');
+ if(!entry.isFile()||!files.includes(name))throw Error('Thiếu tệp giao diện trong danh sách đóng gói '+name);
+}
+const dist=join(root,'dist');
+async function publishArtifact(name,create){
+ const dest=join(dist,name),tmp=join(dist,'.build-'+process.pid+'-'+name);
+ try{await create(tmp);await rename(tmp,dest);console.log(dest);}
+ finally{await rm(tmp,{force:true});}
+}
 const dir=await mkdtemp(join(tmpdir(),'codex-public-app-'));
 const packagerTemp=await mkdtemp(join(tmpdir(),'codex-packager-'));
 try{
@@ -71,8 +83,11 @@ try{
      execFileSync('/usr/libexec/PlistBuddy',['-c','Set :CFBundleDisplayName '+productName,join(bundle,'Contents','Info.plist')]);
      execFileSync('/usr/bin/codesign',['--force','--deep','--sign','-',bundle],{stdio:'inherit'});
      execFileSync('/usr/bin/codesign',['--verify','--deep','--strict',bundle],{stdio:'inherit'});
+     await publishArtifact('Codex-Dashboard-mac-arm64.zip',tmp=>{
+       execFileSync('/usr/bin/ditto',['-c','-k','--norsrc','--keepParent',bundle,tmp],{stdio:'inherit'});
+     });
    }else if(selected==='windows'){
-
+     // Transform flat Electron folder into Side-by-Side layout (`app-<version>/` + Native Win32 Stub Launcher)
      const tempPayload=location+'.payload-'+process.pid;
      await rm(tempPayload,{recursive:true,force:true});
      await rename(location,tempPayload);
@@ -93,6 +108,18 @@ try{
      await writeFile(join(nfcLocation,'current.json'),JSON.stringify({version},null,2)+'\n');
      await mkdir(join(nfcLocation,'resources'),{recursive:true});
      await writeFile(join(nfcLocation,'resources','app.asar'),buildCompatShimAsar(version,name));
+     await publishArtifact('Codex-Dashboard-windows-x64.zip',tmp=>{
+       const archiver=process.env.SEVEN_ZIP||({darwin:'7zz',win32:'7z'}[process.platform]||'7zz');
+       execFileSync(archiver,['a','-tzip','-mx=5','-mcu=on',tmp,nfcLocation.slice(dirname(nfcLocation).length+1)],{cwd:dirname(nfcLocation),windowsHide:true});
+       execFileSync(archiver,['t',tmp],{windowsHide:true});
+     });
+     await publishArtifact('Codex-Dashboard-windows-x64.exe',tmp=>{
+       const flag=process.platform==='win32'?'/':'-';
+       const options=['V2','DAPP_VERSION='+version,'DPAYLOAD_DIR='+nfcLocation,'DOUT_FILE='+tmp,'DICON_FILE='+packagerIcon];
+       execFileSync(process.env.MAKENSIS||'makensis',[...options.map(s=>flag+s),join(root,'scripts','windows-installer.nsi')],{windowsHide:true,stdio:'inherit'});
+       const result=signWindowsExecutable(tmp);
+       console.log('Authenticode',result.signed?result.mode:result.reason);
+     });
    }
  }
  console.log(locations.join('\n'));

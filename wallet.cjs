@@ -2,6 +2,7 @@
 const {deviceSigner}=require('./device-signer.cjs');
 const {setTimeout:delay}=require('node:timers/promises');
 
+// The browser uses the service's own identity provider. The device code is a payment address.
 function walletClient({origin,stateDir,storage,identity,openBrowser,fetcher=fetch}){
   let session,loginTask,prompt=null,inspection;
   const signer=deviceSigner({stateDir,storage});

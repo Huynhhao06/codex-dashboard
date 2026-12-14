@@ -1,5 +1,6 @@
 const {contextBridge,ipcRenderer}=require('electron');
 contextBridge.exposeInMainWorld('desktop',Object.freeze({
+  hostConfirmsSensitive:true,
   cleanJournal:scope=>ipcRenderer.invoke('cleanJournal',scope),
   copyRequest:id=>ipcRenderer.invoke('copyRequest',id),
   journalResponse:input=>ipcRenderer.invoke('journalResponse',input),
@@ -11,6 +12,7 @@ contextBridge.exposeInMainWorld('desktop',Object.freeze({
   inspect:()=>ipcRenderer.invoke('inspect'), checkout:()=>ipcRenderer.invoke('checkout'),
   connectProxy:()=>ipcRenderer.invoke('connectProxy'),
   disconnectProxy:()=>ipcRenderer.invoke('disconnectProxy'),
+  setProxyTarget:target=>ipcRenderer.invoke('setProxyTarget',target),
   activateProxyKey:key=>ipcRenderer.invoke('activateProxyKey',key),
   openWebDashboard:()=>ipcRenderer.invoke('openWebDashboard'),
   admin:(action,payload)=>ipcRenderer.invoke('admin',action,payload),
@@ -20,5 +22,16 @@ contextBridge.exposeInMainWorld('desktop',Object.freeze({
   onUpdateState:callback=>{ipcRenderer.on('update-state',(_event,state)=>callback(state));},
   onUninstallError:callback=>ipcRenderer.on('uninstall-error',(_event,message)=>callback(message)),
   uninstall:()=>ipcRenderer.invoke('uninstall'),
+  setUpdateChannel:channel=>ipcRenderer.invoke('setUpdateChannel',channel),
+  setMultiAgent:config=>ipcRenderer.invoke('setMultiAgent',config),
+  getUiPreferences:()=>ipcRenderer.invoke('getUiPreferences'),
+  setUiPreferences:patch=>ipcRenderer.invoke('setUiPreferences',patch),
+  onUiPreferences:callback=>{ipcRenderer.on('ui-prefs',(_event,prefs)=>callback(prefs));},
+  getErrorCatalog:()=>ipcRenderer.invoke('getErrorCatalog'),
+  diagnoseAndFix:opts=>ipcRenderer.invoke('diagnoseAndFix',opts),
+  repairAction:action=>ipcRenderer.invoke('repairAction',action),
+  getAlgorithmConfig:()=>ipcRenderer.invoke('getAlgorithmConfig'),
+  setAlgorithmConfig:patch=>ipcRenderer.invoke('setAlgorithmConfig',patch),
+  resetAlgorithmConfig:()=>ipcRenderer.invoke('resetAlgorithmConfig'),
   installUpdate:()=>ipcRenderer.invoke('installUpdate'), updates:()=>ipcRenderer.invoke('updates'), exportLog:()=>ipcRenderer.invoke('exportLog')
 }));

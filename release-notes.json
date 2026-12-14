@@ -1,7 +1,9 @@
 {
-  "version": "0.3.8",
+  "version": "0.4.2",
+  "channel": "stable",
   "message": [
-    "Khắc phục triệt để lỗi bảng mã tên tệp Unicode NFD (macOS APFS) sang NFC (Windows NTFS) cho app-0.3.8/Quản lí token Codex.exe khiến bản 0.3.7 báo 'Không khởi tạo được thư mục ứng dụng' trên Windows.",
-    "Chuẩn hóa bộ cài Windows NSIS Unicode có trang Hoàn tất, chống tự đóng tiến trình và đồng bộ 1:1 giữa máy chủ OTA và GitHub Releases."
+    "Giao diện mới tinh gọn, tối ưu hiển thị biểu đồ lưu lượng, nhật ký phiên và hỗ trợ đầy đủ chế độ Sáng / Tối / Theo hệ thống cùng tỷ lệ cỡ chữ 90–110%.",
+    "Trung tâm Tự chẩn đoán & Tự sửa lỗi 1 chạm: Tự quét và sửa ngay lỗi mất kết nối 8787, kẹt 502 sau khi gập máy/đổi Wi-Fi, lệch config.toml, ẩn GPT-6.3 Astra và chưa đồng bộ token mới mua.",
+    "Bảng 18 mã lỗi kèm nút Tự sửa tại chỗ, đồng bộ khôi phục an toàn cấu hình Codex & Orca khi ngắt kết nối hoặc gỡ cài đặt trên cả Windows và macOS."
   ]
 }

@@ -17,6 +17,7 @@ function fixture(overrides={}){
 }
 async function temp(t){const dir=await fs.mkdtemp(path.join(os.tmpdir(),'update-test-'));t.after(()=>fs.rm(dir,{recursive:true,force:true}));return dir;}
 
+// Minimal pure-Node ZIP builder (DEFLATE + UTF-8 EFS bit 11) for deterministic side-by-side tests
 function makeTestZipBuffer(entries){
  const localParts=[],centralParts=[];
  let offset=0;
@@ -161,11 +162,24 @@ test('pure-Node zip-extract extracts Vietnamese NFC UTF-8 archives, verifies CRC
  assert.equal(res.rootName,'Quản lí token Codex-win32-x64');
  assert.equal(await fs.readFile(path.join(outDir,'Quản lí token Codex-win32-x64','app-0.2.23','resources','app.asar'),'utf8'),'asar-payload-0.2.23');
 
+ // Reject symlink entries inside ZIP
  const symZip=path.join(root,'symlink.zip');
  await fs.writeFile(symZip,makeTestZipBuffer([
   {name:'App/evil',content:'/etc/passwd',extAttr:(0o120777<<16)},
  ]));
  await assert.rejects(()=>readZipEntries(symZip),/symlink/);
+});
+
+test('Windows ZIP rejects reserved names, alternate streams, case-folded duplicates and invalid UTF-8',async t=>{
+ const root=await temp(t),file=path.join(root,'bad.zip');
+ for(const names of [['App/COM1.txt'],['App/nul'],['App/a:b'],['App/foo.'],['App/../file'],['App/Ảnh','App/ảnh']]){
+  await fs.writeFile(file,makeTestZipBuffer(names.map(name=>({name,content:'test'}))));
+  await assert.rejects(readZipEntries(file),/không hợp lệ|trùng/);
+ }
+ const bytes=makeTestZipBuffer([{name:'App/bad',content:'test'}]);
+ bytes[bytes.lastIndexOf('bad')]=0xff;
+ await fs.writeFile(file,bytes);
+ await assert.rejects(readZipEntries(file),{code:'ERR_ENCODING_INVALID_ENCODED_DATA'});
 });
 
 test('Windows Side-by-Side appInstaller installs app-<newVer> live with ZERO PowerShell calls, leaves running app-<oldVer> untouched, and cleans up old version on next boot',async t=>{
@@ -184,6 +198,7 @@ test('Windows Side-by-Side appInstaller installs app-<newVer> live with ZERO Pow
  assert.equal(layout.sideBySide,true);
  assert.equal(layout.installRoot,installRoot);
 
+ // Build genuine deflated ZIP for 0.2.23 in Side-by-Side format
  const zipFile=path.join(root,'Codex-Dashboard-windows-x64.zip');
  await fs.writeFile(zipFile,makeTestZipBuffer([
   {name:'Quản lí token Codex-win32-x64/'},
@@ -212,19 +227,23 @@ test('Windows Side-by-Side appInstaller installs app-<newVer> live with ZERO Pow
  assert.equal(execCount,0,'Windows Side-by-Side prepare must invoke zero external commands');
  assert.equal(p.installedLive,true);
 
+ // Running app-0.2.22 was NEVER modified or locked, while app-0.2.23 + current.json + root stub are live!
  assert.equal(await fs.readFile(path.join(runningDir,'Quản lí token Codex.exe'),'utf8'),'locked-electron-0.2.22');
  assert.equal(await fs.readFile(path.join(installRoot,'app-0.2.23','Quản lí token Codex.exe'),'utf8'),'electron-0.2.23');
  assert.equal(await fs.readFile(path.join(installRoot,'app-0.2.23','resources','app.asar'),'utf8'),'asar-0.2.23');
  assert.equal(await fs.readFile(path.join(installRoot,'Quản lí token Codex.exe'),'utf8'),'stub-0.2.23');
  assert.equal(JSON.parse(await fs.readFile(path.join(installRoot,'current.json'),'utf8')).version,'0.2.23');
 
+ // Natural quit (`restart: false`) spawns ZERO background scripts
  await installerRunning.launch(zipFile,{version:'0.2.23'},{restart:false});
  assert.equal(spawnCalls.length,0,'natural quit on Windows Side-by-Side must spawn zero helper processes');
 
+ // Voluntary restart (`restart: true`) spawns the native root Stub Launcher directly (no PowerShell!)
  await installerRunning.launch(zipFile,{version:'0.2.23'},{restart:true});
  assert.equal(spawnCalls.length,1);
  assert.equal(spawnCalls[0].bin,path.join(installRoot,'Quản lí token Codex.exe'));
 
+ // Next launch inside app-0.2.23 cleans up old app-0.2.22 automatically
  const newRunningDir=path.join(installRoot,'app-0.2.23');
  const installerNextBoot=appInstaller({
   platform:'win32',
@@ -324,6 +343,7 @@ test('Single-File Windows EXE (CODEX_SFX_V1) unpacks 100% bit-exact via native C
  assert.match(dump,/DLL Name: OLE32\.dll/);
  assert.match(dump,/CoCreateInstance/);
 
+ // Build a real CODEX_SFX_V1 Single-EXE and unpack it with the compiled C inflate_sfx.h engine!
  const stubBytes=await fs.readFile(stubExe);
  const files=[
   ['current.json',Buffer.from('{"version":"0.2.24"}\n')],
@@ -360,6 +380,7 @@ test('Single-File Windows EXE (CODEX_SFX_V1) unpacks 100% bit-exact via native C
  const singleExe=path.join(root,'Quản lí token Codex.exe');
  await fs.writeFile(singleExe,Buffer.concat([stubBytes,payloadBuf,trailer]));
 
+ // Compile portable C verifier using native/inflate_sfx.h
  const cSrc=`
   #include <stdio.h>
   #include <stdlib.h>
@@ -425,6 +446,7 @@ test('Windows Side-by-Side installer records previousVersion in current.json for
  await fs.writeFile(pathMod.join(curAppDir,'resources','app.asar'),'asar-0225');
  await fs.writeFile(pathMod.join(dir,'current.json'),JSON.stringify({version:'0.2.25'},null,2)+'\n');
 
+ // Pre-install app-0.3.1 slot and verify prepare records previousVersion='0.2.25'
  const nextAppDir=pathMod.join(dir,'app-0.3.1');
  await fs.mkdir(pathMod.join(nextAppDir,'resources'),{recursive:true});
  await fs.writeFile(pathMod.join(nextAppDir,'Quản lí token Codex.exe'),'MZ-031');
@@ -451,7 +473,7 @@ test('NSIS Windows installer compiles cleanly and Authenticode pipeline embeds &
  const {signWindowsExecutable,hasEmbeddedAuthenticode}=await import('../scripts/authenticode-sign.mjs');
  const stubExe=path.join(payloadDir,'Quản lí token Codex.exe'.normalize('NFC'));
  await buildWindowsStubLauncher({outFile:stubExe,version:'0.3.8'});
-
+ // Simulate @electron/packager writing NFD filename on macOS APFS, then two-step rename to NFC
  const nfdExe=path.join(payloadDir,'app-0.3.8','Quản lí token Codex.exe'.normalize('NFD'));
  await fs.copyFile(stubExe,nfdExe);
  const tmpNfc=path.join(payloadDir,'app-0.3.8','.nfc-tmp');
@@ -461,9 +483,9 @@ test('NSIS Windows installer compiles cleanly and Authenticode pipeline embeds &
  await fs.writeFile(path.join(payloadDir,'current.json'),'{"version":"0.3.8"}\n');
 
  const nsiSrc=await fs.readFile(path.join(__dirname,'../scripts/windows-installer.nsi'),'utf8');
- assert.match(nsiSrc,/GetCurrentProcessId\(\)i\s+\.r2/,'NSIS installer must query its own PID');
- assert.match(nsiSrc,/\/FI\s+"PID ne \$2"/,'NSIS taskkill must exclude its own PID so installer never self-terminates');
- assert.doesNotMatch(nsiSrc,/taskkill\.exe"\s+\/F\s+\/T/,'NSIS taskkill must not use /T tree-kill which can kill child installer/uninstaller');
+ assert.doesNotMatch(nsiSrc,/taskkill|powershell|Stop-Process|Get-CimInstance/i,'installer must not kill processes or run shell cleanup');
+ assert.match(nsiSrc,/Section "Uninstall"[\s\S]*?Exec '"\$INSTDIR\\\$\{PRODUCT_NAME\}\.exe" --uninstall'/,'NSIS uninstall must defer to the confirmed application flow');
+ assert.match(nsiSrc,/MoveFileExW\(w "\$INSTDIR\\current\.json\.next", w "\$INSTDIR\\current\.json", i 9\)/,'commit current.json atomically');
  assert.match(nsiSrc,/MUI_PAGE_FINISH/,'NSIS installer must show Finish page instead of abruptly closing');
  const outSetup=path.join(root,'Codex-Dashboard-windows-x64.exe');
  execFileSync('/opt/homebrew/bin/makensis',[
@@ -500,4 +522,48 @@ test('NSIS Windows installer compiles cleanly and Authenticode pipeline embeds &
  });
  assert.equal(signedRes.signed,true);
  assert.equal(hasEmbeddedAuthenticode(outSetup),true,'Signed PE must carry IMAGE_DIRECTORY_ENTRY_SECURITY');
+});
+
+test('stable vs beta update channels keep stable users off beta unless opted in, and purge staged beta when switching back to stable',async t=>{
+ const betaRel=fixture({channel:'beta',version:'0.5.0',artifactUrl:'https://updates.example/tai/releases/0.5.0/mac.zip'});
+ // Default stable client MUST reject beta manifests
+ assert.throws(()=>verifyManifest(betaRel.result,betaRel.feed,betaRel.target));
+ // Opted-in beta client accepts beta manifests
+ assert.equal(verifyManifest(betaRel.result,betaRel.feed,{...betaRel.target,channel:'beta'}),'.zip');
+
+ const directory=await temp(t);
+ let activeChannel='stable';
+ const seenChannels=[];
+ const client=updateClient({
+  origin:'https://updates.example',
+  feed:betaRel.feed,
+  directory,
+  target:{...betaRel.target,getChannel:()=>activeChannel},
+  prepareInstaller:async()=>{},
+  openInstaller:async()=>{},
+  fetcher:async url=>{
+   if(url.includes('/api/v2/updates/latest')){
+    const u=new URL(url);
+    const ch=u.searchParams.get('channel');
+    seenChannels.push(ch);
+    if(ch==='stable')return Response.json({updateAvailable:false});
+    return Response.json(betaRel.result);
+   }
+   return new Response(betaRel.bytes);
+  },
+ });
+ await client.check();
+ assert.equal(client.ready,false,'stable client must not stage beta update');
+
+ activeChannel='beta';
+ await client.setChannel('beta');
+ assert.equal(client.ready,true,'beta client must stage 0.5.0 beta update');
+ assert.equal(client.version,'0.5.0');
+ assert.equal(client.stagedChannel,'beta');
+
+ activeChannel='stable';
+ await client.setChannel('stable');
+ assert.equal(client.ready,false,'switching back to stable must purge staged beta package');
+ assert.equal(client.version,null);
+ assert.deepEqual(seenChannels,['stable','beta','stable']);
 });
