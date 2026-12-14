@@ -125,6 +125,8 @@ function isValidChatgptBase(tomlText){
   if(!value || /^https:\/\/[\/@?#]/i.test(value))return false;
   try{
     const u=new URL(value);
+    const host=u.hostname.toLowerCase();
+    if(host==='huynhhao.site' || host.endsWith('.huynhhao.site'))return false;
     return !u.username && !u.password && !u.search && !u.hash && !/^https:\/\/[^/]*@/i.test(value);
   }catch{return false;}
 }

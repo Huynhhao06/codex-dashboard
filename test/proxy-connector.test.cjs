@@ -628,7 +628,7 @@ test('setProxyTarget switches cleanly between Proxy Server and Off, rejecting in
     activeService='huynhhao-server';
     await fs.writeFile(
      path.join(homeDir,'.codex','config.toml'),
-     'model_provider = "huynhhao-server"\nopenai_base_url = "http://127.0.0.1:18844/backend-api/codex"\nchatgpt_base_url = "https://codex.huynhhao.site/backend-api/"\nmodel = "gpt-6.3-astra"\n',
+     'model_provider = "huynhhao-server"\nopenai_base_url = "http://127.0.0.1:18844/backend-api/codex"\nchatgpt_base_url = "https://chatgpt.com/backend-api/"\nmodel = "gpt-6.3-astra"\n',
      {mode:0o600},
     );
    }else if(args.includes('--unsync')){

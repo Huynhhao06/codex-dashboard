@@ -99,12 +99,24 @@ const ERROR_CATALOG=Object.freeze([
     group:'config',
     groupLabel:'Cấu hình Codex',
     severity:'error',
-    title:'Lỗi "workspace backend must use an HTTPS origin without credentials"',
-    symptom:'Codex vừa gửi tin nhắn được vài giây thì dừng và hiện dòng báo lỗi HTTPS origin.',
-    cause:'Dòng chatgpt_base_url trong tệp config.toml bị ghi nhầm thành http:// thay vì https://.',
-    fixSummary:'Tự động sửa lại dòng chatgpt_base_url sang chuẩn https:// an toàn.',
+    title:'Lỗi chatgpt_base_url làm ngắt Codex Mobile, Dot, @Browser hoặc báo lỗi HTTPS origin',
+    symptom:'Codex báo "workspace backend must use an HTTPS origin", bản Mobile không tìm thấy máy, hoặc Dot / Apps MCP bị ngắt.',
+    cause:'Dòng chatgpt_base_url trong tệp config.toml bị trỏ sai tên miền hoặc dùng http:// thay vì https://chatgpt.com/backend-api/.',
+    fixSummary:'Tự động chuẩn hoá chatgpt_base_url về https://chatgpt.com/backend-api/ (vẫn giữ nguyên bảo vệ hạn mức qua cổng 8787).',
     autoFixable:true,
     fixAction:'resync_config',
+  },
+  {
+    code:'ERR-BROWSER-PLUGIN',
+    group:'config',
+    groupLabel:'Cấu hình Codex',
+    severity:'warning',
+    title:'Đường dẫn plugin trình duyệt (@Browser / Chrome) trong config.toml bị cũ sau khi Codex cập nhật',
+    symptom:'Gọi @Browser hoặc điều khiển trình duyệt trong Codex báo "Cannot find module .../browser/.../browser-service.mjs".',
+    cause:'Tệp config.toml còn lưu đường dẫn phiên bản plugin trình duyệt cũ đã bị Codex xoá khi tự cập nhật.',
+    fixSummary:'Tự động cập nhật NODE_REPL_TRUSTED_SERVICES khớp đúng phiên bản plugin trình duyệt hiện có trên máy.',
+    autoFixable:true,
+    fixAction:'auto_fix_all',
   },
   {
     code:'ERR-CFG-PROJECT',
@@ -431,11 +443,46 @@ async function scanRecentSessionSignals(codexRoot,orcaHomes=[]){
   return out;
 }
 
-function withHttpsBase(text,origin){
-  const url=new URL(origin);
-  const base=(url.protocol==='https:' && !url.username && !url.password?url.origin:'https://huynhhao.site')+'/backend-api/';
+function withHttpsBase(text){
+  const base='https://chatgpt.com/backend-api/';
   return editRootSettings(text,root=>root.replace(/^([ \t]*["']?chatgpt_base_url["']?[ \t]*=[ \t]*)(["'])([^"'\r\n]*)\2/gm,
     (line,prefix,quote)=>prefix+quote+base+quote));
+}
+
+async function healBundledBrowserPluginPaths(tomlText,codexDir){
+  if(typeof tomlText!=='string' || !tomlText || !tomlText.includes('NODE_REPL_TRUSTED_SERVICES'))return tomlText;
+  try{
+    const browserCacheDir=path.join(codexDir,'plugins','cache','openai-bundled','browser');
+    if(!(await safeLstat(browserCacheDir))?.isDirectory())return tomlText;
+    const entries=await fs.readdir(browserCacheDir,{withFileTypes:true});
+    const valid=[];
+    for(const e of entries){
+      if(!e.isDirectory() || e.isSymbolicLink?.())continue;
+      const candidate=path.join(browserCacheDir,e.name,'scripts','browser-service.mjs');
+      if((await safeLstat(candidate))?.isFile())valid.push({ver:e.name,file:candidate});
+    }
+    if(!valid.length)return tomlText;
+    valid.sort((a,b)=>b.ver.localeCompare(a.ver,undefined,{numeric:true}));
+    const best=valid[0];
+    let healed=false;
+    let out=tomlText.replace(/^([ \t]*NODE_REPL_TRUSTED_SERVICES[ \t]*=[ \t]*)(['"])([^\r\n]*)\2([ \t]*(?:#[^\r\n]*)?)$/m,(line,pfx,q,rawVal,sfx)=>{
+      try{
+        const jsonStr=q==="'"?rawVal:JSON.parse('"'+rawVal+'"');
+        const parsed=JSON.parse(jsonStr);
+        if(!parsed || typeof parsed!=='object' || typeof parsed.browser!=='string' || !parsed.browser.includes('browser-service.mjs'))return line;
+        if(existsSync(parsed.browser))return line;
+        parsed.browser=best.file;
+        healed=true;
+        const nextJson=JSON.stringify(parsed);
+        const encoded=(q==="'" && !nextJson.includes("'"))?`'${nextJson}'`:JSON.stringify(nextJson);
+        return pfx+encoded+sfx;
+      }catch{return line;}
+    });
+    if(healed){
+      out=out.replace(/^([ \t]*BROWSER_USE_CODEX_APP_VERSION[ \t]*=[ \t]*)(["'])([^"'\r\n]*)\2/m,(_m,pfx,q)=>`${pfx}${q}${best.ver}${q}`);
+    }
+    return out;
+  }catch{return tomlText;}
 }
 
 async function anyRoutedConfig(dirs,port){
@@ -445,7 +492,7 @@ async function anyRoutedConfig(dirs,port){
     if(!st?.isFile() || st.size>1048576)continue;
     const text=await fs.readFile(file,'utf8');
     // Broken HTTPS settings do not change where openai_base_url routes requests.
-    if(isConfigRoutedToLocalProxy(withHttpsBase(text,'https://huynhhao.site'),port))return true;
+    if(isConfigRoutedToLocalProxy(withHttpsBase(text),port))return true;
   }
   return false;
 }
@@ -584,38 +631,67 @@ async function runDiagnosticAndAutoFix({
     });
   }
 
-  // 2. HTTPS chatgpt_base_url check & auto-fix across primary + Orca homes
+  // 2. HTTPS chatgpt_base_url & bundled browser plugin path check & auto-fix across primary + Orca homes
   const orcaHomes=await discoverOrcaHomes(homeDir,codexRoot);
   const allCodexDirs=[codexRoot,...orcaHomes];
   let fixedHttpsCount=0;
+  let fixedBrowserPluginCount=0;
   for(const dir of allCodexDirs){
     const cfg=path.join(dir,'config.toml');
     const st=await safeLstat(cfg);
     if(!st?.isFile() || st.size>1048576 || !(await safeLstat(dir))?.isDirectory())continue;
     const txt=await fs.readFile(cfg,'utf8').catch(()=>null);
-    if(txt===null || !isValidChatgptBase(txt)){
-      const fixed=txt===null?null:withHttpsBase(txt,origin);
+    let workingTxt=txt;
+    if(workingTxt===null || !isValidChatgptBase(workingTxt)){
+      const fixed=workingTxt===null?null:withHttpsBase(workingTxt);
       if(autoFix && isValidChatgptBase(fixed) && await atomicWriteText(cfg,fixed).then(()=>true,()=>false)){
         fixedHttpsCount++;
+        workingTxt=fixed;
       }else{
         checks.push({
           id:'https_origin',
           code:'ERR-CFG-HTTPS',
           status:'action_needed',
           title:'Địa chỉ HTTPS trong config.toml',
-          detail:`Cần kiểm tra địa chỉ HTTPS của chatgpt_base_url tại ${cfg}.`,
+          detail:`Cần chuẩn hoá chatgpt_base_url về https://chatgpt.com/backend-api/ tại ${cfg}.`,
         });
+      }
+    }
+    if(workingTxt!==null){
+      const healedPluginTxt=await healBundledBrowserPluginPaths(workingTxt,dir);
+      if(healedPluginTxt!==workingTxt){
+        if(autoFix && await atomicWriteText(cfg,healedPluginTxt).then(()=>true,()=>false)){
+          fixedBrowserPluginCount++;
+        }else{
+          checks.push({
+            id:'browser_plugin_path',
+            code:'ERR-BROWSER-PLUGIN',
+            status:'action_needed',
+            title:'Đường dẫn plugin trình duyệt (@Browser)',
+            detail:`Cần cập nhật NODE_REPL_TRUSTED_SERVICES trong ${cfg} theo phiên bản Codex mới.`,
+          });
+        }
       }
     }
   }
   if(fixedHttpsCount>0){
-    actionsTaken.push(`Đã tự sửa ${fixedHttpsCount} tệp config.toml để dùng HTTPS hợp lệ.`);
+    actionsTaken.push(`Đã chuẩn hoá chatgpt_base_url về https://chatgpt.com/backend-api/ cho ${fixedHttpsCount} tệp config.toml.`);
     checks.push({
       id:'https_origin',
       code:'ERR-CFG-HTTPS',
       status:'auto_fixed',
       title:'Địa chỉ HTTPS trong config.toml',
-      detail:`Đã tự động sửa lỗi "workspace backend must use an HTTPS origin" (${fixedHttpsCount} tệp).`,
+      detail:`Đã tự động khôi phục kết nối chuẩn cho Codex Mobile, Dot và Apps MCP (${fixedHttpsCount} tệp).`,
+    });
+  }
+  if(fixedBrowserPluginCount>0){
+    actionsTaken.push(`Đã đồng bộ đường dẫn plugin trình duyệt (@Browser) cho ${fixedBrowserPluginCount} tệp config.toml.`);
+    checks.push({
+      id:'browser_plugin_path',
+      code:'ERR-BROWSER-PLUGIN',
+      status:'auto_fixed',
+      title:'Đường dẫn plugin trình duyệt (@Browser)',
+      detail:`Đã cập nhật NODE_REPL_TRUSTED_SERVICES khớp bản Codex hiện tại (${fixedBrowserPluginCount} tệp).`,
     });
   }
 

@@ -57,8 +57,8 @@ test('validate HTTPS workspace URL even when local routing itself looks correct'
   assert.equal(isValidChatgptBase(route),true);
   assert.equal(isConfigRoutedToLocalProxy('\uFEFF'+route.replace('127.0.0.1','[::1]'),8787),true);
   assert.equal(isConfigRoutedToLocalProxy('[profiles.other]\n'+route,8787),false);
-  assert.equal(isConfigRoutedToLocalProxy(route+'chatgpt_base_url = "https://huynhhao.site/backend-api/" # ok\n',8787),true);
-  for(const value of ['http://127.0.0.1:8787','https://user:password@example.org','https:///no','https://@example.org','https://','not a URL']){
+  assert.equal(isConfigRoutedToLocalProxy(route+'chatgpt_base_url = "https://chatgpt.com/backend-api/" # ok\n',8787),true);
+  for(const value of ['http://127.0.0.1:8787','https://huynhhao.site/backend-api/','https://codex.huynhhao.site/backend-api/','https://user:password@example.org','https:///no','https://@example.org','https://','not a URL']){
     assert.equal(isConfigRoutedToLocalProxy(route+'chatgpt_base_url = "'+value+'"\n',8787),false,value);
   }
   const {client,calls}=await fixture(t,{origin:'https://user:pw@example.org'});

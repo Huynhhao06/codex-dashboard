@@ -54,10 +54,15 @@ test('runDiagnosticAndAutoFix detects and auto-heals http:// chatgpt_base_url, p
   await fs.mkdir(path.join(projectDir,'.codex'),{recursive:true});
   await fs.mkdir(path.join(userDataDir,'updates'),{recursive:true});
 
-  // 1. Broken http:// chatgpt_base_url in ~/.codex/config.toml
+  // 1. Broken huynhhao.site chatgpt_base_url + stale NODE_REPL_TRUSTED_SERVICES browser plugin path in ~/.codex/config.toml
+  const freshBrowserService=path.join(codexDir,'plugins','cache','openai-bundled','browser','26.1209.41427','scripts','browser-service.mjs');
+  await fs.mkdir(path.dirname(freshBrowserService),{recursive:true});
+  await fs.writeFile(freshBrowserService,'// browser-service',{mode:0o644});
+  const staleBrowserService=path.join(codexDir,'plugins','cache','openai-bundled','browser','26.1201.41126','scripts','browser-service.mjs');
+  const staleTrustedJson=JSON.stringify({browser:staleBrowserService,sky:'@oai/sky/service'});
   await fs.writeFile(
     path.join(codexDir,'config.toml'),
-    'model_provider = "huynhhao-server"\nopenai_base_url = "http://127.0.0.1:18901/backend-api/codex"\nchatgpt_base_url = "http://huynhhao.site/backend-api/"\nmodel = "gpt-6.2-astra"\n',
+    `model_provider = "huynhhao-server"\nopenai_base_url = "http://127.0.0.1:18901/backend-api/codex"\nchatgpt_base_url = "https://huynhhao.site/backend-api/"\nmodel = "gpt-6.2-astra"\n\n[mcp_servers.node_repl.env]\nBROWSER_USE_CODEX_APP_VERSION = "26.1201.41126"\nNODE_REPL_TRUSTED_SERVICES = ${staleTrustedJson.includes("'")?JSON.stringify(staleTrustedJson):`'${staleTrustedJson}'`}\n`,
     {mode:0o600},
   );
   // 2. Project-level conflicting .codex/config.toml override referenced by recent rollout session
@@ -153,9 +158,11 @@ test('runDiagnosticAndAutoFix detects and auto-heals http:// chatgpt_base_url, p
   assert.ok(uploadedPayload && !JSON.stringify(uploadedPayload).includes('tok_valid'),'Diagnostic upload must never leak auth tokens');
   assert.ok(report.fixedCount>=4,`Expected >=4 auto-fixes, got ${report.fixedCount}`);
 
-  // Verify http:// chatgpt_base_url was healed to https://
+  // Verify chatgpt_base_url was healed to https://chatgpt.com/backend-api/ and stale @Browser plugin path was healed to 26.1209.41427
   const healedCfg=await fs.readFile(path.join(codexDir,'config.toml'),'utf8');
-  assert.match(healedCfg,/chatgpt_base_url = "https:\/\/huynhhao\.site\/backend-api\/"/);
+  assert.match(healedCfg,/chatgpt_base_url = "https:\/\/chatgpt\.com\/backend-api\/"/);
+  assert.match(healedCfg,/BROWSER_USE_CODEX_APP_VERSION = "26\.1209\.41427"/);
+  assert.ok(healedCfg.includes('26.1209.41427') && !healedCfg.includes('26.1201.41126'));
 
   // Verify project override was cleaned while preserving non-conflicting project settings + backup
   const healedProj=await fs.readFile(path.join(projectDir,'.codex','config.toml'),'utf8');

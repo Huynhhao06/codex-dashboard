@@ -187,7 +187,7 @@ test('Project repair skips home, symlinks and nested settings and preserves CRLF
   }
   const report=await runDiagnosticAndAutoFix({...opts,autoFix:true});
   assert.ok(report.checks.some(item=>item.code==='ERR-CFG-PROJECT' && item.status==='auto_fixed'));
-  assert.equal(await fs.readFile(path.join(root,'config.toml'),'utf8'),original.replace('https://user:pass@example.com/path','https://huynhhao.site/backend-api/'));
+  assert.equal(await fs.readFile(path.join(root,'config.toml'),'utf8'),original.replace('https://user:pass@example.com/path','https://chatgpt.com/backend-api/'));
   assert.equal(await fs.readFile(config,'utf8'),preserved);
   assert.equal(await fs.readFile(config+'.huynhhao-fix.bak','utf8'),original+preserved);
   const second=await runDiagnosticAndAutoFix({...opts,autoFix:true});
@@ -223,7 +223,7 @@ test('CPU and RAM bound custom Multi-Agent settings without overriding disabled 
   Object.assign(settings,{mode:'off',enabled:false});
   await runDiagnosticAndAutoFix({...opts,autoFix:true});
   assert.equal(calls,1);
-  assert.equal(new Set(ERROR_CATALOG.map(e=>e.code)).size,18);
+  assert.equal(new Set(ERROR_CATALOG.map(e=>e.code)).size,19);
 });
 
 test('support reports never index the original token or authorization fields',async t=>{

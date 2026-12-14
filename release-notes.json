@@ -1,9 +1,9 @@
 {
-  "version": "0.4.2",
+  "version": "0.4.3",
   "channel": "stable",
   "message": [
-    "Giao diện mới tinh gọn, tối ưu hiển thị biểu đồ lưu lượng, nhật ký phiên và hỗ trợ đầy đủ chế độ Sáng / Tối / Theo hệ thống cùng tỷ lệ cỡ chữ 90–110%.",
-    "Trung tâm Tự chẩn đoán & Tự sửa lỗi 1 chạm: Tự quét và sửa ngay lỗi mất kết nối 8787, kẹt 502 sau khi gập máy/đổi Wi-Fi, lệch config.toml, ẩn GPT-6.3 Astra và chưa đồng bộ token mới mua.",
-    "Bảng 18 mã lỗi kèm nút Tự sửa tại chỗ, đồng bộ khôi phục an toàn cấu hình Codex & Orca khi ngắt kết nối hoặc gỡ cài đặt trên cả Windows và macOS."
+    "Khắc phục triệt để lỗi kết nối Codex trên điện thoại (Mobile Remote Control), trợ lý Dot và Apps MCP bằng cách giữ nguyên chatgpt_base_url chuẩn https://chatgpt.com/backend-api/ song song với bảo vệ hạn mức qua cổng 8787.",
+    "Tự động đồng bộ đường dẫn plugin trình duyệt (@Browser / Chrome) trong config.toml khớp đúng phiên bản Codex Desktop mới nhất sau khi Codex tự cập nhật.",
+    "Nâng cấp Trung tâm Tự chẩn đoán & Tự sửa lỗi 1 chạm lên 19 mã lỗi, tự động phát hiện và chữa lành cấu hình chatgpt_base_url cũ cùng đường dẫn plugin @Browser."
   ]
 }
